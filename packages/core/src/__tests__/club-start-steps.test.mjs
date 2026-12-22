@@ -108,6 +108,36 @@ test('a failed module gives unknown lines only for its steps and blocks completi
   assert.equal(result.complete, false)
 })
 
+test('a step answered { applies: false } is left out, neither shown nor counted (#1844)', () => {
+  const result = foldClubStartAnswers(CLUB_START_STEPS, {
+    people: {
+      status: 'answered',
+      steps: { families: done, coaches: { applies: false }, first_coach_sign_in: { applies: false } },
+    },
+  })
+  assert.deepEqual(
+    result.items.map((item) => [item.key, item.state]),
+    [['families', 'done']],
+  )
+  assert.equal(result.requiredTotal, 1)
+  assert.equal(result.complete, true)
+  // Only a strict `false` leaves a line out; any other `applies` is a malformed answer.
+  const loose = foldClubStartAnswers(CLUB_START_STEPS, {
+    people: {
+      status: 'answered',
+      steps: { families: { applies: 0 }, coaches: { applies: true }, first_coach_sign_in: open },
+    },
+  })
+  assert.deepEqual(
+    loose.items.map((item) => [item.key, item.state]),
+    [
+      ['families', 'unknown'],
+      ['coaches', 'unknown'],
+      ['first_coach_sign_in', 'open'],
+    ],
+  )
+})
+
 test('foreign keys are dropped and reported; malformed and missing answers are unknown', () => {
   const result = foldClubStartAnswers(CLUB_START_STEPS, {
     club_core: {

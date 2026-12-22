@@ -93,6 +93,8 @@ export function SessionLifts({ occurrenceId }: { occurrenceId: string }) {
   const [notice, setNotice] = React.useState<(() => void) | null>(null)
   const [busy, setBusy] = React.useState(false)
   const [announcement, setAnnouncement] = React.useState('')
+  // True from a write's start until its refresh has finished; see `run` below.
+  const writing = React.useRef(false)
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: [LIFTS_QUERY_KEY] })
@@ -117,8 +119,14 @@ export function SessionLifts({ occurrenceId }: { occurrenceId: string }) {
   if (!load || load.status === 'hidden') return null
   const data = load.data
 
-  /** Runs a write; a coded refusal is shown as a flash message, and the view refreshes. */
+  /**
+   * Runs a write; a coded refusal is shown as a flash message, and the view refreshes. The buttons stay disabled
+   * until that refresh has brought the new lock tokens: released earlier, a quick second click on the same request
+   * sent the spent `updatedAt` and the server answered 409 (#1867, lesson
+   * `release-row-buttons-after-the-refresh-not-before`).
+   */
   const run = async (action: () => Promise<WriteOutcome>, success: string): Promise<WriteOutcome> => {
+    writing.current = true
     setBusy(true)
     try {
       const outcome = await action()
@@ -132,9 +140,19 @@ export function SessionLifts({ occurrenceId }: { occurrenceId: string }) {
       }
       return outcome
     } finally {
-      setBusy(false)
-      await refresh()
+      try {
+        await refresh()
+      } finally {
+        writing.current = false
+        setBusy(false)
+      }
     }
+  }
+
+  /** A row action; a click that lands before React re-renders `busy` is dropped unsent. */
+  const runRowAction = (action: () => Promise<WriteOutcome>, success: string) => {
+    if (writing.current) return
+    void run(action, success)
   }
 
   /** The notice comes before the first write (REQ-LF11). */
@@ -160,10 +178,14 @@ export function SessionLifts({ occurrenceId }: { occurrenceId: string }) {
           })
         }}
         onAction={(request, action, success) => {
-          withNotice(() => void run(() => requestAction(request.requestId, action, request.updatedAt), success))
+          withNotice(() => {
+            runRowAction(() => requestAction(request.requestId, action, request.updatedAt), success)
+          })
         }}
         onWithdrawOffer={(offer) => {
-          withNotice(() => void run(() => withdrawOffer(offer.id, offer.updatedAt), t('lifts.flash.offerWithdrawn')))
+          withNotice(() => {
+            runRowAction(() => withdrawOffer(offer.id, offer.updatedAt), t('lifts.flash.offerWithdrawn'))
+          })
         }}
         onCopied={(message) => {
           setAnnouncement(message)

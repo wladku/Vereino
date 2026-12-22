@@ -161,5 +161,11 @@
   "foundation.account.memberInvitation.title": "Zaproszenie od klubu {club}",
   "foundation.account.memberInvitation.body": "Klub {club} założył dla Ciebie konto w Vereino — aplikacji, w której klub udostępnia członkom i ich rodzinom treningi, obecności i aktualności. Ustaw hasło, aby się zalogować. Link jest ważny 48 godzin.",
   "foundation.account.memberInvitation.cta": "Ustaw hasło",
-  "foundation.account.memberInvitation.hint": "Jeśli nie spodziewasz się tego zaproszenia albo trafiło do Ciebie przez pomyłkę, zignoruj tę wiadomość — bez ustawienia hasła konto pozostaje nieaktywne."
+  "foundation.account.memberInvitation.hint": "Jeśli nie spodziewasz się tego zaproszenia albo trafiło do Ciebie przez pomyłkę, zignoruj tę wiadomość — bez ustawienia hasła konto pozostaje nieaktywne.",
+  "foundation.account.memberInvitationAgain.subject": "{club} ponownie wysyła Ci zaproszenie",
+  "foundation.account.memberInvitationAgain.preview": "Dołącz do klubu {club} w Vereino",
+  "foundation.account.memberInvitationAgain.title": "Zaproszenie od klubu {club}",
+  "foundation.account.memberInvitationAgain.body": "Klub {club} ponownie wysłał Ci zaproszenie do Vereino — aplikacji, w której klub udostępnia członkom i ich rodzinom treningi, obecności i aktualności. Otwórz zaproszenie i ustaw hasło, aby się zalogować. Link jest ważny {days} dni.",
+  "foundation.account.memberInvitationAgain.cta": "Otwórz zaproszenie",
+  "foundation.account.memberInvitationAgain.hint": "Jeśli nie spodziewasz się tego zaproszenia albo trafiło do Ciebie przez pomyłkę, zignoruj tę wiadomość — bez ustawienia hasła konto pozostaje nieaktywne."
 }

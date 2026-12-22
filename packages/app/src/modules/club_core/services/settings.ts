@@ -106,6 +106,7 @@ export function storedSettingsOf(row: ClubSettings): Record<ClubSettingKey, unkn
     pzpnCertificationLevel: row.pzpnCertificationLevel ?? null,
     applicationAgeReferenceDay: row.applicationAgeReferenceDay,
     applicationAnswerDays: row.applicationAnswerDays,
+    invitationReminderDays: row.invitationReminderDays,
     applicationInformation: row.applicationInformation ?? null,
     clubVocabulary: row.clubVocabulary ?? null,
   }

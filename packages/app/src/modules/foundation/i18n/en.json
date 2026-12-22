@@ -161,5 +161,11 @@
   "foundation.account.memberInvitation.title": "Invitation from {club}",
   "foundation.account.memberInvitation.body": "{club} created an account for you in Vereino, the app in which the club shares training sessions, attendance and news with its members and their families. Set your password to sign in. The link is valid for 48 hours.",
   "foundation.account.memberInvitation.cta": "Set your password",
-  "foundation.account.memberInvitation.hint": "If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive."
+  "foundation.account.memberInvitation.hint": "If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive.",
+  "foundation.account.memberInvitationAgain.subject": "{club} sent your invitation again",
+  "foundation.account.memberInvitationAgain.preview": "Join {club} in Vereino",
+  "foundation.account.memberInvitationAgain.title": "Invitation from {club}",
+  "foundation.account.memberInvitationAgain.body": "{club} sent you its invitation to Vereino again: the app in which the club shares training sessions, attendance and news with its members and their families. Open the invitation and set your password to sign in. The link is valid for {days} days.",
+  "foundation.account.memberInvitationAgain.cta": "Open the invitation",
+  "foundation.account.memberInvitationAgain.hint": "If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive."
 }

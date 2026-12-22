@@ -3,18 +3,18 @@
 // catalogue's order (the order is the advice, so open lines stay where they are), its state as a badge whose text is
 // part of the link's name, the hint on open and unknown lines, and the step's further pages. When every required step
 // is done the list folds to one line naming the club, with "Show steps" (local state only, nothing stored: Q-CS05).
-// A 403 (a caller without `club_core.manage`) resolves to `null` and renders nothing.
+// A 403 (a caller without `club_core.manage`) resolves to `null` and renders nothing. Texts use the club vocabulary.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
-import { readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Progress } from '@open-mercato/ui/primitives/progress'
 import { Tag } from '@open-mercato/ui/primitives/tag'
-import { OWN_FORBIDDEN_HEADERS, StatusTag, nullWhenForbidden } from '@vereino/ui'
+import { OWN_FORBIDDEN_HEADERS, StatusTag, nullWhenForbidden, useClubVocabularyT } from '@vereino/ui'
 import {
   START_STATE_BADGE,
   setUpClubName,
@@ -44,7 +44,8 @@ const StartChecklistWidget: React.FC<DashboardWidgetComponentProps<Record<string
   refreshToken,
   onRefreshStateChange,
 }) => {
-  const t = useT()
+  // The club's words for coaches (D-065): the `people` lines name them (#1844).
+  const t = useClubVocabularyT(useT(), apiCall)
   const [expanded, setExpanded] = React.useState(false)
   const query = useQuery({
     queryKey: ['club_core', 'dashboard', 'startChecklist', refreshToken],

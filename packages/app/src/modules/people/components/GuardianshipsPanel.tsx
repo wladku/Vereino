@@ -630,8 +630,28 @@ export function GuardianshipsPanel({ personId, canManage }: { personId: string; 
     await queryClient.invalidateQueries({ queryKey: ['people-guardianships', personId] })
   }
 
-  const add = async (body: Record<string, unknown>): Promise<boolean> => {
+  // A row's buttons stay disabled until the refresh after a write has brought the new lock tokens: released
+  // earlier, a quick second click (Save again, End) sent the spent `updatedAt` and the server answered 409 (#1867,
+  // lesson `release-row-buttons-after-the-refresh-not-before`). The ref refuses a click that lands before React
+  // re-renders `busy`.
+  const writing = React.useRef(false)
+  const startWrite = (): boolean => {
+    if (writing.current) return false
+    writing.current = true
     setBusy(true)
+    return true
+  }
+  const finishWrite = async () => {
+    try {
+      await refresh()
+    } finally {
+      writing.current = false
+      setBusy(false)
+    }
+  }
+
+  const add = async (body: Record<string, unknown>): Promise<boolean> => {
+    if (!startWrite()) return false
     try {
       await apiCallOrThrow(
         '/api/people/guardianships',
@@ -644,13 +664,12 @@ export function GuardianshipsPanel({ personId, canManage }: { personId: string; 
       flash(errorMessage(error, t('people.guardianships.errors.add')), 'error')
       return false
     } finally {
-      setBusy(false)
-      await refresh()
+      await finishWrite()
     }
   }
 
   const save = async (row: GuardianshipRow, state: EditorState): Promise<boolean> => {
-    setBusy(true)
+    if (!startWrite()) return false
     try {
       const body = {
         id: row.id,
@@ -675,15 +694,14 @@ export function GuardianshipsPanel({ personId, canManage }: { personId: string; 
       }
       return false
     } finally {
-      setBusy(false)
-      await refresh()
+      await finishWrite()
     }
   }
 
   const end = async (row: GuardianshipRow) => {
     const confirmed = await confirm({ title: t('people.guardianships.confirm.end'), variant: 'destructive' })
     if (!confirmed) return
-    setBusy(true)
+    if (!startWrite()) return
     try {
       await withScopedApiRequestHeaders(buildOptimisticLockHeader(row.updatedAt), () =>
         apiCallOrThrow(
@@ -698,8 +716,7 @@ export function GuardianshipsPanel({ personId, canManage }: { personId: string; 
         flash(errorMessage(error, t('people.guardianships.errors.end')), 'error')
       }
     } finally {
-      setBusy(false)
-      await refresh()
+      await finishWrite()
     }
   }
 

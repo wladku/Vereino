@@ -6,6 +6,7 @@ import {
   groupInReach,
   invitationLinkPath,
   invitationLinkProblem,
+  invitationLinkValidDays,
   pendingListReads,
   shareActingRole,
   shareReach,
@@ -16,6 +17,12 @@ describe('invitationLinkPath and the lifetime', () => {
   it('points at the guardian page with the token encoded, valid 7 days', () => {
     expect(invitationLinkPath('a b/c')).toBe('/club/i/a%20b%2Fc')
     expect(INVITATION_LINK_TTL_MS).toBe(604_800_000)
+  })
+
+  it('names the lifetime in whole days, never more than the link lives and at least one (#1872)', () => {
+    expect(invitationLinkValidDays()).toBe(7)
+    expect(invitationLinkValidDays(2 * 24 * 60 * 60 * 1000 - 1)).toBe(1)
+    expect(invitationLinkValidDays(60 * 60 * 1000)).toBe(1)
   })
 })
 

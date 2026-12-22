@@ -1,9 +1,18 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
-import { calendarDate, createClub } from '../_fixtures/club'
+import {
+  assignRole,
+  birthDateTurning,
+  calendarDate,
+  createClub,
+  createPerson,
+  createStaff,
+  signInAs,
+  type Club,
+} from '../_fixtures/club'
 import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
-import { createGroup, createSeason } from '../_fixtures/groups'
+import { addMembership, createGroup, createSeason } from '../_fixtures/groups'
 import { publish, putSettings } from '../_fixtures/publication'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
@@ -12,10 +21,12 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // in the first layout with the five phase 1 steps open in runbook order, each line a link whose name carries its state.
 // The first line opens the club settings; back on the dashboard, after the settings are saved the line reads done.
 // With every step done the widget folds to one line naming the club, and "Show steps" opens the list again. Checked in
-// `en` and `pl`, at 1280 px and 375 px (no page overflow), light and dark (axe), with no console errors.
+// `en` and `pl`, at 1280 px and 375 px (no page overflow), light and dark (axe), with no console errors. Since phase 2
+// (#1844) the `people` lines (families, coaches, first coach signed in) are on the list too, with the "create the
+// groups first" hint on `families`; the fold needs a child in a group and a coach who signed in.
 test.describe.configure({ timeout: 480_000 })
 
-const STEPS = ['settings', 'structure', 'season', 'groups', 'club_page']
+const STEPS = ['settings', 'structure', 'season', 'groups', 'families', 'coaches', 'club_page', 'first_coach_sign_in']
 
 async function setLocale(page: Page, locale: 'pl' | 'en'): Promise<void> {
   await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
@@ -30,11 +41,42 @@ function stepLine(page: Page, key: string) {
   return page.getByTestId(`club-start-step-${key}`)
 }
 
-async function finishSetUp(request: APIRequestContext, token: string, slug: string): Promise<void> {
+async function finishSetUp(request: APIRequestContext, club: Club, token: string, slug: string): Promise<void> {
   const section = await createStructure(request, token, 'sections', { name: 'Akademia' })
   await createStructure(request, token, 'places', { name: 'Orlik', kind: 'pitch' })
   await createSeason(request, token, { name: 'Sezon bieżący', startsOn: calendarDate(-30), endsOn: calendarDate(300) })
-  await createGroup(request, token, { sectionId: section, name: 'Żaki', kind: 'team' })
+  const group = await createGroup(request, token, { sectionId: section, name: 'Żaki', kind: 'team' })
+  // Families: a child in the group; coaches: a coach of the group who signed in (#1844).
+  const child = await createPerson(request, token, {
+    firstName: 'Ola',
+    lastName: 'Żak',
+    birthDate: birthDateTurning(8),
+  })
+  await addMembership(request, token, {
+    groupId: group,
+    personId: child,
+    role: 'participant',
+    validFrom: calendarDate(-1),
+  })
+  // `signInBrowser` ended `club.adminToken` (lesson `sign-in-browser-ends-the-api-token`): use the fresh token; the
+  // spread keeps `extraUserIds`, so the cleanup still removes the coach's user.
+  const coach = await createStaff(
+    request,
+    { ...club, adminToken: token },
+    {
+      firstName: 'Marek',
+      lastName: 'Trener',
+      birthDate: birthDateTurning(35),
+    },
+  )
+  await assignRole(request, token, { personId: coach.personId, role: 'coach', validFrom: '2020-01-01' })
+  await addMembership(request, token, {
+    groupId: group,
+    personId: coach.personId,
+    role: 'coach',
+    validFrom: calendarDate(-1),
+  })
+  await signInAs(request, club, coach.userId, coach.email)
   await publish(request, token, slug, [])
 }
 
@@ -49,7 +91,7 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     const token = await getAuthToken(request, club.tenant.email, password)
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    // A fresh club: five open lines in runbook order, the widget in the first layout.
+    // A fresh club: eight open lines in runbook order, the widget in the first layout.
     await openDashboard(page)
     const widget = page.getByTestId('club-start-checklist')
     await expect(widget.locator('li[data-testid^="club-start-step-"]')).toHaveCount(STEPS.length)
@@ -59,7 +101,7 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     expect(keys).toEqual(STEPS.map((key) => `club-start-step-${key}`))
     for (const key of STEPS) await expect(stepLine(page, key)).toHaveAttribute('data-state', 'open')
     await expect(page.getByTestId('club-start-checklist-progress')).toContainText(
-      uiText('club_core.startChecklist.progress', { params: { done: '0', total: '5' } }),
+      uiText('club_core.startChecklist.progress', { params: { done: '0', total: '8' } }),
     )
     // The badge text is part of the link's name (never the colour alone).
     await expect(stepLine(page, 'settings').getByRole('link').first()).toContainText(
@@ -100,6 +142,9 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
         await expect(stepLine(page, 'season')).toContainText(
           uiTextIn(locale, 'groups.startChecklist.steps.season.hint'),
         )
+        await expect(stepLine(page, 'families')).toContainText(
+          uiTextIn(locale, 'people.startChecklist.steps.families.hint'),
+        )
         if (width === 375) await expectNoPageOverflow(page, 375)
         Object.assign(
           violations,
@@ -120,7 +165,7 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     await page.setViewportSize({ width: 1280, height: 900 })
 
     // Every step done: the widget folds to one line naming the club; "Show steps" opens the list again.
-    await finishSetUp(request, token, `cs05-${club.tenant.tenantId.slice(0, 8)}`)
+    await finishSetUp(request, club, token, `cs05-${club.tenant.tenantId.slice(0, 8)}`)
     for (const locale of ['en', 'pl'] as const) {
       await setLocale(page, locale)
       await openDashboard(page)

@@ -235,6 +235,12 @@ export const medicalRemindersJobSchema = z
   .object({ today: calendarDateSchema.optional(), dryRun: z.boolean().optional() })
   .strict()
 
+/**
+ * Input of the daily `people:invitation-reminders` job `people.invitations.remind` (family invitations spec REQ-FI05;
+ * #1848): a dry run counts the due reminders and sends nothing.
+ */
+export const invitationRemindersJobSchema = z.object({ dryRun: z.boolean().optional() }).strict()
+
 /** Input of the first-administrator bootstrap (CLI only). */
 export const bootstrapAdminSchema = z
   .object({
