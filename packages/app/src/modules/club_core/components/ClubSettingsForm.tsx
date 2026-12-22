@@ -277,6 +277,8 @@ export function ClubSettingsForm() {
           value: form,
           label: t(`club_core.settings.organiserLegalForm.${form}`),
         })),
+        // "Not given" is a choice of its own (null in the API), so the select needs no empty placeholder option.
+        required: true,
       },
       {
         id: 'accentColor',
