@@ -1,9 +1,9 @@
 # Phase-level story start: a story starts when its own phase is decided
 
 **Date**: 2026-11-24
-**Status**: In progress — direction approved by the owner on 2026-11-24 (ST-Q5); this spec needs its own review before the changes land
+**Status**: Implemented — direction approved by the owner on 2026-11-24 (ST-Q5); built in PR #792, the picker rule in both picker prompts (#859); PS-AC-02 is observation only (close-out round 2, #1875)
 
-> Related: `.ai/specs/2026-11-24-cezar-stall-prevention.md` (split out of it on review); `.ai/specs/SPEC-000-template.md`; `SDLC.md` → Definition of Ready and "The automation contract"; the picker automations on the build server; the decision session `vereino-sesja-decyzji`. Identifiers: decisions `PS-D01…`, requirements `REQ-PS01…`, tests `PS-TEST-01…`, acceptance `PS-AC-01…`.
+> Related: `.ai/specs/implemented/2026-11-24-cezar-stall-prevention.md` (split out of it on review); `.ai/specs/SPEC-000-template.md`; `SDLC.md` → Definition of Ready and "The automation contract"; the picker automations on the build server; the decision session `vereino-sesja-decyzji`. Identifiers: decisions `PS-D01…`, requirements `REQ-PS01…`, tests `PS-TEST-01…`, acceptance `PS-AC-01…`.
 
 ## 📝 TLDR
 

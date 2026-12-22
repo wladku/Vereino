@@ -1,5 +1,5 @@
 {
-  "_comment": "GitHub REST responses for ST-TEST-02 (.ai/specs/2026-11-24-cezar-stall-prevention.md), in the shape of the GitHub REST API, trimmed to the fields the train reads; the PR numbers follow the 2026-11-24 stall (#643 on #563, #686 on #677), the branches are illustrative.",
+  "_comment": "GitHub REST responses for ST-TEST-02 (.ai/specs/implemented/2026-11-24-cezar-stall-prevention.md), in the shape of the GitHub REST API, trimmed to the fields the train reads; the PR numbers follow the 2026-11-24 stall (#643 on #563, #686 on #677), the branches are illustrative.",
   "GET /repos/wladku/Vereino/pulls?state=open&per_page=100&page=1": [
     {
       "number": 643,
