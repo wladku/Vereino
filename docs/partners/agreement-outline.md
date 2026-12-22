@@ -17,7 +17,7 @@ listed in [`README.md`](README.md)).
 | 9 | Service levels | partner first-line times; Vereino second- and third-line times (*PD-10*); SLA of dedicated instances for Gold | [`working-rules.md`](working-rules.md) §3 |
 | 10 | Data protection | the partner's role per processing (sub-processor of Vereino or processor of the club) and the art. 28 terms; access only through the club's panel; breach notification to Vereino without delay; entry in the processor register | [`working-rules.md`](working-rules.md) §5; [`docs/compliance/processors.md`](../compliance/processors.md) |
 | 11 | Confidentiality and security | confidential information, vulnerability reporting, no disclosure before a fix | [`working-rules.md`](working-rules.md) §3 |
-| 12 | Intellectual property and licences | the core under AGPL-3.0-only; contributions under the CLA and the DCO; partner modules (*PD-12*); Enterprise licences resold by Gold partners under Vereino's EULA | [`working-rules.md`](working-rules.md) §4; D-035 points 1–3 |
+| 12 | Intellectual property and licences | the core under FSL-1.1-ALv2 and the commercial use the agreement grants the partner (D-063); contributions under the CLA and the DCO; partner modules (*PD-12*); Enterprise licences resold by Gold partners under Vereino's EULA | [`working-rules.md`](working-rules.md) §4; D-035 points 2–3; D-063 |
 | 13 | Trademark licence | a non-exclusive, non-transferable licence to the partner titles and logo for the term; the guidelines as an annex; correcting misuse | [`trademark.md`](trademark.md) |
 | 14 | Non-compete on forks | no fork offered as Vereino or competing with the cloud for the partner's clubs during the term (scope and duration for the lawyer to judge against competition law) | D-035 point 6 |
 | 15 | Liability and warranties | caps; no warranties given in Vereino's name; each party liable for its own services | — |
@@ -34,7 +34,9 @@ listed in [`README.md`](README.md)).
 
 1. The partner's data protection role (heading 10): sub-processor of Vereino, processor of the club, or both
    depending on the task.
-2. Whether a non-compete on forks (heading 14) is enforceable, given that the code is AGPL and anyone may fork it.
+2. Whether the agreement still needs its own non-compete on forks (heading 14), and whether it is enforceable, given
+   that FSL-1.1-ALv2 already excludes a competing product or service, while earlier versions stay under AGPL or MIT
+   and each version becomes Apache-2.0 after two years.
 3. Whether the trademark licence may be granted before the registration is complete, and how.
 4. How the subscription share is best structured for tax (commission against an invoice, or a reseller discount if
    *PD-11* allows reselling).

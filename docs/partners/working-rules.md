@@ -74,7 +74,7 @@ directory, where a club may contact them directly.
   (DCO, `git commit -s`) and under the CLA (D-035 point 3, #648). It does not keep core changes in a private copy.
 - **Partner modules.** A Certified or Gold partner may build modules for its clubs. On the shared cloud every module
   is reviewed and deployed by Vereino. Whether a partner module may stay closed under a commercial licence from
-  Vereino or must be published under AGPL is *PD-12*; until it is decided, a partner module that runs on the cloud is
+  Vereino or must be published under the core's licence is *PD-12*; until it is decided, a partner module that runs on the cloud is
   contributed upstream under the CLA.
 - Contributions follow the repository's own rules (`AGENTS.md`, `SDLC.md`): English in code and docs, Polish and
   English catalogs for every text, tests.

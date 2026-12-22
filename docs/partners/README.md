@@ -32,8 +32,8 @@ the cloud, second- and third-line support, security and certification.
 
 ## Fixed by D-035 (not open here)
 
-- The core is AGPL-3.0-only; Vereino Enterprise is a separate commercial package switched on per tenant
-  (D-035 points 1–2).
+- The core is source-available under FSL-1.1-ALv2, which does not allow a competing product or service (D-063, replacing
+  D-035 point 1); Vereino Enterprise is a separate commercial package switched on per tenant (D-035 point 2).
 - Outside contributions, partners' included, go under a CLA in addition to the DCO sign-off (D-035 point 3, #648).
 - "Vereino" is a registered trademark; partner certification is a licence to use the name; forks may not be sold as
   Vereino (D-035 point 5).
@@ -60,7 +60,7 @@ marked *agreement* before the agreement can be signed.
 | PD-09 | Lead response and acceptance times, and what happens to a lead that is not taken up | [`working-rules.md`](working-rules.md) | programme terms |
 | PD-10 | Support response times of the partner (first line) and of Vereino (second and third line) | [`working-rules.md`](working-rules.md) | agreement |
 | PD-11 | Whether a partner may bill the club for the subscription itself (reseller) or the club always pays Vereino directly | [`tiers.md`](tiers.md), [`working-rules.md`](working-rules.md) | agreement |
-| PD-12 | Whether a partner's own modules may be closed (an Enterprise-style commercial licence from Vereino) or must be published under AGPL | [`working-rules.md`](working-rules.md) | agreement |
+| PD-12 | Whether a partner's own modules may be closed (an Enterprise-style commercial licence from Vereino) or must be published under the core's licence | [`working-rules.md`](working-rules.md) | agreement |
 | PD-13 | Partner logo: its artwork, and whether the tier is shown on it | [`trademark.md`](trademark.md) | programme terms |
 | PD-14 | The legal entity that signs the partner agreement (shared with the CLA and Enterprise, #626, #648) | [`agreement-outline.md`](agreement-outline.md) | agreement |
 

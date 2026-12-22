@@ -170,12 +170,12 @@ test('collectPackages walks production dependencies once per installed copy, ski
   ])
 })
 
-// D-035: the repository's own packages are AGPL-3.0-only and pass, while a third-party AGPL package still fails,
+// D-035, D-063: the repository's own packages are FSL-1.1-ALv2 and pass, while a third-party AGPL package still fails,
 // so the code stays licensable commercially.
-test('checkLicenses accepts AGPL workspaces but still rejects an AGPL dependency', () => {
+test('checkLicenses accepts FSL workspaces but still rejects an AGPL dependency', () => {
   const root = makeRepo({
-    'package.json': { name: 'r', private: true, license: 'AGPL-3.0-only', workspaces: ['packages/*'] },
-    'packages/app/package.json': { name: '@x/app', license: 'AGPL-3.0-only', dependencies: { copyleft: '1' } },
+    'package.json': { name: 'r', private: true, license: 'FSL-1.1-ALv2', workspaces: ['packages/*'] },
+    'packages/app/package.json': { name: '@x/app', license: 'FSL-1.1-ALv2', dependencies: { copyleft: '1' } },
     'packages/app/node_modules/copyleft/package.json': { name: 'copyleft', version: '1.0.0', license: 'AGPL-3.0-only' },
   })
   const { violations } = checkLicenses(root, { exceptions: {} })
@@ -190,15 +190,15 @@ test('checkLicenses accepts AGPL workspaces but still rejects an AGPL dependency
 test('checkLicenses checks the third-party dependencies of an overlay workspace packages/enterprise', () => {
   const overlay = (license) => {
     const root = makeRepo({
-      'package.json': { name: 'r', private: true, license: 'AGPL-3.0-only', workspaces: ['packages/*'] },
+      'package.json': { name: 'r', private: true, license: 'FSL-1.1-ALv2', workspaces: ['packages/*'] },
       'packages/app/package.json': {
         name: '@vereino/app',
-        license: 'AGPL-3.0-only',
+        license: 'FSL-1.1-ALv2',
         dependencies: { '@vereino/enterprise': 'workspace:*' },
       },
       'packages/enterprise/package.json': {
         name: '@vereino/enterprise',
-        license: 'AGPL-3.0-only',
+        license: 'FSL-1.1-ALv2',
         dependencies: { 'enterprise-dep': '1.0.0' },
       },
       'packages/enterprise/node_modules/enterprise-dep/package.json': {

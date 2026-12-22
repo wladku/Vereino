@@ -7,7 +7,7 @@ export const metadata: ModuleInfo = {
   description:
     "The operator's pilot register (pilot register spec, D-048; #993): one row per club in the operator scope with the start (captured at the club administrator's first sign-in on production), length, end date, status, first paid month and an audited history.",
   author: 'Vereino',
-  license: 'AGPL-3.0-only',
+  license: 'FSL-1.1-ALv2',
   // The club's identifiers come from `club_core` (its settings, its `club_core.club.created`/`.deleted` events).
   requires: ['club_core'],
 }
