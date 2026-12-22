@@ -691,7 +691,7 @@
   "people.account.invitedNoDate": "Zaproszona — jeszcze się nie zalogowała",
   "people.account.invitedOn": "Zaproszona {date} — jeszcze się nie zalogowała",
   "people.account.lastSignIn": "Ostatnie logowanie: {date}",
-  "people.account.sentAgain": "Wysłano ponownie dzisiaj. Link jest ważny 60 minut.",
+  "people.account.sentAgain": "Wysłano ponownie dzisiaj. Link jest ważny 7 dni.",
   "people.account.state.active": "Aktywne",
   "people.account.state.blocked": "Zablokowane",
   "people.account.state.invited": "Czeka na aktywację",

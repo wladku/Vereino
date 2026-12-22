@@ -691,7 +691,7 @@
   "people.account.invitedNoDate": "Invited — not signed in yet",
   "people.account.invitedOn": "Invited on {date} — not signed in yet",
   "people.account.lastSignIn": "Last signed in on {date}",
-  "people.account.sentAgain": "Sent again today. The link is valid for 60 minutes.",
+  "people.account.sentAgain": "Sent again today. The link is valid for 7 days.",
   "people.account.state.active": "Active",
   "people.account.state.blocked": "Blocked",
   "people.account.state.invited": "Awaiting activation",
