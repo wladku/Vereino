@@ -7,7 +7,7 @@ import {
   switchColorScheme,
 } from '../_fixtures/axe'
 import { calendarDate, createClub } from '../_fixtures/club'
-import { signInBrowser } from '../_fixtures/club-structure'
+import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
 import { fixtureCsv, matchesOf, polishDate } from '../_fixtures/fixture-import'
 import { createGroup, signedInStaff } from '../_fixtures/groups'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
@@ -36,6 +36,12 @@ test('TEST-FI04 the coordinator imports fixtures on the phone with the keyboard;
   try {
     const admin = club.adminToken
     const { academy } = await scheduleFor(request, club)
+    // A long place name must not push the home-place select past the phone's edge (`expectNoPageOverflow` below).
+    await createStructure(request, admin, 'places', {
+      name: 'Orlik przy Szkole Podstawowej - boisko ze sztuczną nawierzchnią',
+      kind: 'pitch',
+      capacityGroups: 1,
+    })
     const seniors = await createGroup(request, admin, { sectionId: academy, name: 'Seniorzy', kind: 'team' })
     const coordinator = await signedInStaff(request, club, {
       firstName: 'Krzysztof',

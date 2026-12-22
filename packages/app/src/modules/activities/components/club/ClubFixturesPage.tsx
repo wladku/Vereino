@@ -490,14 +490,14 @@ function FixtureImport({ t }: { t: Translate }) {
             </h2>
             <p data-testid="fixtures-counts">{summaryParts.join(' · ')}</p>
             <div className="grid gap-4 md:grid-cols-3">
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor={`${id}-our`}>
                   {t('activities.fixtures.ourTeam')}
                   <RequiredMark />
                 </Label>
                 <select
                   id={`${id}-our`}
-                  className="border-input bg-background min-h-11 rounded-md border px-3 text-base"
+                  className="border-input bg-background min-h-11 w-full min-w-0 rounded-md border px-3 text-base"
                   value={preview.ourTeam ?? ''}
                   aria-required
                   aria-describedby={`${id}-our-hint`}
@@ -515,11 +515,11 @@ function FixtureImport({ t }: { t: Translate }) {
                   {preview.ourTeam ? t('activities.fixtures.ourTeamHint') : t('activities.fixtures.ourTeamPick')}
                 </p>
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor={`${id}-place`}>{t('activities.fixtures.homePlace')}</Label>
                 <select
                   id={`${id}-place`}
-                  className="border-input bg-background min-h-11 rounded-md border px-3 text-base"
+                  className="border-input bg-background min-h-11 w-full min-w-0 rounded-md border px-3 text-base"
                   value={preview.homePlaceId ?? ''}
                   onChange={(event) => void runPreview({ homePlaceId: event.target.value || null })}
                   data-testid="fixtures-home-place"
@@ -532,7 +532,7 @@ function FixtureImport({ t }: { t: Translate }) {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="flex min-w-0 flex-col gap-1">
                 <Label htmlFor={`${id}-minutes`}>{t('activities.fixtures.matchMinutes')}</Label>
                 <Input
                   id={`${id}-minutes`}
