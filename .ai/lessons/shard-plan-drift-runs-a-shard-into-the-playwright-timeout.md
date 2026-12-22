@@ -44,8 +44,19 @@ the table, and they took 22-81 s each. Refreshed from the 60 shard reports of si
 files, 358.8 min, 35.9 min planned per shard on ten. Leave-one-out over those six runs put at most 39.3 min on the
 worst of ten shards (36.1 on eleven), so ten stayed. The suite grows about 12 min of tests a day. Expect the table to
 need a refresh about weekly, and the shard count to need raising once the planned load passes about 40 min.
-Raising `MAX_SHARDS` renames the required checks `integration (shard i/n)`, so the owner must change the branch
-protection settings in the same change.
+
+**Recurrence (#1868, 2026-12-22)**: with that fresh table, shards still hit the cap on `main` (runs 50943854889 shard
+5, 50925152602 shard 7) and on PR #1864 (run 50951697454, shards 4 and 5), every test green. The table was not stale;
+the planned load was too close to the cap. Over the 80 shard reports of eight green full `main` runs (2026-12-21/22),
+a shard's measured test time ran 0.75-1.31 times its planned time; the GitHub-hosted shards (3 and up, with
+`CI_SELF_HOSTED_SHARDS=2`) reached 44-46 min for 35-37 planned, while the self-hosted shards 1-2 stayed at 21-35 min.
+So 36 min planned leaves no room: 1.3 times is 47 min, plus the suite's daily growth. The table was refreshed from
+those eight runs (682 files, 350.5 min) and the full suite moved to twelve shards (29.2 min planned each, about 38 min
+at 1.3 times). Rule of thumb: keep the planned load per shard at or below 50 / 1.3 - a few days of growth, about 33
+min; raise `MAX_SHARDS` before `show <MAX_SHARDS>` passes it. Raising `MAX_SHARDS` renames only the per-shard checks
+`integration (shard i/n)`; the `main` ruleset requires the aggregate `integration` check (with `gate`,
+`browser-smoke` and `merge-train/verified`), so no ruleset change is needed. The earlier note here that the owner
+must change the branch protection was wrong.
 
 **Applies to**: `packages/app/.ai/qa/shard-durations.json`, `packages/app/scripts/vereino-shard-plan.mjs`,
 `.github/workflows/ci.yml` (`integration-shard`), the CI stabilization step of `om-auto-fix-pr`, every agent clearing
