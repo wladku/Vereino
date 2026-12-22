@@ -583,6 +583,7 @@
   "groups.club.medical.hintCoordinator": "Only the \"valid until\" date of the medical certificate is stored — no scans or results. The family gets a reminder before it expires.",
   "groups.club.medical.hintCoach": "The coordinator enters the medical dates; you see their status.",
   "groups.club.inviteFamilies": "Invite families",
+  "groups.club.familiesJoined": "· {joined} of {families} joined",
   "groups.groups.fields.ageCategory.cleared": "The age category was removed because the new section has another discipline. Choose a category of this section.",
   "groups.groups.fields.ageCategory.clearedForKind": "The age category was removed because the new section does not give age categories to class groups.",
   "groups.errors.age_category_not_in_discipline": "This age category belongs to another discipline than the group's section.",

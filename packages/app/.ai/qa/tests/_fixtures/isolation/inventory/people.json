@@ -602,6 +602,25 @@
         }
       ]
     },
+    "/api/people/invitations/summary": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "groupId": "$B:group"
+          }
+        },
+        {
+          "probe": "read",
+          "query": {
+            "sectionId": "$B:section"
+          }
+        }
+      ]
+    },
     "/api/people/invitations/[token]/start": {
       "POST": {
         "probe": "exempt",

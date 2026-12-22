@@ -59,7 +59,10 @@ const createAccountCommand: CommandHandler<Record<string, unknown>, CreateAccoun
   id: 'people.persons.create_account',
   isUndoable: false,
   async execute(rawInput, ctx) {
-    return createPersonAccount(rawInput, ctx, { sendInviteEmail: true })
+    // One account of `people.invitations.bulk_invite` (the route strips `bulk`): a coordinator may create it too, for
+    // a guardian of the own sections only, re-checked against IL-D03 (family invitations spec Q-FI01; #1847).
+    const allowedKinds = rawInput?.bulk === true ? (['club_admin', 'coordinator'] as const) : (['club_admin'] as const)
+    return createPersonAccount(rawInput, ctx, { sendInviteEmail: true, allowedKinds })
   },
   async buildLog({ input, result }) {
     const { translate } = await resolveTranslations()
