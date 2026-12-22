@@ -17,7 +17,7 @@
   
   Apart from the coordinator and the guardian from another club, nobody outside the team has been interviewed. Claims about coaches come from the team or the coordinator; none comes from a coach or the treasurer. Claims about other clubs are team beliefs or vendor pages. The most consequential untested belief is that guardians will declare attendance in Vereino instead of the Messenger poll (A01); the first outside coach expects they will not.
 - Coverage: 168 claims — 144 sourced (interview 51, data 0, document 88, product 1, benchmark 4), 0 synthetic, 24 assumed; 1 active entry on the collection plan (9 deferred). Recounted on 2026-11-26; the October count of 139 had not been updated as decision rows D29–D43 were added. Most "document" lines are the team's own decisions and the specs, not evidence about users.
-- Synthetic hypotheses outside Coverage: 0
+- Synthetic hypotheses outside Coverage: 19 (one walkthrough of the E53 + E54 onboarding flow, 2026-12-22, #1880; see *Hypotheses to test*)
 - Definition of Ready signed by: Władek Kuć, product owner, with the risks of D21 accepted; refreshed 2026-11-26 for D44 and D45. Problems and Target group rest on two guardian accounts (one from a co-founder), two coordinator conversations and one prospective club coach's account given during a demo. The treasurer, the coaches as a group and most other clubs have no account; the beliefs about them are accepted untested, and an accepted risk does not replace evidence about a problem or its users. Ready for: phases 1–5 as built, D44 (event photos through a spec, with the guardian's image consent) and D45.
 - Sources:
   - `.ai/specs/research/` (business case, vision board, stakeholders, protopersonas, journey map, MoSCoW, benchmark);
@@ -393,7 +393,11 @@ The nearest observable point is the 4-week pilot of phase 2 at the pilot club, o
 
 ## Hypotheses to test
 
-None. No synthetic walkthrough has been run.
+One synthetic walkthrough has been run (2026-12-22, #1880). It walked the onboarding flow of the E53 and E54 specs on paper, with an adversary stance, 2 runs × 5 personas, and no parity check: [report](../analysis/synthetic-walkthroughs/2026-12-22-onboarding-e53-e54-session-001/report.md). Its 19 hypotheses are `[SYNTHETIC]`, are not counted in Coverage and are not evidence. Each one is paired there with the real check that would settle it. The ones that touch the riskiest assumptions:
+
+- `[SYNTHETIC]` Guardians would let the 48-hour invitation and the one reminder pass unread. They would sign up only when the coach, in person, ties the app to the child playing (for example "friendly attendance counts only in the app"). This touches A01 and A07. Check: at the first club, split activation by channel (invitation, reminder, coach's link or QR).
+- `[SYNTHETIC]` Coaches and coordinators would read "n of m joined" as who is coming, and would have no path for "I never got the e-mail". This touches A01 through the coaches who chase.
+- `[SYNTHETIC]` The administrator would hold the bulk send until the board makes the app the rule. This touches the interpretation under *Problems* that "the club decides the rule".
 
 ## Open questions
 
