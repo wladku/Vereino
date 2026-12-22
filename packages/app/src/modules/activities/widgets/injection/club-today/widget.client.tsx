@@ -208,9 +208,7 @@ function CoachSessions({
           <li key={entry.occurrence.id} className={ROW_CLASS} data-testid="club-today-coach-session">
             <Link href={sessionHref(entry.occurrence.id, 'coach')} className={LINK_CLASS}>
               <SessionWhen entry={entry} today={today} timeZone={timeZone} />
-              <span className="text-sm">
-                {sessionTitle(entry.occurrence.activityName, entry.occurrence.groupName)}
-              </span>
+              <span className="text-sm">{sessionTitle(entry.occurrence.activityName, entry.occurrence.groupName)}</span>
               {entry.occurrence.placeName ? (
                 <span className="text-muted-foreground text-xs">{entry.occurrence.placeName}</span>
               ) : null}

@@ -19,7 +19,10 @@ export function sessionTitle(activityName: string | null | undefined, groupName:
  * when the title does not already name it by the same rule as `sessionTitle`. Without an activity name the title falls
  * back to the group itself, so the line stays empty.
  */
-export function sessionGroupLine(activityName: string | null | undefined, groupName: string | null | undefined): string {
+export function sessionGroupLine(
+  activityName: string | null | undefined,
+  groupName: string | null | undefined,
+): string {
   const name = activityName?.trim() ?? ''
   const group = groupName?.trim() ?? ''
   if (!name || !group) return ''
