@@ -300,6 +300,68 @@ export async function accountView(
   }
 }
 
+/** The state and first invitation of an account, as `accountView` reads it, without the login e-mail. */
+export type AccountStateView = Pick<AccountView, 'state' | 'invitedAt'>
+
+/**
+ * The account of every user among `userIds` in the club's scope (DD-L02, the same reading as `accountView`), in one
+ * query and without reading the login e-mail; users of another tenant or organization, deleted users and unknown ids
+ * are left out (the caller reads them as `none`). For a list of persons (family invitations spec; #1846).
+ */
+export async function accountStates(
+  container: AwilixContainer,
+  scope: AccountScope,
+  userIds: readonly string[],
+  em?: EntityManager,
+): Promise<Map<string, AccountStateView>> {
+  const unique = [...new Set(userIds)]
+  const states = new Map<string, AccountStateView>()
+  if (unique.length === 0) return states
+  const reader = em ?? container.resolve<EntityManager>('em').fork()
+  const users = await reader.find(
+    User,
+    { id: { $in: unique }, tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null },
+    { fields: ['id', 'passwordHash', 'lastLoginAt', 'isConfirmed', 'createdAt'] },
+  )
+  for (const user of users) {
+    states.set(user.id, {
+      state: accountState({
+        hasPassword: Boolean(user.passwordHash),
+        lastSignInAt: user.lastLoginAt ?? null,
+        isConfirmed: user.isConfirmed,
+      }),
+      invitedAt: isoOrNull(user.createdAt),
+    })
+  }
+  return states
+}
+
+/**
+ * The addresses among `emails` that are already the login of a user anywhere in the club's tenant (the duplicate rule
+ * of `createAccount`: `email_taken`), matched by the e-mail hash in one query; nothing is decrypted. Returns the
+ * addresses as given.
+ */
+export async function takenLogins(
+  container: AwilixContainer,
+  scope: Pick<AccountScope, 'tenantId'>,
+  emails: readonly string[],
+  em?: EntityManager,
+): Promise<Set<string>> {
+  const unique = [...new Set(emails)]
+  const taken = new Set<string>()
+  if (unique.length === 0) return taken
+  const lookups = new Map(unique.map((email) => [email, emailHashLookupValues(email)]))
+  const reader = em ?? container.resolve<EntityManager>('em').fork()
+  const users = await reader.find(
+    User,
+    { emailHash: { $in: [...new Set([...lookups.values()].flat())] }, tenantId: scope.tenantId, deletedAt: null },
+    { fields: ['id', 'emailHash'] },
+  )
+  const hashes = new Set(users.map((user) => user.emailHash).filter((hash): hash is string => Boolean(hash)))
+  for (const [email, values] of lookups) if (values.some((value) => hashes.has(value))) taken.add(email)
+  return taken
+}
+
 /**
  * The users among `userIds` whose account is `active` (DD-L02, the same reading as `accountView`) and was created
  * before `createdBefore` — the "Accounts" leading indicator of the pilot (E27-S03, #820). Users of another tenant or

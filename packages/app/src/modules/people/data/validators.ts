@@ -186,6 +186,20 @@ export const createAccountSchema = z
   .object({
     id: z.uuid(),
     email: emailSchema,
+    /** Set only by `people.invitations.bulk_invite` (#1846), for the audit entry; the route never passes it. */
+    bulk: z.literal(true).optional(),
+  })
+  .strict()
+
+/**
+ * `people.invitations.bulk_invite` (family invitations spec phase 1; #1846): the selection (neither = the whole club)
+ * and the previewed ids; more than 50 ids answer 400 `bulk_invitation_too_many_ids` in the command.
+ */
+export const bulkInvitationSendSchema = z
+  .object({
+    groupId: z.uuid().nullish(),
+    sectionId: z.uuid().nullish(),
+    personIds: z.array(z.uuid()).min(1).max(1000),
   })
   .strict()
 

@@ -61,7 +61,7 @@ const createAccountCommand: CommandHandler<Record<string, unknown>, CreateAccoun
   async execute(rawInput, ctx) {
     return createPersonAccount(rawInput, ctx, { sendInviteEmail: true })
   },
-  async buildLog({ result }) {
+  async buildLog({ input, result }) {
     const { translate } = await resolveTranslations()
     return {
       actionLabel: translate('people.audit.persons.create_account', 'Create an account for a person'),
@@ -71,7 +71,12 @@ const createAccountCommand: CommandHandler<Record<string, unknown>, CreateAccoun
       organizationId: result.organizationId,
       relatedResourceKind: 'auth.user',
       relatedResourceId: result.userId,
-      context: { actingRole: result.actingRole, inviteEmailFailed: result.warning === 'invite_email_failed' },
+      context: {
+        actingRole: result.actingRole,
+        inviteEmailFailed: result.warning === 'invite_email_failed',
+        // One of a bulk invitation (family invitations spec; #1846).
+        ...(input?.bulk === true ? { bulk: true } : {}),
+      },
       // No redo input: the raw input holds the login e-mail (#1664).
       replayable: false,
     }
