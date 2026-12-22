@@ -17,6 +17,7 @@ import { resolveLocalizedTitleMetadata } from '@/lib/metadata'
 import type { ClubCorePublicSite } from '@/modules/club_core/services/public-site'
 import { instancePageRedirect, publicPageRedirect, requestHost } from '@/modules/club_core/lib/club-host'
 import { requestClub, sessionRedirectForHost } from '@/modules/club_core/services/request-club'
+import { requestPublicHostRoute } from '@/modules/club_core/services/request-public-host'
 import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middleware/page-executor'
 import { frontendMiddlewareEntries } from '@/.mercato/generated/frontend-middleware.generated'
 
@@ -62,9 +63,20 @@ async function renderAccessDenied() {
   )
 }
 
+/**
+ * The module path the request renders (#1893): the requested path itself, or on a host a module declared a pattern for
+ * (`club_core/lib/public-host-routes.ts`) the path under the module's prefix; null when that host's slug is refused.
+ */
+async function frontendPathname(requestedPath: string): Promise<string | null> {
+  const outcome = await requestPublicHostRoute(requestedPath)
+  if (!outcome) return requestedPath
+  return outcome.kind === 'path' ? outcome.pathname : null
+}
+
 export async function generateMetadata({ params, searchParams }: FrontendParams): Promise<Metadata> {
   const p = await params
-  const pathname = '/' + (p.slug?.join('/') ?? '')
+  const pathname = await frontendPathname('/' + (p.slug?.join('/') ?? ''))
+  if (!pathname) return {}
   const match = findRouteManifestMatch(getFrontendRouteManifests(), pathname)
   if (!match) {
     return {}
@@ -123,7 +135,10 @@ function pathAndQuery(pathname: string, query: SearchParams): string {
 export default async function SiteCatchAll({ params, searchParams }: FrontendParams) {
   const p = await params
   const query = (await searchParams) ?? {}
-  const pathname = '/' + (p.slug?.join('/') ?? '')
+  // The path in the address bar; on a host a module declared a pattern for, the page rendered is the module's (#1893).
+  const requestedPath = '/' + (p.slug?.join('/') ?? '')
+  const pathname = await frontendPathname(requestedPath)
+  if (!pathname) return notFound()
   const match = findRouteManifestMatch(getFrontendRouteManifests(), pathname)
   if (!match) return notFound()
   await ensureServerBootstrap()
@@ -186,7 +201,7 @@ export default async function SiteCatchAll({ params, searchParams }: FrontendPar
   }
   if (match.route.requireAuth) {
     auth = await getAuthFromCookies()
-    if (!auth) redirect('/api/auth/session/refresh?redirect=' + encodeURIComponent(pathname))
+    if (!auth) redirect('/api/auth/session/refresh?redirect=' + encodeURIComponent(requestedPath))
     // A session of another club on a club's address goes to its own club's address (fail closed; #631).
     if (host.kind === 'club') {
       const elsewhere = await sessionRedirectForHost(await requestClub(), auth, pathAndQuery(pathname, query))
