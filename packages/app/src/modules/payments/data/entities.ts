@@ -284,6 +284,10 @@ export class Charge extends ScopedEntityBase {
 @Index({ name: 'payments_payments_org_bank_transaction_idx', properties: ['organizationId', 'bankTransactionId'] })
 @Index({ name: 'payments_payments_org_cash_handover_idx', properties: ['organizationId', 'cashHandoverId'] })
 @Index({
+  name: 'payments_payments_org_external_collector_idx',
+  properties: ['organizationId', 'collectorType', 'collectorId', 'paidOn'],
+})
+@Index({
   name: 'payments_payments_org_pending_cash_handover_idx',
   properties: ['organizationId', 'pendingCashHandoverId'],
 })
@@ -317,6 +321,10 @@ export class Payment extends ScopedEntityBase {
     | 'bankTransactionId'
     | 'cashHandoverId'
     | 'pendingCashHandoverId'
+    | 'collectorType'
+    | 'collectorId'
+    | 'collectorLabel'
+    | 'origin'
 
   @Property({ name: 'charge_id', type: 'uuid' })
   chargeId!: string
@@ -395,6 +403,25 @@ export class Payment extends ScopedEntityBase {
    */
   @Property({ name: 'pending_cash_handover_id', type: 'uuid', nullable: true })
   pendingCashHandoverId?: string | null
+
+  /**
+   * The external collector a module named when it recorded this payment through `payments.externalCollections`
+   * (#1860, D-067 PC-5): a type the module owns (e.g. `<module>.<kind>`) and the collector's id in that module. Null
+   * for every payment the core records itself. A reversing entry copies them from the payment it reverses.
+   */
+  @Property({ name: 'collector_type', type: 'text', nullable: true })
+  collectorType?: string | null
+
+  @Property({ name: 'collector_id', type: 'uuid', nullable: true })
+  collectorId?: string | null
+
+  /** The collector's name as the receipt prints it ("collected by …"); encrypted at rest (#1860). */
+  @Property({ name: 'collector_label', type: 'text', nullable: true })
+  collectorLabel?: string | null
+
+  /** Where the calling module recorded the payment (its own screen or flow key); with the collector only (#1860). */
+  @Property({ name: 'origin', type: 'text', nullable: true })
+  origin?: string | null
 }
 
 /**

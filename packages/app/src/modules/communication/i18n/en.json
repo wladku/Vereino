@@ -23,6 +23,7 @@
   "communication.audit.threads.mark_case": "Mark a thread as a case",
   "communication.audit.threads.reply": "Reply in a thread",
   "communication.audit.threads.start_direct": "Write to the coach",
+  "communication.audit.threads.create_in_scope": "Start a thread",
   "communication.cases.actions.mark": "Mark as case",
   "communication.cases.badge": "Case",
   "communication.cases.banner.opened": "Marked as a case on {date}.",

@@ -7,11 +7,20 @@ import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import type { ThreadCommandResult } from '../../../../../commands/threads'
-import { commandResponseSchema, errorSchema, jsonBody, requestReader, runCommand } from '../../../../shared'
+import {
+  commandResponseSchema,
+  errorSchema,
+  jsonBody,
+  requestReader,
+  threadFeatureRefusal,
+  runCommand,
+} from '../../../../shared'
 
+// `communication.view` is checked in the handler (`threadFeatureRefusal`) for every thread but a module scope's (#1860),
+// whose provider decides; same 403 as the platform guard.
 export const metadata = {
-  PATCH: { requireAuth: true, requireFeatures: ['communication.view'] },
-  DELETE: { requireAuth: true, requireFeatures: ['communication.view'] },
+  PATCH: { requireAuth: true },
+  DELETE: { requireAuth: true },
 }
 
 const paramsSchema = z.object({ id: z.uuid(), messageId: z.uuid() })
@@ -32,9 +41,12 @@ type RouteContext = { params: Promise<{ id: string; messageId: string }> }
 
 export async function PATCH(request: Request, context: RouteContext): Promise<Response> {
   try {
-    const { id, messageId } = paramsSchema.parse(await context.params)
     const reader = await requestReader(request)
     if (reader instanceof Response) return reader
+    const params = await context.params
+    const refusal = await threadFeatureRefusal(reader.viewer, params.id, 'communication.view')
+    if (refusal) return refusal
+    const { id, messageId } = paramsSchema.parse(params)
     const result = await runCommand<ThreadCommandResult>(reader.ctx, 'communication.messages.revise', {
       ...(await jsonBody(request)),
       threadId: id,
@@ -48,9 +60,12 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
 
 export async function DELETE(request: Request, context: RouteContext): Promise<Response> {
   try {
-    const { id, messageId } = paramsSchema.parse(await context.params)
     const reader = await requestReader(request)
     if (reader instanceof Response) return reader
+    const params = await context.params
+    const refusal = await threadFeatureRefusal(reader.viewer, params.id, 'communication.view')
+    if (refusal) return refusal
+    const { id, messageId } = paramsSchema.parse(params)
     const result = await runCommand<ThreadCommandResult>(reader.ctx, 'communication.messages.delete', {
       threadId: id,
       messageId,

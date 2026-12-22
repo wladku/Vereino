@@ -30,6 +30,8 @@ import { PAYMENTS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from '
 import { PAYMENTS_DEPARTURE_CONTRIBUTOR, departureContribution } from './services/departure-contribution'
 import { PAYMENTS_ORDER_LINKS } from './services/order-links'
 import { PAYMENTS_KIT_ORDERS, createKitOrders } from './services/kit-orders'
+import { PAYMENTS_EXTERNAL_COLLECTIONS, createExternalCollections } from './services/external-collections'
+import { PAYMENTS_CHARGES_OF_GROUPS, createChargesOfGroups } from './services/charges-of-groups'
 import { PAYMENTS_PAID_ON_TIME, createPaidOnTime } from './services/paid-on-time'
 import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-prices'
 import { PAYMENTS_COURSE_QUOTE, createCourseQuote } from './services/course-quote'
@@ -136,6 +138,15 @@ export function register(container: AppContainer) {
     // `payments.kitOrders` (#1647): the generic read of a kit campaign's hand-over-ready orders, resolved as optional by
     // any module that helps hand kit out; it writes nothing, the hand-over stays `payments.orders.hand_over`.
     [PAYMENTS_KIT_ORDERS]: asFunction(() => createKitOrders(container)).scoped(),
+    // `payments.externalCollections` (#1860, D-067 PC-5): the generic write of a payment on one charge for an external
+    // collector a module names (type, id, the label the receipt prints, origin), with the rules of "Accept cash" for
+    // one charge under the charge's row lock, the club's `KP` numbering for cash and `payments.payment.recorded`. The
+    // calling module authorizes its caller and passes its trusted scope; inert without a consumer.
+    [PAYMENTS_EXTERNAL_COLLECTIONS]: asFunction(() => createExternalCollections(container)).scoped(),
+    // `payments.chargesOfGroups` (#1860, D-067 PC-6): the generic read of the open and paid fee charges of a set of
+    // groups for a period of due dates — child's name, fee name, amount due, status, and the settling payment's day,
+    // method and collector type — without discounts or payer contact data. Read only, in the caller's trusted scope.
+    [PAYMENTS_CHARGES_OF_GROUPS]: asFunction(() => createChargesOfGroups(container)).scoped(),
     // `clubUsageCounts.payments` (operator usage statistics spec DD-US02; #1396): the charges issued and payments
     // recorded on a club day, which `pilot_register`'s daily club job reads with `hasRegistration`. Integers only;
     // stateless, in the caller's `em`.

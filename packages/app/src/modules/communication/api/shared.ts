@@ -1,11 +1,18 @@
 // Shared pieces of the `communication` routes: the request reader (`Viewer`), the command call, the query parsing and
 // the OpenAPI schemas. Scope comes only from the session; every read goes through `services/threads.ts`, which
 // applies the visibility rule (DD-M12) and the household rule (R15).
+// The routes that a module scope's thread (#1860, D-067 PC-8) must reach declare `requireAuth` only and check their
+// `communication.*` feature here (`builtInFeatureRefusal`, `threadFeatureRefusal`) for everything else, before any
+// other answer and with the platform guard's own 403 body: a built-in thread answers exactly as before, a module
+// scope's thread is decided by its provider in the read model and the commands.
 import { z } from 'zod'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import { commandContextForRequest } from '@/modules/foundation'
-import { viewerOf, type Viewer } from '../services/threads'
+import { THREAD_SCOPE_TYPES } from '../lib/thread-rules'
+import { THREAD_SCOPE_TYPE_PATTERN, isBuiltInThreadScope } from '../lib/thread-scopes'
+import { storedScopeTypeOf, viewerOf, type Viewer } from '../services/threads'
 
 export const errorSchema = z.object({ error: z.string(), code: z.string().optional() }).loose()
 
@@ -18,6 +25,40 @@ export async function requestReader(
   const viewer = await viewerOf(ctx)
   if (!viewer) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   return { ctx, viewer }
+}
+
+/**
+ * The platform guard's 403 when the reader lacks `feature` in the trusted organization, or null when they hold it
+ * (wildcard-aware, `rbacService`). The same answer `requireFeatures` gives, for a route that checks it in its handler.
+ */
+export async function builtInFeatureRefusal(viewer: Viewer, feature: string): Promise<Response | null> {
+  const rbac = viewer.container.resolve<RbacService>('rbacService')
+  if (viewer.userId && (await rbac.userHasAllFeatures(viewer.userId, [feature], viewer.scope))) return null
+  const { translate } = await resolveTranslations()
+  return Response.json(
+    { error: translate('api.errors.forbidden', 'Forbidden'), requiredFeatures: [feature] },
+    { status: 403 },
+  )
+}
+
+const threadIdSchema = z.uuid()
+
+/**
+ * The feature check of a route about one thread: none for a live thread of a module scope in the reader's organization
+ * (its provider decides), `builtInFeatureRefusal` for any other id — a built-in thread, an unknown or malformed id, a
+ * thread of another club — so those answer exactly as they did when the route declared the feature.
+ */
+export async function threadFeatureRefusal(
+  viewer: Viewer,
+  threadId: unknown,
+  feature: string,
+): Promise<Response | null> {
+  const id = threadIdSchema.safeParse(threadId)
+  if (id.success) {
+    const scopeType = await storedScopeTypeOf(viewer, id.data)
+    if (scopeType !== null && !isBuiltInThreadScope(scopeType)) return null
+  }
+  return builtInFeatureRefusal(viewer, feature)
 }
 
 /** The 404 of an unknown record. */
@@ -46,7 +87,11 @@ export function queryOf(request: Request): Record<string, string> {
   return Object.fromEntries(new URL(request.url).searchParams.entries())
 }
 
-export const scopeTypeSchema = z.enum(['club', 'section', 'group', 'activity', 'occurrence', 'direct'])
+export const scopeTypeSchema = z
+  .union([z.enum(THREAD_SCOPE_TYPES), z.string().regex(THREAD_SCOPE_TYPE_PATTERN)])
+  .describe(
+    '`club`, `section`, `group`, `activity`, `occurrence`, `direct`, or the type of a scope a module registered (#1860)',
+  )
 
 export const threadListItemSchema = z.object({
   id: z.uuid(),

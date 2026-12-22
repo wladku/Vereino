@@ -2,7 +2,7 @@
 // TEST-021, TEST-057, TEST-043, TEST-042; issues #108, #109, #110, #114, #113): fee schedules, discount rules, the period generator,
 // the charge list, the charge ledger, the undo probe (#184), the online checkout through the gateway test adapter and
 // "Accept cash" and the bank statement import.
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { createHmac } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -431,6 +431,60 @@ export function chargeServiceInProbe(
       )
     }
     return JSON.parse(last) as ChargeServiceProbeResult
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
+}
+
+const COLLECTOR_SEAMS_PROBE = path.join(
+  APP_ROOT,
+  '.ai',
+  'qa',
+  'tests',
+  '_fixtures',
+  'collector-seams-probe',
+  'probe.mjs',
+)
+
+export type CollectorOutcome =
+  | { ok: true; result: Record<string, unknown> & { paymentId: string; receiptNumber: string | null } }
+  | { ok: false; status: number | null; code: string | null; message: string | null }
+
+/**
+ * Runs the collector seams probe (`collector-seams-probe/probe.mjs`, ISSUE-1860) in the club's scope with a private
+ * queue directory, without blocking the test's event loop, so a test can race it against a request. Ops: `collect`
+ * (concurrent `payments.externalCollections.record` calls), `charges` (`payments.chargesOfGroups`), `names`
+ * (`groups.activeParticipantNames`) and `stored` (the raw collector columns).
+ */
+export async function collectorSeamsInProbe<T = Record<string, unknown>>(
+  scope: { tenantId: string; organizationId: string },
+  input: Record<string, unknown>,
+): Promise<T> {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const { stdout, stderr, code } = await new Promise<{ stdout: string; stderr: string; code: number | null }>(
+      (resolve) => {
+        execFile(
+          process.execPath,
+          [COLLECTOR_SEAMS_PROBE, JSON.stringify({ ...scope, ...input })],
+          {
+            cwd: APP_ROOT,
+            env: { ...process.env, QUEUE_BASE_DIR: queueDir },
+            encoding: 'utf8',
+            maxBuffer: 64 * 1024 * 1024,
+            timeout: 300_000,
+          },
+          (error, out, err) => {
+            resolve({ stdout: out, stderr: err, code: error ? (error.code as number) : 0 })
+          },
+        )
+      },
+    )
+    const last = stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (code !== 0 || !last.startsWith('{')) {
+      throw new Error(`[internal] the collector seams probe exited ${String(code)}: ${stderr}\n${stdout.slice(-4000)}`)
+    }
+    return JSON.parse(last) as T
   } finally {
     fs.rmSync(queueDir, { recursive: true, force: true })
   }
