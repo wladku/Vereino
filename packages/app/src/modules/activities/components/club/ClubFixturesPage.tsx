@@ -286,7 +286,9 @@ function FixtureImport({ t }: { t: Translate }) {
         const answer = (call.result ?? {}) as ApiError
         const message =
           answer.code === 'fixture_format_invalid' && answer.problem
-            ? t(`activities.fixtures.fileProblems.${answer.problem}`, { columns: (answer.columns ?? []).join(', ') })
+            ? t(`activities.fixtures.fileProblems.${answer.problem}`, {
+                columns: (answer.columns ?? []).map((column) => t(`activities.fixtures.columns.${column}`)).join(', '),
+              })
             : (answer.error ?? t('activities.fixtures.errors.preview'))
         const fileProblem = [{ fieldId: fileId, message }]
         setProblems(fileProblem)

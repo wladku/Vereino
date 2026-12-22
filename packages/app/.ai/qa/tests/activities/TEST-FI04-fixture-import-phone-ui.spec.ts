@@ -10,7 +10,7 @@ import { calendarDate, createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { fixtureCsv, matchesOf, polishDate } from '../_fixtures/fixture-import'
 import { createGroup, signedInStaff } from '../_fixtures/groups'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-FI04 (fixture import spec REQ-FI01, REQ-FI03, J-FI01; phase 1, #1853): the section's coordinator on a phone
 // (375 px) opens `/club/fixtures` from the team record's link, sends a file that is not the template (the problem is
@@ -77,7 +77,13 @@ test('TEST-FI04 the coordinator imports fixtures on the phone with the keyboard;
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('fixtures-problems')).toBeVisible()
     await expect(page.getByTestId('fixtures-file-error')).toContainText(
-      uiText('activities.fixtures.fileProblems.columns_missing'),
+      uiText('activities.fixtures.fileProblems.columns_missing', {
+        params: {
+          columns: ['date', 'time', 'home', 'away']
+            .map((column) => uiTextIn('en', `activities.fixtures.columns.${column}`))
+            .join(', '),
+        },
+      }),
     )
     await expect(page.getByTestId('fixtures-file')).toHaveAttribute('aria-invalid', 'true')
     for (const colorScheme of ['light', 'dark'] as const) {
