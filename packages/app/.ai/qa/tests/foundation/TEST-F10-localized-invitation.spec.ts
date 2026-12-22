@@ -8,7 +8,7 @@ import { uiTextIn } from '../_fixtures/ui-text'
 
 // TEST-F10 (foundation spec): the account invitation renders with the dictionaries in pl and en. Both the first
 // invitation (the club's own e-mail since #1798; before it, the platform's, which followed the request) and the one
-// sent again (`people.persons.resend_invitation`) follow the person — `localeForPerson`: preferred locale, club
+// sent again (`people.persons.resend_invitation`, the club's e-mail with a personal link since #1872) follow the person — `localeForPerson`: preferred locale, club
 // default, `en` (AC-F11) — so each person is invited and resent with a request in the other language and still gets
 // their own.
 test.describe.configure({ timeout: 300_000 })
@@ -90,8 +90,10 @@ test('TEST-F10 the invitation and its resend render in the person locale', async
     expect(englishResent.status, JSON.stringify(englishResent.body)).toBe(200)
     expect(englishResent.body?.warning).toBeUndefined()
 
-    await expect.poll(() => subjectFor(polishEmail)).toBe(uiTextIn('pl', 'foundation.account.invitation.subject'))
-    await expect.poll(() => subjectFor(englishEmail)).toBe(uiTextIn('en', 'foundation.account.invitation.subject'))
+    const again = (locale: 'en' | 'pl') =>
+      uiTextIn(locale, 'foundation.account.memberInvitationAgain.subject').replace('{club}', clubName)
+    await expect.poll(() => subjectFor(polishEmail)).toBe(again('pl'))
+    await expect.poll(() => subjectFor(englishEmail)).toBe(again('en'))
   } finally {
     await club.cleanup()
   }

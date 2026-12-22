@@ -16,7 +16,7 @@ import { publish } from '../_fixtures/publication'
 // ISSUE-1329 (many clubs spec REQ-M03, DD-M02): "send the invitation again" on a club's own address answered 500,
 // because the platform's origin check knows only the exact origins of `APP_URL` and `APP_ALLOWED_ORIGINS`. With
 // `VEREINO_CLUB_DOMAIN` set (a second app process on the same build and database, as TEST-M03), the re-send from the
-// club's address answers 200 and its link opens on that address; the same re-send from `APP_URL` links there too;
+// club's address answers 200 and its link (the personal invitation link since #1872) opens on that address; the same re-send from `APP_URL` links there too;
 // another club's address and a foreign host are refused with 403, never 500.
 test.describe.configure({ mode: 'serial', timeout: 600_000 })
 
@@ -86,8 +86,11 @@ function resendOn(
   })
 }
 
+/** The links of the e-mails to `address`: the password-setup link of the first invitation, then the personal links. */
 function resetLinks(address: string): string[] {
-  return capturedEmails(address).flatMap((mail) => mail.links.filter((link) => link.includes('/reset/')))
+  return capturedEmails(address).flatMap((mail) =>
+    mail.links.filter((link) => link.includes('/reset/') || link.includes('/club/i/')),
+  )
 }
 
 const cleanups: Array<() => Promise<void>> = []
@@ -120,14 +123,14 @@ test('ISSUE-1329 the invitation is sent again from the club address and links th
   expect(onClub.status, JSON.stringify(onClub.body)).toBe(200)
   expect(onClub.body.warning).toBeUndefined()
   await expect.poll(() => resetLinks(ola.email).length, { timeout: 20_000 }).toBeGreaterThan(before)
-  expect(resetLinks(ola.email).at(-1)).toMatch(new RegExp(`^${clubA.origin.replace(/[.]/g, '\\.')}/reset/`))
+  expect(resetLinks(ola.email).at(-1)).toMatch(new RegExp(`^${clubA.origin.replace(/[.]/g, '\\.')}/club/i/`))
 
   // From the instance's own address (`APP_URL`): 200, and the link still opens on the club's address.
   const middle = resetLinks(ola.email).length
   const onApp = await resendOn(new URL(app.appUrl).host, clubA.club.adminToken, ola.personId)
   expect(onApp.status, JSON.stringify(onApp.body)).toBe(200)
   await expect.poll(() => resetLinks(ola.email).length, { timeout: 20_000 }).toBeGreaterThan(middle)
-  expect(resetLinks(ola.email).at(-1)).toMatch(new RegExp(`^${clubA.origin.replace(/[.]/g, '\\.')}/reset/`))
+  expect(resetLinks(ola.email).at(-1)).toMatch(new RegExp(`^${clubA.origin.replace(/[.]/g, '\\.')}/club/i/`))
 
   // From another club's address: refused with 403, no e-mail.
   const after = resetLinks(ola.email).length

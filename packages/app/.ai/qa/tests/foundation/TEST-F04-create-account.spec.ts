@@ -107,7 +107,8 @@ test('TEST-F04 create_account: age threshold, invitation, second account, failed
     expect((await getPerson(request, club.adminToken, failingId)).body?.userId).toBe(failedUserId)
     expect(capturedFor(failingEmail)).toEqual([])
 
-    // The club administrator sends it again through `people.persons.resend_invitation` (Q18, closed by #339 and #584).
+    // The club administrator sends it again through `people.persons.resend_invitation` (Q18, closed by #339 and #584),
+    // with the club's personal invitation link since #1872.
     const resent = await call<{ sentAt?: string; warning?: string }>(
       request,
       'POST',
@@ -118,7 +119,7 @@ test('TEST-F04 create_account: age threshold, invitation, second account, failed
     expect(resent.status, JSON.stringify(resent.body)).toBe(200)
     expect(resent.body?.warning).toBeUndefined()
     await expect.poll(() => capturedFor(failingEmail).length).toBeGreaterThan(0)
-    expect(capturedFor(failingEmail)[0]?.links.some((link) => link.includes('/reset/'))).toBe(true)
+    expect(capturedFor(failingEmail)[0]?.links.some((link) => link.includes('/club/i/'))).toBe(true)
   } finally {
     if (fs.existsSync(capturePath)) fs.chmodSync(capturePath, 0o644)
     await club.cleanup()

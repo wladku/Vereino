@@ -18,12 +18,13 @@ import {
 } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
 import { signedInStaff } from '../_fixtures/groups'
-import { acceptInvitation, capturedEmails } from '../_fixtures/members'
+import { confirmPassword, startLink } from '../_fixtures/invitation-links'
+import { capturedEmails } from '../_fixtures/members'
 import { uiText } from '../_fixtures/ui-text'
 
 // People life-cycle spec phase L1 (#303; REQ-L01, REQ-L02, J-L01): TEST-L01 — the account state on the Account tab,
-// the invitation sent again (a new working link, 409 for an active account, 429 after three in five minutes, a warning
-// when the e-mail fails); TEST-L02 — the login e-mail change (the invitation follows, 409 `email_taken`), block and
+// the invitation sent again (a new working link — the club's 7-day personal invitation link since #1872 —, 409 for an
+// active account, 429 after three in five minutes, a warning when the e-mail fails); TEST-L02 — the login e-mail change (the invitation follows, 409 `email_taken`), block and
 // unblock (sessions end, sign-in refused), 422 `last_club_admin`, closing an account (409 `account_has_purpose`);
 // TEST-L20 — the new routes fail closed for another tenant and for a user without `people.accounts.manage`.
 test.describe.configure({ timeout: 300_000 })
@@ -85,6 +86,10 @@ function resetLinks(address: string): string[] {
   return capturedEmails(address).flatMap((mail) => mail.links.filter((link) => link.includes('/reset/')))
 }
 
+function personalLinks(address: string): string[] {
+  return capturedEmails(address).flatMap((mail) => mail.links.filter((link) => link.includes('/club/i/')))
+}
+
 test('TEST-L01 the account state and the invitation sent again', async ({ page, request }) => {
   const club = await createClub(request, 'test-l01')
   try {
@@ -95,17 +100,20 @@ test('TEST-L01 the account state and the invitation sent again', async ({ page, 
     expect(invited.account?.invitedAt).toBeTruthy()
     expect(invited.account?.lastSignInAt).toBeNull()
     await expect.poll(() => resetLinks(kasia.email).length).toBeGreaterThan(0)
-    const before = resetLinks(kasia.email).length
+    const before = personalLinks(kasia.email).length
 
-    // Send again: 200, a new link in a new e-mail, and the new link sets a password.
+    // Send again: 200, a new personal link valid 7 days in a new e-mail, and the new link leads to setting a password.
     const sent = await resend(request, club.adminToken, kasia.personId)
     expect(sent.status, JSON.stringify(sent.body)).toBe(200)
     expect(sent.body?.sentAt).toBeTruthy()
     expect(sent.body?.warning).toBeUndefined()
-    await expect.poll(() => resetLinks(kasia.email).length).toBe(before + 1)
+    await expect.poll(() => personalLinks(kasia.email).length).toBe(before + 1)
     const again = capturedEmails(kasia.email).at(-1)
-    expect(again?.text ?? '').toMatch(/60/)
-    await acceptInvitation(request, kasia.email)
+    expect(again?.text ?? '').toMatch(/\b7\b/)
+    expect(again?.links.some((link) => link.includes('/reset/'))).toBe(false)
+    const started = await startLink(request, String(personalLinks(kasia.email).at(-1)))
+    expect(started.status, JSON.stringify(started.body)).toBe(200)
+    await confirmPassword(request, String(started.body?.url))
     expect((await person(request, club.adminToken, kasia.personId)).account?.state).toBe('active')
 
     // An active account: 409 `invitation_not_pending`.

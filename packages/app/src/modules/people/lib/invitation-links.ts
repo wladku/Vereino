@@ -7,6 +7,16 @@ import type { AccountState, ActingRole, Scope } from '@vereino/core'
 /** A link lives 7 days (Q-IL02, owner decision of 2026-11-26): a WhatsApp message is often read days later. */
 export const INVITATION_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * The lifetime of a link in whole days, as an e-mail names it ("valid for 7 days", #1872): taken from the TTL so the
+ * text cannot drift from it; a part of a day counts as none (never promise more than the link lives), at least 1.
+ */
+export function invitationLinkValidDays(ttlMs: number = INVITATION_LINK_TTL_MS): number {
+  return Math.max(1, Math.floor(ttlMs / DAY_MS))
+}
+
 /** The guardian's page of a link, on the club's address (`/club/i/[token]`). */
 export function invitationLinkPath(rawToken: string): string {
   return `/club/i/${encodeURIComponent(rawToken)}`
