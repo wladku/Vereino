@@ -135,8 +135,10 @@ test('E06-S16 a guardian declares from Today: next session, per-tile retry, repo
     await page.reload()
     const trainingCard = card(page, 'Trening dodatkowy')
     await expect(trainingCard).toBeVisible()
-    // The card names the group, the section and the place.
-    await expect(trainingCard.getByTestId('club-today-session')).toContainText('Żaki · Akademia piłkarska')
+    // The card names the group, the section (once, with its dot: #1907) and the place.
+    await expect(trainingCard.getByTestId('club-today-session')).toContainText('Żaki')
+    await expect(trainingCard.getByTestId('club-today-session')).not.toContainText('Akademia piłkarska')
+    await expect(trainingCard.getByTestId('session-facts-section')).toContainText('Akademia piłkarska')
     await expect(trainingCard.getByTestId('club-today-session')).toContainText('Boisko A')
     // The pending decision names the match with its time.
     const pendingAlert = page.getByTestId('club-today-pending').filter({ hasText: 'Mecz kontrolny' })

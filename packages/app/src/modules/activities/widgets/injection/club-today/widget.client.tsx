@@ -80,6 +80,7 @@ import { CoverRequestsToday } from '../../../components/club/CoverRequestsToday'
 import { NoGroupNotice } from '../../../components/club/NoGroupNotice'
 import { useTodayCoverRequests } from '../../../components/club/cover-client'
 import { needsCoach } from '../../../lib/activities-rules'
+import { sessionGroupLine, sessionTitle } from '../../../lib/session-title'
 import { formatDeadline } from '../../../lib/confirm-by'
 import { coachesAGroup, staffWithoutGroup } from '../../../lib/member-session'
 import { unsettledEntries } from '../../../lib/substitutions'
@@ -208,7 +209,7 @@ function CoachSessions({
             <Link href={sessionHref(entry.occurrence.id, 'coach')} className={LINK_CLASS}>
               <SessionWhen entry={entry} today={today} timeZone={timeZone} />
               <span className="text-sm">
-                {[entry.occurrence.activityName, entry.occurrence.groupName].filter(Boolean).join(' · ')}
+                {sessionTitle(entry.occurrence.activityName, entry.occurrence.groupName)}
               </span>
               {entry.occurrence.placeName ? (
                 <span className="text-muted-foreground text-xs">{entry.occurrence.placeName}</span>
@@ -497,7 +498,8 @@ export default function ClubTodayTilesWidget({
           const { occurrence } = entry
           const notice = todayEntryNotice(entry)
           const named = guardian || entry.persons.length > 1
-          const groupLine = [occurrence.groupName, occurrence.sectionName].filter(Boolean).join(' · ')
+          // #1907: the group only when the title does not name it; the section stays with its dot in SessionCardFacts.
+          const groupLine = sessionGroupLine(occurrence.activityName, occurrence.groupName)
           return (
             <li
               key={occurrence.id}
