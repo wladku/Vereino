@@ -1116,7 +1116,7 @@
   "people.invitationLink.list.intro__classes": "Parents of your participants whose account is waiting to be activated. Tap a parent to show the QR code or copy their personal link.",
   "people.invitationLink.list.loading": "Loading families…",
   "people.invitationLink.list.error": "The families could not be loaded.",
-  "people.invitationLink.list.empty": "Every family in your groups has activated an account.",
+  "people.invitationLink.list.empty": "No invited parent is waiting to activate an account right now.",
   "people.invitationLink.list.child": "{name} ({group})",
   "people.invitationLink.list.hint": "Only parents with an account created by the club office appear here. Ask the club office to create an account for a parent who is missing.",
   "people.invitationLink.page.title": "Invitation",

@@ -1116,7 +1116,7 @@
   "people.invitationLink.list.intro__classes": "Rodzice Twoich uczestników, których konto czeka na aktywację. Dotknij rodzica, aby pokazać kod QR lub skopiować jego osobisty link.",
   "people.invitationLink.list.loading": "Wczytuję rodziny…",
   "people.invitationLink.list.error": "Nie udało się wczytać rodzin.",
-  "people.invitationLink.list.empty": "Wszystkie rodziny z Twoich grup aktywowały konto.",
+  "people.invitationLink.list.empty": "Teraz nikt z zaproszonych rodziców nie czeka na aktywację konta.",
   "people.invitationLink.list.child": "{name} ({group})",
   "people.invitationLink.list.hint": "Widać tu tylko rodziców, którym biuro klubu założyło konto. Jeśli kogoś brakuje, poproś biuro klubu o założenie konta.",
   "people.invitationLink.page.title": "Zaproszenie",
