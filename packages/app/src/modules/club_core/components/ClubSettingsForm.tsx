@@ -16,7 +16,8 @@
 // `GET /api/lifts/impact` and asks for a confirmation naming what it closes (the route is read by URL only, so
 // `club_core` imports nothing of `lifts`; without the module the confirmation shows no numbers). Since #1020 (SZSP copy
 // view spec REQ-SZ01, J-SZ01) the group "PZPN certification" holds the level (not certified, green, bronze, silver,
-// gold) and one tick per section of the club, "part of the certified school".
+// gold) and one tick per section of the club, "part of the certified school". Since #1848 (family invitations spec
+// REQ-FI05) the group "Club" holds the days after which a family that has not joined gets its one reminder (0 = none).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -40,6 +41,7 @@ import {
   COVER_CONFIRMATIONS,
   DECLARATION_KINDS,
   FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE,
+  INVITATION_REMINDER_DAYS_RANGE,
   ONLINE_FEE_MODES,
   OWN_ACCOUNT_MIN_AGE_RANGE,
   monthDayOf,
@@ -151,6 +153,7 @@ function toFormValues(settings: SettingsResponse, sections: readonly SectionOpti
     clubVocabulary: settings.clubVocabulary ?? AUTO_VOCABULARY,
     orderSalesDocument: settings.orderSalesDocument,
     formerParticipantRetentionMonths: settings.formerParticipantRetentionMonths,
+    invitationReminderDays: settings.invitationReminderDays,
     [REFERENCE_DAY_FIELD]: String(referenceDay.day),
     [REFERENCE_MONTH_FIELD]: String(referenceDay.month),
     applicationAnswerDays: settings.applicationAnswerDays,
@@ -209,6 +212,7 @@ function toPayload(values: Record<string, unknown>, t: (key: string) => string, 
     liftsEnabled: values.liftsEnabled === true,
     orderSalesDocument: values.orderSalesDocument,
     formerParticipantRetentionMonths: numberOrNull(values.formerParticipantRetentionMonths) ?? undefined,
+    invitationReminderDays: numberOrNull(values.invitationReminderDays) ?? undefined,
     applicationAgeReferenceDay: referenceDayOf(values, t),
     applicationAnswerDays: numberOrNull(values.applicationAnswerDays) ?? undefined,
     // An empty text uses the built-in information of the sign-up form.
@@ -292,6 +296,13 @@ export function ClubSettingsForm() {
         label: t('club_core.settings.fields.ownAccountMinAge'),
         type: 'number',
         description: t('club_core.settings.fields.ownAccountMinAge.description', OWN_ACCOUNT_MIN_AGE_RANGE),
+        required: true,
+      },
+      {
+        id: 'invitationReminderDays',
+        label: t('club_core.settings.fields.invitationReminderDays'),
+        type: 'number',
+        description: t('club_core.settings.fields.invitationReminderDays.description', INVITATION_REMINDER_DAYS_RANGE),
         required: true,
       },
       {
@@ -491,6 +502,7 @@ export function ClubSettingsForm() {
           'timezone',
           'currency',
           'ownAccountMinAge',
+          'invitationReminderDays',
         ],
       },
       {

@@ -21,4 +21,6 @@ topics: ["audit-logs", "acting-role", "acl", "integration-tests"]
 
 **A deleted actor too** (TEST-GP05, #1192, 2026-12-06): `people.accounts.self_delete` is written by the member whose login it deletes, so the administrator's token lists nothing for it and the member's token is refused afterwards. The test counts the row by unencrypted columns instead (`actor_user_id`, `resource_id`, `resource_kind` in `action_logs`, lesson `action-log-columns-encrypted-at-rest`); it cost one integration round.
 
+**Again for a job command** (TEST-FI07, #1848, 2026-12-22): the six `people.invitations.remind` entries of `people invitation-reminders` read as an empty list with the administrator's token; granting `audit_logs.view_tenant` as above fixed it. It cost one integration round.
+
 **Applies to**: integration tests under `packages/app/.ai/qa/tests/` that read `actionLogEntries` / `actionLogs` for an action someone else performed, a job or a CLI command performed.

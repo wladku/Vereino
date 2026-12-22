@@ -730,6 +730,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "invitation_reminder_days": {
+          "name": "invitation_reminder_days",
+          "type": "smallint",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "5",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "smallint"
+        },
         "lifts_enabled": {
           "name": "lifts_enabled",
           "type": "boolean",
@@ -1152,6 +1169,11 @@
           "name": "club_core_club_settings_answer_days_check",
           "expression": "application_answer_days between 1 and 60",
           "definition": "check (application_answer_days between 1 and 60)"
+        },
+        {
+          "name": "club_core_club_settings_invitation_reminder_days_check",
+          "expression": "invitation_reminder_days between 0 and 30",
+          "definition": "check (invitation_reminder_days between 0 and 30)"
         },
         {
           "name": "club_core_club_settings_retention_months_check",

@@ -142,6 +142,8 @@
   "club_core.settings.fields.ownAccountMinAge.description": "Completed years ({min}–{max}). Younger participants are managed by their guardians.",
   "club_core.settings.fields.formerParticipantRetentionMonths": "Anonymise former participants after (months)",
   "club_core.settings.fields.formerParticipantRetentionMonths.description": "Full months ({min}–{max}) after the person left the club. The default is 12.",
+  "club_core.settings.fields.invitationReminderDays": "Reminder to families who have not joined (days)",
+  "club_core.settings.fields.invitationReminderDays.description": "Days ({min}–{max}) after the invitation before one reminder e-mail goes to a family that has not set a password yet. 0 sends no reminder. The default is 5.",
   "club_core.settings.fields.onlineFeeMode": "Online payment commission",
   "club_core.settings.fields.onlineFeePercent": "Commission percentage",
   "club_core.settings.fields.onlineFeePercent.description": "Percentage of the paid amount, up to two decimals.",

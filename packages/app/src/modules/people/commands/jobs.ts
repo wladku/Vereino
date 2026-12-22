@@ -1,6 +1,7 @@
-// Commands without a session (foundation spec P-02 `{ job: true }` scope source, P-12): the role-expiry job and the
-// first-administrator bootstrap. Both accept only the `system_job` grant of the organization their context names
-// (`jobCommandContext`), so no HTTP route can reach them; the worker and the module CLI dispatch them.
+// Commands without a session (foundation spec P-02 `{ job: true }` scope source, P-12): the nightly jobs (role expiry,
+// import purge, life cycle, retention sweep, medical and invitation reminders) and the first-administrator bootstrap.
+// They accept only the `system_job` grant of the organization their context names (`jobCommandContext`; the bootstrap
+// also a session, see below), so no other HTTP route can reach them; the worker and the module CLI dispatch them.
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -17,6 +18,7 @@ import { Person, PersonImport, PersonImportRow, RoleAssignment } from '../data/e
 import {
   bootstrapAdminSchema,
   importPurgeJobSchema,
+  invitationRemindersJobSchema,
   lifeCycleJobSchema,
   medicalRemindersJobSchema,
   retentionSweepJobSchema,
@@ -25,6 +27,8 @@ import {
 import { LIFE_CYCLE_STEPS } from '../lib/life-cycle-rules'
 import { runLifeCycle, type LifeCycleCounts } from '../services/life-cycle'
 import { runMedicalReminders, type MedicalRemindersCounts } from '../services/medical-reminders'
+import { runInvitationReminders, type InvitationRemindersCounts } from '../services/invitation-reminders'
+import { invitationRemindersOn } from '../lib/invitation-reminders'
 import { runRetentionSweep, type RetentionSweepRun } from '../services/retention-sweep'
 import { MEMBERSHIP_WAITING_STATUSES, importPurgeCutoff } from '../lib/import-rules'
 import { IMPORT_FILE_OWNER_ENTITY, IMPORT_PARTITION, attachmentServiceOf } from './imports'
@@ -619,9 +623,74 @@ const medicalRemindersJobCommand: CommandHandler<Record<string, unknown>, Medica
   },
 }
 
+export type InvitationRemindersJobResult = OrganizationTarget & {
+  today: string
+  dryRun: boolean
+  /** Whether `VEREINO_INVITATION_REMINDERS` is `on`; off, the run counts and sends nothing (spec *Rollout*). */
+  switchOn: boolean
+  /** The club setting N; 0 sends nothing. */
+  days: number
+  counts: InvitationRemindersCounts
+}
+
+/**
+ * `people.invitations.remind` — the daily `people:invitation-reminders` job (family invitations spec REQ-FI05, DD-FI05,
+ * DD-FI08, Q-FI05; #1848): one reminder e-mail with a fresh 7-day personal invitation link to every guardian on the
+ * club's pending list invited N to N + 14 days ago, never a second one (`services/invitation-reminders.ts`). Sends only
+ * while `VEREINO_INVITATION_REMINDERS=on` (production waits for the lawyer, Q-FI06); off or with `dryRun` it counts.
+ * Idempotent through the dispatch key. Not undoable (an e-mail went out); the audit entry and the log carry counts only.
+ */
+const invitationRemindersJobCommand: CommandHandler<Record<string, unknown>, InvitationRemindersJobResult> = {
+  id: 'people.invitations.remind',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const { target, parsed } = await authorizeJob(
+      ctx,
+      'people.invitations.remind.authorize',
+      invitationRemindersJobSchema,
+      rawInput,
+    )
+    const scope = { tenantId: target.tenantId, organizationId: target.organizationId }
+    const now = new Date()
+    const today = await clubToday(ctx.container, scope, now)
+    const dryRun = parsed.dryRun === true
+    const switchOn = invitationRemindersOn(process.env)
+    const run = await runInvitationReminders(ctx, scope, {
+      now,
+      today,
+      send: switchOn && !dryRun,
+      onFailure: (error) => {
+        logger.warn('An invitation reminder failed for one guardian; the next run retries it', { ...scope, err: error })
+        getTelemetryRuntime()?.reportError(error, { module: 'people', code: 'people.invitation_reminders.failed' })
+      },
+    })
+    logger.info('Invitation reminders finished', { ...scope, today, dryRun, switchOn, days: run.days, ...run.counts })
+    return { ...target, today, dryRun, switchOn, ...run }
+  },
+  async buildLog({ result }) {
+    const { translate } = await resolveTranslations()
+    return {
+      actionLabel: translate('people.audit.jobs.invitation_reminders', 'Remind families who have not joined'),
+      resourceKind: 'people.organization',
+      resourceId: result.organizationId,
+      tenantId: result.tenantId,
+      organizationId: result.organizationId,
+      context: {
+        actingRole: result.actingRole,
+        today: result.today,
+        dryRun: result.dryRun,
+        switchOn: result.switchOn,
+        days: result.days,
+        ...result.counts,
+      },
+    }
+  },
+}
+
 registerCommand(syncRolesJobCommand)
 registerCommand(bootstrapAdminCommand)
 registerCommand(purgeImportsJobCommand)
 registerCommand(lifeCycleJobCommand)
 registerCommand(retentionSweepJobCommand)
 registerCommand(medicalRemindersJobCommand)
+registerCommand(invitationRemindersJobCommand)

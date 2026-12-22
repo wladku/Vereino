@@ -11,7 +11,8 @@ const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings'
 
 /**
  * The club settings `people` reads: the account age threshold, the default locale, the time zone, the club's short
- * name (club content, shown in the club's language on `/club`) and the former participants' retention period (#471).
+ * name (club content, shown in the club's language on `/club`), the former participants' retention period (#471) and
+ * the days before the one reminder to a family that has not joined (#1848).
  */
 export type PeopleClubSettings = Pick<
   ClubSettingsSnapshot['values'],
@@ -20,6 +21,7 @@ export type PeopleClubSettings = Pick<
   | 'timezone'
   | 'shortName'
   | 'formerParticipantRetentionMonths'
+  | 'invitationReminderDays'
   | 'liftsEnabled'
   | 'pzpnCertificationLevel'
 >
@@ -31,6 +33,7 @@ const FALLBACK_SETTINGS: PeopleClubSettings = {
   timezone: 'Europe/Warsaw',
   shortName: null,
   formerParticipantRetentionMonths: 12,
+  invitationReminderDays: 5,
   liftsEnabled: false,
   pzpnCertificationLevel: null,
 }

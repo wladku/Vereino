@@ -45,10 +45,10 @@ const CLUB_JOBS = [
  * #994, `activities:szsp-planning-reminders` of #1020, `activities:szsp-deadline-reminders` of #1022,
  * `activities:release-picture-files` of #1052, `open_events:expire-unconfirmed` and `open_events:daily` of #1112,
  * `account_links:cleanup` of #1139, `duties:daily` of #1126, `duties:tick` of #1128, `web_push:sweep` and
- * `web_push:cleanup` of #1123; `activities:monthly-coach-summary` of #1583 and `activities:cover-requests` of #1581 are
- * among the 20) plus the dispatch sweep: one sweep schedule each.
+ * `web_push:cleanup` of #1123, `people:invitation-reminders` of #1848; `activities:monthly-coach-summary` of #1583 and
+ * `activities:cover-requests` of #1581 are among the 20) plus the dispatch sweep: one sweep schedule each.
  */
-const SWEEP_SCHEDULES = 38
+const SWEEP_SCHEDULES = 39
 
 type RetireRun = { dryRun: boolean; jobs: Array<{ job: string; clubs: number; retired: number; rowsCreated: number }> }
 
