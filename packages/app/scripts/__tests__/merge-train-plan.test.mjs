@@ -295,7 +295,7 @@ describe('MT-TEST-05: labels mirrored onto the linked issue', () => {
   })
 })
 
-// ST-TEST-01 of `.ai/specs/2026-11-24-cezar-stall-prevention.md` (REQ-ST01): the five scenarios of the Delta.
+// ST-TEST-01 of `.ai/specs/implemented/2026-11-24-cezar-stall-prevention.md` (REQ-ST01): the five scenarios of the Delta.
 describe('ST-TEST-01: planRetargets', () => {
   const stacked = (number, base) => ({ number, base })
   const base = (number, head, state, merged = false, into = 'main') => ({ number, head, base: into, state, merged })

@@ -1,11 +1,11 @@
 # Cezar stall prevention: the owner sees every stall, stacked PRs keep moving
 
 **Date**: 2026-11-24
-**Status**: In progress — Open Questions answered by the owner on 2026-11-24
+**Status**: Implemented — Open Questions answered by the owner on 2026-11-24; ST-AC-01 and the forced-run evidence of ST-AC-03 waived by the owner ([decision on #1859](https://github.com/wladku/Vereino/issues/1859#issuecomment-7946317639), 2026-12-22; close-out round 2, #1875)
 
-Extends: .ai/specs/2026-11-18-merge-throughput.md
+Extends: .ai/specs/implemented/2026-11-18-merge-throughput.md
 
-> Related: `.ai/specs/implemented/2026-11-24-qa-request-email.md` and `.ai/specs/2026-11-24-phase-level-story-start.md` (split out of this spec on review, 2026-11-24); `.ai/specs/2026-11-18-merge-throughput.md`; `SDLC.md` → "The automation contract"; `scripts/merge-train.mjs`, `scripts/merge-train-plan.mjs`. Operations outside the repository: `~/vereino-alerts/vereino_alerts.py` and the Cezar picker on the build server, the scheduled decision session on the owner's laptop. Identifiers: decisions `ST-D01…`, requirements `REQ-ST01…`, tests `ST-TEST-01…`, acceptance `ST-AC-01…`, questions `ST-Q1…`.
+> Related: `.ai/specs/implemented/2026-11-24-qa-request-email.md` and `.ai/specs/implemented/2026-11-24-phase-level-story-start.md` (split out of this spec on review, 2026-11-24); `.ai/specs/implemented/2026-11-18-merge-throughput.md`; `SDLC.md` → "The automation contract"; `scripts/merge-train.mjs`, `scripts/merge-train-plan.mjs`. Operations outside the repository: `~/vereino-alerts/vereino_alerts.py` and the Cezar picker on the build server, the scheduled decision session on the owner's laptop. Identifiers: decisions `ST-D01…`, requirements `REQ-ST01…`, tests `ST-TEST-01…`, acceptance `ST-AC-01…`, questions `ST-Q1…`.
 
 ## 📝 TLDR
 
@@ -117,7 +117,7 @@ Evidence from 2026-11-20…24 (server outbox, `gh`, Cezar run history):
 
 - [ ] **ST-AC-01** — Two consecutive decision sessions list every owner-bound item and record the owner's answers on GitHub. — waived: the owner closed #859 on 2026-11-27 without the two decision-session transcripts (close-out VI #1030)
 - [x] **ST-AC-02** — A test push arrives on the owner's phone within 10 min of the alert condition. — met 2026-12-08: owner confirmed the test push (#711)
-- [ ] **ST-AC-03** — Below 5 ready issues one warning is pushed; no second push within 6 h of the same episode. — gap: #711
+- [x] **ST-AC-03** — Below 5 ready issues one warning is pushed; no second push within 6 h of the same episode. — waived 2026-12-22: the low-backlog push (below 5 ready issues, one push per episode with a 6 h reminder) is live in `~/vereino-alerts/vereino_alerts.py` since 2026-12-01 per the owner's comment closing #711 (2026-12-08); the owner waived the forced-run evidence ([decision on #1859](https://github.com/wladku/Vereino/issues/1859#issuecomment-7946317639), point 5; #1875)
 - [x] **ST-AC-04** — ST-TEST-01 and ST-TEST-02 pass; on GitHub, a PR stacked on a merged PR targets `main` after the next train run. — PR #722: `merge-train-plan.test.mjs` (ST-TEST-01), `merge-train-stacked.test.mjs` (ST-TEST-02); live: PR #750 retargeted to `main` by the train on 2026-11-25 after its base #746 merged (close-out V #842)
 
 ## Rollback

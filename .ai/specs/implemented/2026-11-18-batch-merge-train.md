@@ -3,7 +3,7 @@
 **Date**: 2026-11-18
 **Status**: Implemented — approved by the owner on 2026-11-18; phases 1–2 built (#450 PR #518, #451 PR #544), phase 3's code and docs (#698 PR #699) and the owner's switch-on on 2026-11-25 (token scopes, ruleset 26707580 with `merge-train/verified`, `MERGE_TRAIN_BATCH_SIZE` 2 then 4); BT-AC-01…BT-AC-03 proven live (close-out V #842)
 
-> Related: `.ai/specs/2026-11-18-merge-throughput.md` (faster CI, failure ledger, QA rule; this spec was split out of it on review); engineering standards S14.1 and ADR-015; `SDLC.md` → "Validation gate"; `.github/workflows/merge-train.yml`, `scripts/merge-train.mjs`, `scripts/merge-train-plan.mjs` (100 % unit-tested in `packages/app/scripts/__tests__/merge-train-plan.test.mjs`); ruleset 26707580 "main: merge only when up to date and green"; `docs/ops/github-settings.md`. Identifiers: decisions `BT-D01…`, requirements `REQ-BT01…`, tests `BT-TEST-01…`, acceptance `BT-AC-01…`.
+> Related: `.ai/specs/implemented/2026-11-18-merge-throughput.md` (faster CI, failure ledger, QA rule; this spec was split out of it on review); engineering standards S14.1 and ADR-015; `SDLC.md` → "Validation gate"; `.github/workflows/merge-train.yml`, `scripts/merge-train.mjs`, `scripts/merge-train-plan.mjs` (100 % unit-tested in `packages/app/scripts/__tests__/merge-train-plan.test.mjs`); ruleset 26707580 "main: merge only when up to date and green"; `docs/ops/github-settings.md`. Identifiers: decisions `BT-D01…`, requirements `REQ-BT01…`, tests `BT-TEST-01…`, acceptance `BT-AC-01…`.
 
 ## TLDR
 

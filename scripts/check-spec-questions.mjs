@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Spec Open Questions guard (PS-TEST-01, `.ai/specs/2026-11-24-phase-level-story-start.md`).
+// Spec Open Questions guard (PS-TEST-01, `.ai/specs/implemented/2026-11-24-phase-level-story-start.md`).
 // A story may start while its spec is Draft once the decision session labels it `phase-ready`, so the
 // *Blocking?* column of a spec's Open Questions table must say which phases a question blocks:
 // `no`, `phase N`, or `phases N, M`. Free text such as "yes" or "yes — phase 4" cannot tell the
