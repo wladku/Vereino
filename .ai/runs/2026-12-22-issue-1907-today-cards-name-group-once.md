@@ -41,3 +41,12 @@
   place: 422 `venue_or_place_required`; a one-off event cannot be a training: 422 `event_type_not_allowed`); fixed the
   test to a sparring at the pitch; then 1 passed (2.3m).
 - `yarn test:integration:vereino --filter E06-S16` — 1 passed (2.6m).
+- `yarn verify` — the first run passed every step up to lint and failed at `format:check` (two changed files not
+  formatted); after `yarn format`, `yarn verify --from format:check` passed all remaining steps (`[verify] all 21 step(s)
+  passed`).
+- `yarn guard` — no blocking findings.
+
+## Open problems / next steps
+
+- None in scope. The PR carries `needs-qa` (advisory, `risk-low`): a phone look at Today as coach and guardian in both
+  locales.
