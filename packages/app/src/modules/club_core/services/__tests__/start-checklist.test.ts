@@ -45,6 +45,28 @@ describe('readClubStartChecklist', () => {
     expect(clubCore.steps).toHaveBeenCalledWith({ forked: true }, SCOPE)
   })
 
+  it('a failing people contributor leaves the other lines intact (phase 2 exit gate, #1844)', async () => {
+    const { container } = fakeContainer({
+      'clubStartSteps.club_core': clubCore,
+      'clubStartSteps.groups': {
+        steps: () => Promise.resolve({ season: { done: true }, groups: { done: true } }),
+      },
+      'clubStartSteps.people': { steps: () => Promise.reject(new Error('people is down')) },
+    })
+    const result = await readClubStartChecklist(container, SCOPE)
+    expect(result.items.map((item) => [item.key, item.state])).toEqual([
+      ['settings', 'done'],
+      ['structure', 'open'],
+      ['season', 'done'],
+      ['groups', 'done'],
+      ['families', 'unknown'],
+      ['coaches', 'unknown'],
+      ['club_page', 'done'],
+      ['first_coach_sign_in', 'unknown'],
+    ])
+    expect(result).toMatchObject({ requiredDone: 4, requiredTotal: 8, complete: false })
+  })
+
   it('folds to complete when every registered required step is done, with a slow module timed out', async () => {
     const allDone = {
       steps: () => Promise.resolve({ settings: { done: true }, structure: { done: true }, club_page: { done: true } }),
