@@ -4,7 +4,8 @@
 // taken over, balance, matches and away trips, with the sessions behind them — and never an amount. Previous / next
 // month; "No closed sessions this month" when the coach closed none; a warning counts the month's sessions still
 // waiting for their attendance list. Reached from More → My units. Hours led and hours as substitute follow the counts
-// (coach substitutions spec REQ-CS07; #1583); `?month=YYYY-MM` (the monthly summary's link) opens that month.
+// (coach substitutions spec REQ-CS07; #1583); `?month=YYYY-MM` (the monthly summary's link) opens that month. Each
+// listed session links to its session page `/club/occurrences/[id]` (mockup M-24; #1874).
 import type * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -26,6 +27,11 @@ import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { CLUB_CALENDAR_HREF, MemberSkeleton, monthOf, useClubToday } from '@vereino/ui'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
+
+/** Each listed session opens its session page (mockup M-24; #1874). */
+function clubSessionHref(sessionId: string): string {
+  return `/club/occurrences/${encodeURIComponent(sessionId)}`
+}
 
 type Answer = { status: 'ok'; report: CoachUnitsReportData } | { status: 'forbidden' }
 
@@ -132,7 +138,7 @@ function MyUnits({ t }: { t: Translate }) {
         <p className="text-muted-foreground text-xs" data-testid="club-units-hours-note">
           {t('activities.reports.coachUnits.hoursNote')}
         </p>
-        <CoachUnitsSessions row={row} t={t} locale={locale} />
+        <CoachUnitsSessions row={row} t={t} locale={locale} sessionHref={clubSessionHref} />
       </div>
     )
   }
