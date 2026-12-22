@@ -32,7 +32,7 @@ certify someone else before its tier is reviewed ([`tiers.md`](tiers.md)).
 | I-6 Training the club | a model training session for administrators and one for coaches (attendance on the phone, declarations, messages); the member and parent view | the app; product brief key flows |
 | I-7 Data protection in practice | the partner's role as processor; least access; never exporting personal data to the partner's own tools; data-subject requests go to the club and Vereino's procedure; reporting a suspected breach to Vereino at once | [`docs/compliance/`](../compliance/README.md) |
 | I-8 First-line support | what the partner answers and what it escalates; how to escalate to Vereino with a reproducible report and without personal data; the release window | [`working-rules.md`](working-rules.md); [`docs/ops/incident.md`](../ops/incident.md); [`docs/ops/deploy.md`](../ops/deploy.md) |
-| I-9 The name and the licence | AGPL in one page; the trademark guidelines; what the partner may and may not say | [`trademark.md`](trademark.md) |
+| I-9 The name and the licence | FSL-1.1-ALv2 in one page; the trademark guidelines; what the partner may and may not say | [`trademark.md`](trademark.md) |
 
 ## Curriculum — Vereino Consultant (adds to Implementer)
 

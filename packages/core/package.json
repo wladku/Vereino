@@ -2,7 +2,7 @@
   "name": "@vereino/core",
   "version": "0.1.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "FSL-1.1-ALv2",
   "description": "Reusable Vereino domain logic: pure TypeScript, no React, Next.js or database access.",
   "type": "module",
   "sideEffects": false,
