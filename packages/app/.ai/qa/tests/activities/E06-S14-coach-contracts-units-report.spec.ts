@@ -441,6 +441,22 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
     await expectNoPageOverflow(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    // Each listed session links to its session page (mockup M-24; #1874), named by the row's own text, by keyboard.
+    const unitsSessions = page.getByTestId('coach-units-sessions')
+    await unitsSessions.locator('summary').click()
+    const sessionLinks = unitsSessions.getByRole('link')
+    await expect(sessionLinks.first()).toBeVisible()
+    for (const link of await sessionLinks.all()) {
+      await expect(link).toHaveAttribute('href', /^\/club\/occurrences\/[0-9a-f-]{36}$/)
+    }
+    const matchLink = unitsSessions.getByRole('link', { name: /Mecz wyjazdowy/ }).first()
+    await expect(matchLink).toHaveAttribute('href', `/club/occurrences/${match.id}`)
+    await matchLink.focus()
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/club/occurrences/${match.id}$`))
+    await expect(page.getByTestId('club-session-title')).toHaveText('Mecz wyjazdowy')
+    await page.goBack()
+    await expect(page.getByTestId('club-units-balance')).toHaveText('1')
     expect((await updateClubSettings(request, club.adminToken, { defaultLocale: 'pl' })).status).toBe(200)
     await page.reload()
     await expect(
