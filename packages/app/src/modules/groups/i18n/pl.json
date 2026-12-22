@@ -611,5 +611,10 @@
   "groups.levels.actions.dictionary": "Edytuj poziomy w słowniku",
   "groups.levels.errors.load": "Nie udało się wczytać poziomów.",
   "groups.levels.empty": "Ta dyscyplina nie ma jeszcze poziomów. Poproś administratora klubu o ich dodanie.",
-  "groups.levels.emptyAdmin": "Ta dyscyplina nie ma jeszcze poziomów. Dodaj je w słowniku."
+  "groups.levels.emptyAdmin": "Ta dyscyplina nie ma jeszcze poziomów. Dodaj je w słowniku.",
+  "groups.startChecklist.steps.season.title": "Sezon (i kategorie wiekowe)",
+  "groups.startChecklist.steps.season.hint": "Dodaj bieżący lub następny sezon i sprawdź kategorie wiekowe.",
+  "groups.startChecklist.steps.season.extra.0": "Kategorie wiekowe",
+  "groups.startChecklist.steps.groups.title": "Grupy",
+  "groups.startChecklist.steps.groups.hint": "Utwórz grupy przed importem rodzin; import dopasowuje grupy po nazwie."
 }

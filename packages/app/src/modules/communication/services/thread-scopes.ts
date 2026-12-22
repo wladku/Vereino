@@ -1,0 +1,78 @@
+// The thread scope seam (#1860, D-067 PC-8; rules in `lib/thread-scopes.ts`). A module registers a scope type of its
+// own from its `di.ts` with `registerThreadScope` (checked at boot) or as a plain `asValue` under
+// `communication.threadScope.<type>`, so it need not import `communication`. The commands and the read model resolve
+// the provider of a stored thread's scope type here and apply its answers through the normalisers, so a provider that
+// answers anything but a literal `true` grants nothing. A built-in scope type can never be registered over; an
+// unregistered or invalid module scope resolves to null and its threads are refused.
+import type { EntityManager } from '@mikro-orm/postgresql'
+import { asValue, type AwilixContainer } from 'awilix'
+import {
+  isBuiltInThreadScope,
+  normalizeSectionSnapshot,
+  normalizeThreadScopeAccess,
+  normalizeThreadScopeParticipants,
+  threadScopeProviderProblem,
+  threadScopeToken,
+  type ThreadScopeAccess,
+  type ThreadScopeCaller,
+  type ThreadScopeParticipant,
+} from '../lib/thread-scopes'
+
+/** The trusted scope a provider answers in: the session's (or the command's) tenant and organization, never a payload's. */
+export type ThreadScopeContext = { tenantId: string; organizationId: string; em: EntityManager }
+
+/** What a module registers for its scope type (`registerThreadScope`). */
+export type ThreadScopeProvider = {
+  type: string
+  /** The persons a thread of the scope reaches; the core adds the author. */
+  participants(ctx: ThreadScopeContext, scopeId: string): Promise<ReadonlyArray<ThreadScopeParticipant>>
+  /** Whether the caller may read and post in the scope's threads; replaces the `communication.*` features there. */
+  access(ctx: ThreadScopeContext, caller: ThreadScopeCaller): Promise<ThreadScopeAccess>
+  /** The section a new thread of the scope is filed under (vocabulary, section filter), or null. */
+  sectionSnapshot(ctx: ThreadScopeContext, scopeId: string): Promise<string | null>
+}
+
+/** Registers a thread scope provider in a module's `di.ts`; throws on an invalid one so the mistake shows at boot. */
+export function registerThreadScope(container: AwilixContainer, provider: ThreadScopeProvider): void {
+  const problem = threadScopeProviderProblem(provider)
+  if (problem) throw new Error(`[internal] thread scope ${provider.type}: ${problem}`)
+  container.register({ [threadScopeToken(provider.type)]: asValue(provider) })
+}
+
+/** The provider of a module scope type, or null (a built-in type, nothing registered, an invalid registration). */
+export function resolveThreadScope(container: AwilixContainer, type: string): ThreadScopeProvider | null {
+  if (isBuiltInThreadScope(type)) return null
+  const token = threadScopeToken(type)
+  if (!container.hasRegistration(token)) return null
+  const registered: unknown = container.resolve(token)
+  if (threadScopeProviderProblem(registered)) return null
+  const provider = registered as ThreadScopeProvider
+  return provider.type === type ? provider : null
+}
+
+/** The caller's access to a module scope (fail closed). */
+export async function threadScopeAccess(
+  provider: ThreadScopeProvider,
+  ctx: ThreadScopeContext,
+  caller: ThreadScopeCaller,
+): Promise<ThreadScopeAccess> {
+  return normalizeThreadScopeAccess(await provider.access(ctx, caller))
+}
+
+/** The participants of a module scope, checked (`normalizeThreadScopeParticipants`). */
+export async function threadScopeParticipants(
+  provider: ThreadScopeProvider,
+  ctx: ThreadScopeContext,
+  scopeId: string,
+): Promise<ThreadScopeParticipant[]> {
+  return normalizeThreadScopeParticipants(await provider.participants(ctx, scopeId))
+}
+
+/** The section a new thread of a module scope is filed under, or null. */
+export async function threadScopeSection(
+  provider: ThreadScopeProvider,
+  ctx: ThreadScopeContext,
+  scopeId: string,
+): Promise<string | null> {
+  return normalizeSectionSnapshot(await provider.sectionSnapshot(ctx, scopeId))
+}

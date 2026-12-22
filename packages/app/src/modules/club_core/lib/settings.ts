@@ -36,6 +36,12 @@ export const FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE = { min: 1, max: 120 } as
 /** The days a section coordinator has to answer an application (sign-up form spec REQ-J02, B-J2): 1–60, default 7. */
 export const APPLICATION_ANSWER_DAYS_RANGE = { min: 1, max: 60 } as const
 
+/**
+ * The days after the invitation before the one reminder to a family that has not joined (family invitations spec
+ * REQ-FI05, Q-FI04; #1848): 0–30, default 5, 0 = no reminder.
+ */
+export const INVITATION_REMINDER_DAYS_RANGE = { min: 0, max: 30 } as const
+
 /** The longest "Information for applicants" text (REQ-J02, B-J2; Markdown-light paragraphs and lists). */
 export const APPLICATION_INFORMATION_MAX_LENGTH = 6000
 
@@ -228,6 +234,12 @@ export const clubSettingFieldSchemas = {
     .int()
     .min(FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE.min)
     .max(FORMER_PARTICIPANT_RETENTION_MONTHS_RANGE.max),
+  /** Days after the invitation before the one reminder to a family that has not joined (REQ-FI05; 0–30, 0 = none). */
+  invitationReminderDays: z
+    .number()
+    .int()
+    .min(INVITATION_REMINDER_DAYS_RANGE.min)
+    .max(INVITATION_REMINDER_DAYS_RANGE.max),
   /** The widest training outline library level (B-O1, BR-O4; #685). */
   outlineLibraryMaxVisibility: z.enum(OUTLINE_LIBRARY_LEVELS),
   /** The PZPN certification level (REQ-SZ01, #1020); null = not a certified school. */
@@ -286,6 +298,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   liftsEnabled: false,
   orderSalesDocument: 'none',
   formerParticipantRetentionMonths: 12,
+  invitationReminderDays: 5,
   outlineLibraryMaxVisibility: 'clubs',
   pzpnCertificationLevel: null,
   applicationAgeReferenceDay: '09-01',

@@ -638,9 +638,12 @@ export class InvitationLink extends ScopedEntityBase {
   @Property({ name: 'user_id', type: 'uuid' })
   userId!: string
 
-  /** The staff member who took the link (also in the audit entry). */
-  @Property({ name: 'created_by_user_id', type: 'uuid' })
-  createdByUserId!: string
+  /**
+   * The staff member who took the link (also in the audit entry); null for a link the reminder job issued (family
+   * invitations spec Q-FI05; #1848).
+   */
+  @Property({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+  createdByUserId?: string | null
 
   /** Set when a newer link of the person is issued, or the person departs or is anonymized. */
   @Property({ name: 'revoked_at', type: Date, nullable: true })

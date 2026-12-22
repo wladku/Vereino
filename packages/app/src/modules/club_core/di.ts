@@ -28,6 +28,8 @@ import {
 } from './services/access-guards'
 import { restrictionsActive } from './lib/access-state'
 import { PUBLIC_INTAKE_SERVICE } from '@/modules/foundation'
+import { clubStartStepsToken } from '@vereino/core'
+import { clubCoreStartStepsContributor } from './services/start-steps-contributor'
 
 /** DI token of the club settings service (foundation spec DD-F16): `get({ tenantId, organizationId })`. */
 export const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings' as const
@@ -139,6 +141,10 @@ export function register(container: AppContainer) {
       .scoped()
       .proxy(),
     [CLUB_CORE_ACCESS_STATE]: asFunction(() => createClubCoreAccessState(container)).scoped(),
+    // `clubStartSteps.club_core` (club start checklist spec DD-CS02; #1843): the settings, structure and club page steps
+    // of the "Start of the club" widget, which the route `GET /api/club_core/start-checklist` reads with
+    // `hasRegistration`. Booleans only; stateless, in the caller's `em`.
+    [clubStartStepsToken('club_core')]: asValue(clubCoreStartStepsContributor),
     // `account_links.clubAccess` (#1262, moved from the pilot register and renamed in #1529): the club access rule for a
     // linked club, which `account_links` reads with `hasRegistration`; inert while restrictions are off.
     [ACCOUNT_LINKS_CLUB_ACCESS]: asFunction(() => createAccountLinksClubAccess(container)).scoped(),

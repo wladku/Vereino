@@ -544,6 +544,13 @@ function isNoGrant(where: Record<string, unknown>): boolean {
   return typeof id === 'object' && id !== null && (id as { $exists?: unknown }).$exists === false
 }
 
+/**
+ * The staff calendar's options. `feed` (calendar subscription feed spec phase 2, #1852): the personal calendar feed's
+ * coach perspective, which shows no declaration counts — neither the declarations nor the rosters are read, and the
+ * entries carry no `summary`.
+ */
+export type StaffCalendarOptions = { feed?: boolean }
+
 /** The staff calendars: a coach's groups and own sessions, a coordinator's sections — through the record scope. */
 export async function staffCalendar(
   ctx: CalendarReadContext,
@@ -555,7 +562,9 @@ export async function staffCalendar(
   now: Date,
   sectionId?: string,
   onlyOccurrenceId?: string,
+  options: StaffCalendarOptions = {},
 ): Promise<CalendarEntry[]> {
+  const { feed = false } = options
   const em = ctx.container.resolve<EntityManager>('em').fork()
   const kinds: readonly GrantKind[] = as === 'coach' ? ['coach'] : ['coordinator', 'club_admin']
   const scoped = scopeWhere(grants, kinds, { sectionId: 'sectionId', groupId: 'groupId', occurrenceId: 'id' })
@@ -598,8 +607,23 @@ export async function staffCalendar(
       rows.map((row) => row.placeId),
     ),
     attendanceSettings(ctx.container, scope),
-    em.find(Attendance, { ...scope, deletedAt: null, occurrenceId: { $in: rows.map((row) => row.id) } }),
+    // The feed shows no declaration counts (DD-CF05): neither the declarations nor the rosters are read.
+    feed
+      ? Promise.resolve([] as Attendance[])
+      : em.find(Attendance, { ...scope, deletedAt: null, occurrenceId: { $in: rows.map((row) => row.id) } }),
   ])
+  if (feed) {
+    return rows.map((row) => {
+      const activityType = (names.activities.get(row.activityId)?.type as ActivityType | undefined) ?? 'other'
+      const kind = settings.declarationKinds[activityType] ?? 'confirm'
+      return {
+        occurrence: occurrenceView(row, names, places, kind, now),
+        declarationKind: kind,
+        declarationsOpen: declarationWindow(row, now) === 'open',
+        persons: [],
+      }
+    })
+  }
   const rosters = await Promise.all(
     rows.map(async (row) => [row.id, await rosterOn(ctx.container, scope, row.groupId, row.occurrenceDate)] as const),
   )

@@ -245,6 +245,37 @@ const medicalReminders: ModuleCli = {
   },
 }
 
+/**
+ * `people invitation-reminders --tenant <id> --org <id> [--dry-run]`: one run of the daily reminder to families who
+ * have not joined (family invitations spec REQ-FI05; #1848) — what the club job sweep runs at 18:00. It sends only
+ * while `VEREINO_INVITATION_REMINDERS=on`; `--dry-run` (or the switch off) counts the due reminders. Prints the job's
+ * result as JSON (counts only).
+ */
+const invitationReminders: ModuleCli = {
+  command: 'invitation-reminders',
+  async run(argv) {
+    const { values } = parseArgs({
+      args: argv,
+      options: { tenant: { type: 'string' }, org: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+      strict: false,
+      allowPositionals: true,
+    })
+    const tenant = typeof values.tenant === 'string' ? values.tenant : undefined
+    const org = typeof values.org === 'string' ? values.org : undefined
+    if (!tenant || !org) {
+      process.stderr.write(
+        'Usage: mercato people invitation-reminders --tenant <tenantId> --org <organizationId> [--dry-run]\n',
+      )
+      throw new Error('[internal] people invitation-reminders: invalid options')
+    }
+    await runJobCommand(
+      'people.invitations.remind',
+      { tenantId: tenant, organizationId: org },
+      values['dry-run'] === true ? { dryRun: true } : {},
+    )
+  },
+}
+
 const commands: ModuleCli[] = [
   syncRoleExpiry,
   bootstrapAdmin,
@@ -253,6 +284,7 @@ const commands: ModuleCli[] = [
   lifeCycle,
   retentionSweep,
   medicalReminders,
+  invitationReminders,
 ]
 
 export default commands

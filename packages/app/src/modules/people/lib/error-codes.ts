@@ -113,6 +113,10 @@ export const errorCodes = [
   // adult person, and a staff withdrawal without the note that records whose request it was.
   { code: 'image_consent_subject_only', status: 422, messageKey: 'people.errors.image_consent_subject_only' },
   { code: 'consent_note_required', status: 422, messageKey: 'people.errors.consent_note_required' },
+  // Family invitations after the import spec phase 1 (DD-FI03, DD-FI04; #1846): another bulk invitation of the club is
+  // being sent (the club lock), and a send naming more than 50 person ids.
+  { code: 'bulk_invitation_running', status: 423, messageKey: 'people.errors.bulk_invitation_running' },
+  { code: 'bulk_invitation_too_many_ids', status: 400, messageKey: 'people.errors.bulk_invitation_too_many_ids' },
 ] as const satisfies ErrorCodeTable
 
 export type PeopleErrorCode = (typeof errorCodes)[number]['code']

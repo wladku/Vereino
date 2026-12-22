@@ -611,5 +611,10 @@
   "groups.levels.actions.dictionary": "Edit levels in the dictionary",
   "groups.levels.errors.load": "Could not load the levels.",
   "groups.levels.empty": "This discipline has no levels yet. Ask the club administrator to add them.",
-  "groups.levels.emptyAdmin": "This discipline has no levels yet. Add them in the dictionary."
+  "groups.levels.emptyAdmin": "This discipline has no levels yet. Add them in the dictionary.",
+  "groups.startChecklist.steps.season.title": "Season (and age categories)",
+  "groups.startChecklist.steps.season.hint": "Add the current or next season and check the age categories.",
+  "groups.startChecklist.steps.season.extra.0": "Age categories",
+  "groups.startChecklist.steps.groups.title": "Groups",
+  "groups.startChecklist.steps.groups.hint": "Create the groups before importing families; the import matches groups by name."
 }

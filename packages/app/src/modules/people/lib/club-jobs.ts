@@ -34,4 +34,11 @@ export const PEOPLE_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     description:
       'Medical certificate reminders a month before and on the date; dates without consent, of former persons or 12 months past are cleared.',
   },
+  {
+    // Family invitations spec phase 3 (REQ-FI05, #1848): 18:00 club time, so the reminder arrives in the evening.
+    key: 'people:invitation-reminders',
+    schedule: { dailyAt: '18:00' },
+    description:
+      'One reminder with a fresh 7-day invitation link to guardians who have not joined N days after the invitation (club setting, default 5).',
+  },
 ]

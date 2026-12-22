@@ -23,6 +23,7 @@
   "communication.audit.threads.mark_case": "Oznaczenie wątku jako sprawy",
   "communication.audit.threads.reply": "Odpowiedź w wątku",
   "communication.audit.threads.start_direct": "Napisz do trenera",
+  "communication.audit.threads.create_in_scope": "Rozpocznij wątek",
   "communication.cases.actions.mark": "Oznacz jako sprawę",
   "communication.cases.badge": "Sprawa",
   "communication.cases.banner.opened": "Oznaczony jako sprawa {date}.",

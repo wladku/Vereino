@@ -70,7 +70,7 @@ export async function issueInvitationLink(
   container: AwilixContainer,
   em: EntityManager,
   scope: ClubScope,
-  subject: { personId: string; userId: string; createdByUserId: string },
+  subject: { personId: string; userId: string; createdByUserId: string | null },
   now: Date = new Date(),
 ): Promise<{ rawToken: string; expiresAt: Date }> {
   const earlier = { ...scope, personId: subject.personId, revokedAt: null, deletedAt: null }

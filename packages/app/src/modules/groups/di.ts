@@ -1,9 +1,10 @@
 import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { audienceProviderToken } from '@vereino/core'
+import { audienceProviderToken, clubStartStepsToken } from '@vereino/core'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNTS, createActiveParticipantCounts } from './services/active-participant-counts'
+import { GROUPS_ACTIVE_PARTICIPANT_NAMES, createActiveParticipantNames } from './services/active-participant-names'
 import { groupAudienceProvider, sectionAudienceProvider } from './services/audience'
 import { GROUPS_APPLICATION_TARGETS, createApplicationTargets } from './services/application-targets'
 import { GROUPS_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
@@ -26,6 +27,7 @@ import { GROUPS_SECTION_USAGE, sectionUsage } from './services/section-usage'
 import { registerClubDataContributor } from '@/modules/foundation'
 import { registerPilotSeedContributor } from '@/modules/foundation'
 import { groupsPilotSeedContributor } from './services/pilot-seed-contributor'
+import { createGroupsStartStepsContributor } from './services/start-steps-contributor'
 import { GROUPS_CLUB_TABLES } from './lib/club-tables'
 
 /**
@@ -101,6 +103,11 @@ export const GROUPS_DIRECTORY = 'groups.directory' as const
  * requested group, the number of distinct people with a `participant` membership active on the date in a live group
  * (a group of another club or a deleted one counts 0). Counts only, no person id; any module may read it with
  * `hasRegistration`, in its trusted scope.
+ *
+ * `groups.activeParticipantNames` (#1860, D-067 PC-7): `activeParticipantNames(scope, groupIds, onDate)` → per
+ * requested group, `{ firstName, lastName }[]` of the same participants, sorted by surname (empty for a group of
+ * another club or a deleted one). Names only: no person id, no contact, no birth date; read in the caller's trusted
+ * scope with `hasRegistration`.
  */
 export function register(container: AppContainer) {
   registerClubDataContributor(container, 'groups', GROUPS_CLUB_TABLES)
@@ -129,6 +136,14 @@ export function register(container: AppContainer) {
     )
       .scoped()
       .proxy(),
+    [GROUPS_ACTIVE_PARTICIPANT_NAMES]: asFunction((cradle: { em: EntityManager }) =>
+      createActiveParticipantNames(() => cradle.em, container),
+    )
+      .scoped()
+      .proxy(),
+    // `clubStartSteps.groups` (club start checklist spec DD-CS02; #1843): the season and groups steps of the "Start of
+    // the club" widget, which `club_core`'s route reads with `hasRegistration`. Booleans only, in the caller's `em`.
+    [clubStartStepsToken('groups')]: asFunction(() => createGroupsStartStepsContributor(container)).scoped(),
     [audienceProviderToken('section')]: asValue(sectionAudienceProvider),
     [audienceProviderToken('group')]: asValue(groupAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

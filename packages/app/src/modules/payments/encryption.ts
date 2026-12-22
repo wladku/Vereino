@@ -1,5 +1,5 @@
 // At-rest encryption of `payments` (payments spec *Data Models* → `payments_charges.description|payer_label`,
-// `payments_payments.reference`, `payments_orders.contact_email|contact_phone|notes`,
+// `payments_payments.reference|collector_label`, `payments_orders.contact_email|contact_phone|notes`,
 // `payments_bank_transactions.counterparty_name|counterparty_account|title`, `payments_cash_handovers.rejection_reason`, `payments_course_leaves.decision_reason`; foundation spec P-09). None has an
 // equality lookup (a statement transfer is found again by its `tx_hash` fingerprint), so none carries a hash sibling,
 // and no `payments` entity is sent to a search index.
@@ -19,6 +19,9 @@ export const chargePayerLabel = encryptedField({ entityId: CHARGE_ENTITY_ID, fie
 
 /** A transfer title may name the payer or the child (issue #109). */
 export const paymentReference = encryptedField({ entityId: PAYMENT_ENTITY_ID, field: 'reference' })
+
+/** The external collector's name printed on the receipt may name a person (#1860, D-067 PC-5). */
+export const paymentCollectorLabel = encryptedField({ entityId: PAYMENT_ENTITY_ID, field: 'collector_label' })
 
 /** The orderer's contact details and the notes answer of a kit order (issue #115, spec *Data Models* → Order). */
 export const orderContactEmail = encryptedField({ entityId: ORDER_ENTITY_ID, field: 'contact_email' })
@@ -54,7 +57,7 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
     fields: [bankCounterpartyName.mapEntry, bankCounterpartyAccount.mapEntry, bankTitle.mapEntry],
   },
   { entityId: CHARGE_ENTITY_ID, fields: [chargeDescription.mapEntry, chargePayerLabel.mapEntry] },
-  { entityId: PAYMENT_ENTITY_ID, fields: [paymentReference.mapEntry] },
+  { entityId: PAYMENT_ENTITY_ID, fields: [paymentReference.mapEntry, paymentCollectorLabel.mapEntry] },
   { entityId: CASH_HANDOVER_ENTITY_ID, fields: [cashHandoverRejectionReason.mapEntry] },
   { entityId: COURSE_LEAVE_ENTITY_ID, fields: [courseLeaveDecisionReason.mapEntry] },
   {

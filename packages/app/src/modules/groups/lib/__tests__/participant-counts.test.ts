@@ -1,5 +1,10 @@
 import { describe, expect, it } from '@jest/globals'
-import { participantCountsByGroup, type ParticipantCountMembership } from '../participant-counts'
+import {
+  activeParticipantIdsByGroup,
+  participantCountsByGroup,
+  participantNamesByGroup,
+  type ParticipantCountMembership,
+} from '../participant-counts'
 
 const ON = '2026-12-17'
 
@@ -47,5 +52,47 @@ describe('participantCountsByGroup', () => {
       ON,
     )
     expect(counts).toEqual({ g1: 0, gone: 0 })
+  })
+})
+
+describe('participantNamesByGroup', () => {
+  it('names the active participants of each group, sorted by surname then first name, without ids', () => {
+    const people = activeParticipantIdsByGroup(
+      ['g1', 'g2', 'gone'],
+      [
+        membership({ personId: 'p1' }),
+        membership({ personId: 'p2' }),
+        membership({ personId: 'p3' }),
+        membership({ personId: 'c1', role: 'coach' }),
+        membership({ groupId: 'g2', personId: 'p1' }),
+        membership({ groupId: 'gone', personId: 'p2' }),
+      ],
+      new Set(['g1', 'g2']),
+      ON,
+    )
+    const directory = new Map([
+      ['p1', { firstName: 'Zofia', lastName: 'Łuczak' }],
+      ['p2', { firstName: 'Adam', lastName: 'Lis' }],
+      ['p3', { firstName: 'Ala', lastName: 'Lis' }],
+      ['c1', { firstName: 'Coach', lastName: 'Never' }],
+    ])
+    expect(participantNamesByGroup(people, directory)).toEqual({
+      g1: [
+        { firstName: 'Adam', lastName: 'Lis' },
+        { firstName: 'Ala', lastName: 'Lis' },
+        { firstName: 'Zofia', lastName: 'Łuczak' },
+      ],
+      g2: [{ firstName: 'Zofia', lastName: 'Łuczak' }],
+      gone: [],
+    })
+  })
+
+  it('leaves out a person the directory does not return and an anonymised person', () => {
+    const people = new Map([['g1', new Set(['p1', 'p2', 'p3'])]])
+    const directory = new Map([
+      ['p1', { firstName: 'Ola', lastName: 'Nowak' }],
+      ['p2', { firstName: 'Former member', lastName: '', anonymized: true }],
+    ])
+    expect(participantNamesByGroup(people, directory)).toEqual({ g1: [{ firstName: 'Ola', lastName: 'Nowak' }] })
   })
 })

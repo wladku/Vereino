@@ -7,6 +7,7 @@ import * as React from 'react'
 import { z } from 'zod'
 import type { TranslateWithFallbackFn } from '@open-mercato/shared/lib/i18n/translate'
 import { defineEmailTemplate } from '@/modules/foundation'
+import { invitationLinkPath } from '../lib/invitation-links'
 
 const h = React.createElement
 
@@ -417,3 +418,47 @@ export const medicalExpiredTemplate = noticeTemplate<MedicalReminderParams>({
 
 /** The medical certificate reminder templates, registered in `di.ts`. */
 export const medicalReminderTemplates = [medicalExpiringTemplate, medicalExpiredTemplate]
+
+// --- The one reminder to a family that has not joined (family invitations spec REQ-FI05, DD-FI10; #1848) ---
+// To a guardian whose account is still invited N days after the invitation. The button opens a fresh personal
+// invitation link (`/club/i/{token}`, 7 days) on the club's address; the raw token reaches the template only through
+// the delivery's secret, which the dispatch wipes at the final state (as `payments.order_link`). It names the club and
+// nothing about the children. It says it is the only reminder (Q-FI06 working default: no opt-out).
+
+export const INVITATION_REMINDER_TEMPLATE = 'people.invitation_reminder'
+
+const invitationReminderParams = z.object({ clubName: z.string().min(1).max(200) }).strict()
+
+export type InvitationReminderParams = z.output<typeof invitationReminderParams>
+
+function invitationReminderCopy(t: TranslateWithFallbackFn, params: InvitationReminderParams) {
+  const values = { club: params.clubName }
+  return {
+    subject: t('people.email.invitationReminder.subject', '{club} is waiting for you in Vereino', values),
+    lead: t(
+      'people.email.invitationReminder.lead',
+      "{club} invited you to Vereino a few days ago, where you see your child's schedule, report absences and read the club's messages. Set your password with the button below; the link works for 7 days.",
+      values,
+    ),
+    hint: t('people.email.invitationReminder.hint', 'This is the only reminder we send.'),
+  }
+}
+
+export const invitationReminderTemplate = defineEmailTemplate<InvitationReminderParams>({
+  id: INVITATION_REMINDER_TEMPLATE,
+  notificationType: INVITATION_REMINDER_TEMPLATE,
+  optOut: 'never',
+  params: invitationReminderParams,
+  subject: (t, params) => invitationReminderCopy(t, params).subject,
+  preheader: (t, params) => invitationReminderCopy(t, params).lead,
+  body: (t, params) => {
+    const copy = invitationReminderCopy(t, params)
+    return paragraphs(copy.lead, [copy.hint])
+  },
+  text: (t, params) => {
+    const copy = invitationReminderCopy(t, params)
+    return plainText(copy.lead, [copy.hint])
+  },
+  actionLabel: (t) => t('people.email.invitationReminder.action', 'Set your password'),
+  link: (_params, ctx) => (typeof ctx.secrets.token === 'string' ? invitationLinkPath(ctx.secrets.token) : null),
+})

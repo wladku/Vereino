@@ -26,11 +26,13 @@ export function calendarFeedsEnabled(env: Record<string, string | undefined>): b
   return (env.VEREINO_CALENDAR_FEEDS ?? '').trim().toLowerCase() === 'on'
 }
 
-/** Every perspective of the data model; `coach` is accepted from phase 2 only. */
+/** Every perspective of the data model; `coach` is accepted since phase 2 (#1852). */
 export const CALENDAR_FEED_PERSPECTIVES = ['self', 'wards', 'coach'] as const
 export type CalendarFeedPerspective = (typeof CALENDAR_FEED_PERSPECTIVES)[number]
-/** The perspectives phase 1 accepts on create and update (#1827). */
-export const CALENDAR_FEED_PHASE_PERSPECTIVES: readonly CalendarFeedPerspective[] = ['self', 'wards']
+/** The perspectives create and update accept: all three since phase 2 (#1852); `coach` also needs `activities.coach`. */
+export const CALENDAR_FEED_PHASE_PERSPECTIVES: readonly CalendarFeedPerspective[] = CALENDAR_FEED_PERSPECTIVES
+/** The feature the `coach` perspective needs on create, on update and on every read (REQ-CF03). */
+export const CALENDAR_FEED_COACH_FEATURE = 'activities.coach'
 
 /** The club-zone dates the feed covers around `today` (Q-CF05): 77 days, today included. */
 export function calendarFeedWindow(today: CalendarDate): { from: CalendarDate; to: CalendarDate } {
@@ -53,7 +55,21 @@ export function normalizedPerspectives(
   return CALENDAR_FEED_PERSPECTIVES.filter((perspective) => values.includes(perspective))
 }
 
-/** The default perspectives of a new feed (*UI*): `wards` with wards, `self` when taking part; `self` when neither. */
+/**
+ * The perspectives a member may keep in the profile form: those stored, without `coach` once the member no longer
+ * holds `activities.coach` (an option the user cannot use is not shown, and a save drops it).
+ */
+export function usablePerspectives(
+  perspectives: readonly CalendarFeedPerspective[],
+  available: { coach: boolean },
+): CalendarFeedPerspective[] {
+  return perspectives.filter((perspective) => perspective !== 'coach' || available.coach)
+}
+
+/**
+ * The default perspectives of a new feed (*UI*): `wards` with wards, `self` when taking part; `self` when neither.
+ * `coach` is never ticked by default, even for a coach (*UI* → Behavior).
+ */
 export function defaultPerspectives(available: { self: boolean; wards: boolean }): CalendarFeedPerspective[] {
   const chosen: CalendarFeedPerspective[] = []
   if (available.self) chosen.push('self')

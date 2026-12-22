@@ -91,7 +91,13 @@
         { "probe": "read", "query": { "as": "member" } },
         { "probe": "read", "query": { "scopeType": "group", "scopeId": "$B:group" } },
         { "probe": "read", "query": { "sectionId": "$B:section" } },
-        { "probe": "read", "query": { "wardId": "$B:childPerson" } }
+        { "probe": "read", "query": { "wardId": "$B:childPerson" } },
+        {
+          "probe": "foreign-ref",
+          "query": { "scopeType": "qa_scope", "scopeId": "$B:group" },
+          "expect": [403],
+          "why": "A module thread scope (#1860) is decided by its provider; one nobody registered answers 403 scope_denied whether or not the id exists, and a provider only ever answers in the caller's own club."
+        }
       ],
       "POST": [
         {
@@ -135,6 +141,12 @@
           },
           "expect": [403],
           "why": "A persons id outside the author's scope answers 403 scope_denied by design (foundation resolveAudience)."
+        },
+        {
+          "probe": "foreign-ref",
+          "body": { "scope": { "type": "qa_scope", "id": "$B:group" }, "subject": "Probe", "body": "Probe" },
+          "expect": [403],
+          "why": "A module thread scope (#1860) is decided by its provider; one nobody registered answers 403 scope_denied whether or not the id exists, and a provider only ever answers in the caller's own club."
         }
       ]
     },

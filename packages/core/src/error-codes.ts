@@ -2,8 +2,11 @@
 // `lib/error-codes.ts` (`export const errorCodes = [...] as const satisfies ErrorCodeTable`), which
 // `contracts:check` reads and the module's `api/errors.ts` factory throws.
 
-/** HTTP statuses a coded error may carry (S6.7 status semantics). */
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 429 | 502 | 503
+/**
+ * HTTP statuses a coded error may carry (S6.7 status semantics). 423: a per-club operation that runs one at a time is
+ * already running (family invitations spec DD-FI04, `bulk_invitation_running`; #1846).
+ */
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 410 | 413 | 422 | 423 | 429 | 502 | 503
 
 export type ErrorCodeEntry = {
   /** Lower snake_case machine code, unique across the app. */

@@ -30,7 +30,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const body: unknown = await request.json().catch(() => ({}))
     const commandBus = ctx.container.resolve<CommandBus>('commandBus')
     const { result } = await commandBus.execute<unknown, CreateAccountCommandResult>('people.persons.create_account', {
-      input: { ...(typeof body === 'object' && body !== null ? body : {}), id },
+      // `bulk` marks the audit entry of `people.invitations.bulk_invite` only, never a request's.
+      input: { ...(typeof body === 'object' && body !== null ? body : {}), id, bulk: undefined },
       ctx,
     })
     return Response.json(
