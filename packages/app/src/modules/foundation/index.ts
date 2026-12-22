@@ -32,7 +32,6 @@ export {
   createAccount,
   endPasswordSetupLinks,
   passwordSetupLink,
-  resendInvitation,
   sendAccountInvitation,
   sendInvitationAgain,
   takenLogins,
