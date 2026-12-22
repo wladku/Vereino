@@ -150,13 +150,17 @@ jobs:
   # table taken from one run still left shards of 25-46 min in the next one; shard 6 of a train batch hit the 50 min
   # Playwright cap (run 50030743558). The table now holds each file's mean over several full runs: `update` with the
   # shard reports of three or more green full runs averages them (about 31 min of tests per shard).
+  # Twelve shards since #1868 (2026-12-22): the averaged table planned 35-36 min per shard, but a GitHub-hosted shard
+  # ran up to 1.3 times its planned time (46 min of tests for 35 planned) and three shards of `main` and PR runs hit
+  # the 50 min cap (runs 50943854889, 50925152602, 50951697454). Twelve shards plan about 29 min each, so 1.3 times
+  # stays near 38 min; the table holds the mean of eight green full runs of `main`.
   integration-shard:
     name: integration (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'dependabot/') && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor) && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
     timeout-minutes: 90
-    # The shard numbers come from `changes`: 1-10 for the full suite, fewer for a scoped PR (#1405).
+    # The shard numbers come from `changes`: 1-12 for the full suite, fewer for a scoped PR (#1405).
     strategy:
       fail-fast: false
       matrix:

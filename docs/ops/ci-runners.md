@@ -6,7 +6,7 @@ The switch is off until the owner turns it on, and it can be turned off at any t
 
 ## What runs where
 
-| Event | `integration (shard N/10)` with N ≤ `CI_SELF_HOSTED_SHARDS` (default 4) | Every other job: the other shards, `gate`, `browser-smoke`, `image-smoke`, `perf`, … |
+| Event | `integration (shard N/12)` with N ≤ `CI_SELF_HOSTED_SHARDS` (default 4) | Every other job: the other shards, `gate`, `browser-smoke`, `image-smoke`, `perf`, … |
 |---|---|---|
 | `push` to `main` or `merge-train/**`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
 | `pull_request` whose head branch is in `wladku/Vereino`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
@@ -33,13 +33,13 @@ Until #1385, `CI_SELF_HOSTED` moved all 13 heavy jobs of a run (`gate`, 9 shards
 So every run now splits its work:
 
 - **On cezar-ws:** shards 1 to `CI_SELF_HOSTED_SHARDS` (default **4**). Two runs at a time fit in the 8 slots.
-- **On GitHub:** the remaining shards, `gate`, `browser-smoke`, `image-smoke`, `perf` and the light jobs: about 10 heavy jobs per run since the tenth shard (#1705), so two runs at a time just fill the 20-job limit and their light jobs queue briefly behind them.
+- **On GitHub:** the remaining shards, `gate`, `browser-smoke`, `image-smoke`, `perf` and the light jobs: about 12 heavy jobs per run with the default since the twelfth shard (#1868; 14 with `CI_SELF_HOSTED_SHARDS=2`), so two runs at a time pass the 20-job limit and the last jobs of the second run queue behind the first; raising `CI_SELF_HOSTED_SHARDS` moves shards back to the server.
 
-**Tuning.** *Settings → Secrets and variables → Actions → Variables*: set the repository variable `CI_SELF_HOSTED_SHARDS` to a whole number from `0` to `10` (`0` sends no shard to the server, `10` all of them). Unset, it means 4. The next run uses the new value; no code change. A value that is not a number makes every run fail to start with an expression error, so change it with care. `CI_SELF_HOSTED` stays the main switch: while it is not `true`, the shard variable is ignored and every job runs on `ubuntu-latest`.
+**Tuning.** *Settings → Secrets and variables → Actions → Variables*: set the repository variable `CI_SELF_HOSTED_SHARDS` to a whole number from `0` to `12` (`0` sends no shard to the server, `12` all of them). Unset, it means 4. The next run uses the new value; no code change. A value that is not a number makes every run fail to start with an expression error, so change it with care. `CI_SELF_HOSTED` stays the main switch: while it is not `true`, the shard variable is ignored and every job runs on `ubuntu-latest`.
 
 **Re-measure before you change it.** After a day, repeat the #1039 measurement over the PR runs (per job `started_at − created_at` for the wait and `completed_at − started_at` for the run time, split by `runner_name`): raise the value when GitHub jobs wait and cezar-ws slots sit idle, lower it when `vereino-ci` jobs wait (`scripts/ci-runner-wait.mjs` alerts on those).
 
-**Check a run.** With `CI_SELF_HOSTED=true` and the default, the jobs `integration (shard 1/10)` to `(shard 4/10)` of a PR run name a runner `<host>-<slot>-…` and every other job a `GitHub Actions N` runner:
+**Check a run.** With `CI_SELF_HOSTED=true` and the default, the jobs `integration (shard 1/12)` to `(shard 4/12)` of a PR run name a runner `<host>-<slot>-…` and every other job a `GitHub Actions N` runner:
 
 ```bash
 gh api "repos/wladku/Vereino/actions/runs/<run id>/jobs?per_page=100" --jq '.jobs[] | [.name, .runner_name] | @tsv'

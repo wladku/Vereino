@@ -3,7 +3,7 @@
 //   code=true|false   whether anything but documentation changed (`scripts/ci-changes.mjs`, #777)
 //   full=true|false   whether the whole integration suite runs
 //   specs=<JSON>      the spec files a scoped run runs (relative to `packages/app`), `[]` for the full suite
-//   shards=<JSON>     the shard numbers of the `integration-shard` matrix, e.g. `[1,2,3,4,5,6,7,8,9,10]` or `[1]`
+//   shards=<JSON>     the shard numbers of the `integration-shard` matrix, e.g. `[1,2,3,4,5,6,7,8,9,10,11,12]` or `[1]`
 //   heavy=<JSON>      the heavy jobs that run (`HEAVY_JOBS`): all of them on a push, on a PR only those whose own
 //                     paths it changes (`heavyJobPaths`), all for `ci-full` or while the train merges single PRs
 //
@@ -55,7 +55,7 @@ export const SMOKE_SPECS = [
 export const SMOKE_DIRS = ['.ai/qa/tests/journeys/']
 /** Test time per shard a scoped run aims at, and the most shards any run uses (the full suite's count). */
 export const SHARD_TARGET_MS = 20 * 60_000
-export const MAX_SHARDS = 10
+export const MAX_SHARDS = 12
 /** Weight of a spec the durations table does not know yet. */
 export const UNKNOWN_SPEC_MS = 60_000
 
