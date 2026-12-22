@@ -64,3 +64,5 @@
 - Conflicts: `docs/ops/clubs.md` §4 (kept main's "Start of the club" widget bullet and the guides bullet after it) and
   `ISSUE-1843-start-checklist-widget.spec.ts` (kept main's ten-step list with optional payment lines and the help-link
   assertions; header comment names both). Spec path references in this log now point to `implemented/`.
+- Checks after the merge: `yarn verify` — all 28 steps passed; `npx jest .../start-checklist.test.ts` — 11 passed;
+  `yarn test:integration:vereino --filter ISSUE-1843-start-checklist-widget` — TEST-CS05 1 passed (2.0m).
