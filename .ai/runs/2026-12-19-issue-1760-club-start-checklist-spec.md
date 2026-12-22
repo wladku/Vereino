@@ -1,7 +1,7 @@
 # Run — spec for the "Start of the club" checklist (#1760)
 
 - **Goal and trigger:** cezar run `1d9d2167` of workflow `vereino-issue` for #1760 (E54-S01; epic #1757, gap analysis P3). Write the feature spec only and open a ready docs PR; do not implement.
-- **Spec:** `.ai/specs/2026-12-19-vereino-club-start-checklist.md` (new, `Draft`). Changelog: `.ai/specs/changelog/2026-12-19-vereino-club-start-checklist/2026-12-19-initial-draft.md`.
+- **Spec:** `.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md` (new, `Draft`). Changelog: `.ai/specs/changelog/2026-12-19-vereino-club-start-checklist/2026-12-19-initial-draft.md`.
 - **Branch:** `docs/issue-1760-club-start-checklist-spec`.
 
 ## Steps
