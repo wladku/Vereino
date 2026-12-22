@@ -14,12 +14,14 @@ import { LockMode } from '@mikro-orm/core'
 import type { ActingRole } from '@vereino/core'
 import {
   accountView,
+  assertLinkRequestOrigin,
   authorizeScoped,
   closeAccount,
   foundationErrors,
   localeForPerson,
   resendInvitation,
   scopeContract,
+  sendInvitationAgain,
   trustedScopeOf,
   updateAccount,
   type AccountView,
@@ -31,7 +33,7 @@ import { personAccountSchema, selfDeleteAccountSchema, updateAccountSchema } fro
 import { emitPeopleEvent } from '../events'
 import { erasureRequested, isAccountDeletePhrase } from '../lib/account-deletion'
 import { mayFileDepartureRequest, requesterKind } from '../lib/departure-rules'
-import { shareActingRole, shareReach } from '../lib/invitation-links'
+import { invitationLinkValidDays, shareActingRole, shareReach } from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
 import { accountDeletionBlockers } from '../services/account-deletion'
 import { assertAccountWithoutPurpose, assertNotLastClubAdmin } from '../services/account-guards'
@@ -182,25 +184,50 @@ export type ResendInvitationCommandResult = {
 }
 
 /**
- * `people.persons.resend_invitation`: only while the account is `invited` (409 `invitation_not_pending` otherwise).
- * Not undoable: the e-mail is sent. The per-account and per-administrator limits are applied by the route.
+ * `people.persons.resend_invitation`: only while the account is `invited` (409 `invitation_not_pending` otherwise) and
+ * the person is still active (404 `account_not_found`, as the link page would refuse the link). Sends the club's
+ * invitation again (#1872): a fresh 7-day personal invitation link (`issueInvitationLink`, the E53 reminder's link,
+ * DD-FI10; earlier links of the person stop working, REQ-IL05) in the club's own e-mail, in the person's locale, on the
+ * club's address — never the platform's 60-minute reset link. The request's host is checked first (403
+ * `origin_rejected`, #1329), so a refused one makes no link. Not undoable: the e-mail is sent. The per-account and
+ * per-administrator limits are applied by the route.
  */
 const resendInvitationCommand: CommandHandler<Record<string, unknown>, ResendInvitationCommandResult> = {
   id: 'people.persons.resend_invitation',
   isUndoable: false,
   async execute(rawInput, ctx) {
-    const { target, person } = await inWriteTransaction(ctx, 'people.persons.resend_invitation.check', async (em) => {
-      const authorized = await authorizeAccountTarget(rawInput, ctx, em, { schema: personAccountSchema, lock: 'none' })
-      if (authorized.target.account.state !== 'invited') return peopleErrors.throw('invitation_not_pending')
-      return authorized
-    })
-    const sent = await resendInvitation(
+    const scope = trustedScopeOf(ctx)
+    if (!scope) return foundationErrors.throw('scope_denied')
+    const club = await clubOfScope(ctx.container, scope)
+    await assertLinkRequestOrigin(ctx.request, club.baseUrl)
+    const { target, person, rawToken } = await inWriteTransaction(
       ctx,
-      target,
-      target.userId,
-      await invitationLocale(ctx, target, person),
-      await invitationLinkBase(ctx, target),
+      'people.persons.resend_invitation.check',
+      async (em) => {
+        const authorized = await authorizeAccountTarget(rawInput, ctx, em, {
+          schema: personAccountSchema,
+          lock: 'none',
+        })
+        const { target: found } = authorized
+        if (found.account.state !== 'invited') return peopleErrors.throw('invitation_not_pending')
+        const linkScope = { tenantId: found.tenantId, organizationId: found.organizationId }
+        if (!personActive(authorized.person, await clubToday(ctx, em, linkScope))) {
+          return peopleErrors.throw('account_not_found')
+        }
+        const link = await issueInvitationLink(ctx.container, em, linkScope, {
+          personId: found.personId,
+          userId: found.userId,
+          createdByUserId: ctx.auth?.sub ?? null,
+        })
+        return { ...authorized, rawToken: link.rawToken }
+      },
     )
+    const sent = await sendInvitationAgain(ctx.container, target, target.userId, {
+      clubName: club.name,
+      locale: await invitationLocale(ctx, target, person),
+      inviteUrl: invitationLinkUrl(club.baseUrl, rawToken),
+      validDays: invitationLinkValidDays(),
+    })
     return {
       personId: target.personId,
       tenantId: target.tenantId,
