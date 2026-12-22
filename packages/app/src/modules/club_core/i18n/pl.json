@@ -134,7 +134,7 @@
   "club_core.settings.errors.applicationAgeReferenceDay": "Ten miesiąc nie ma takiego dnia. Wybierz dzień, który jest w każdym roku.",
   "club_core.settings.fields.shortName": "Nazwa skrócona",
   "club_core.settings.fields.organiserLegalForm": "Forma prawna organizatora",
-  "club_core.settings.fields.organiserLegalForm.description": "Opcjonalnie. Forma prawna podmiotu, który prowadzi klub.",
+  "club_core.settings.fields.organiserLegalForm.description": "Forma prawna podmiotu, który prowadzi klub. Wybierz „Nie podano”, aby jej nie podawać.",
   "club_core.settings.organiserLegalForm.none": "Nie podano",
   "club_core.settings.organiserLegalForm.association": "Stowarzyszenie",
   "club_core.settings.organiserLegalForm.foundation": "Fundacja",

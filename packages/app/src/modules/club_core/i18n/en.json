@@ -134,7 +134,7 @@
   "club_core.settings.errors.applicationAgeReferenceDay": "This month has no such day. Pick a day every year has.",
   "club_core.settings.fields.shortName": "Short name",
   "club_core.settings.fields.organiserLegalForm": "Legal form of the organiser",
-  "club_core.settings.fields.organiserLegalForm.description": "Optional. The legal form of the body that runs the club.",
+  "club_core.settings.fields.organiserLegalForm.description": "The legal form of the body that runs the club. Choose “Not given” to leave it out.",
   "club_core.settings.organiserLegalForm.none": "Not given",
   "club_core.settings.organiserLegalForm.association": "Association",
   "club_core.settings.organiserLegalForm.foundation": "Foundation",

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
 import { call, createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
@@ -12,6 +12,17 @@ test.describe.configure({ timeout: 240_000 })
 
 type Settings = { organiserLegalForm?: string | null; updatedAt?: string | null }
 
+/** A screenshot of the club group of the settings form, kept in the test's output folder (browser evidence for the PR). */
+async function shot(page: Page, testInfo: TestInfo, locale: 'en' | 'pl', width: number): Promise<void> {
+  await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/backend/club/settings')
+  const field = page.locator('[data-crud-field-id="organiserLegalForm"]')
+  await expect(field).toContainText(uiText('club_core.settings.fields.organiserLegalForm'))
+  await field.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath(`legal-form-${locale}-${width}.png`) })
+}
+
 async function legalFormOf(request: Parameters<typeof call>[0], token: string): Promise<string | null | undefined> {
   return (await call<Settings>(request, 'GET', '/api/club_core/settings', token)).body?.organiserLegalForm
 }
@@ -19,7 +30,7 @@ async function legalFormOf(request: Parameters<typeof call>[0], token: string): 
 test('ISSUE-1896 the organiser legal form: null by default, set through the API and the settings page, 400 unknown', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const club = await createClub(request, 'issue-1896')
   try {
     let admin = club.adminToken
@@ -54,6 +65,17 @@ test('ISSUE-1896 the organiser legal form: null by default, set through the API 
     await select.selectOption('none')
     await save.click()
     await expect.poll(() => legalFormOf(request, admin)).toBeNull()
+
+    // Browser evidence: both locales, desktop and 375 px.
+    await updateClubSettings(request, admin, { organiserLegalForm: 'association' })
+    for (const [locale, width] of [
+      ['en', 1280],
+      ['pl', 1280],
+      ['pl', 375],
+      ['en', 375],
+    ] as const) {
+      await shot(page, testInfo, locale, width)
+    }
   } finally {
     await club.cleanup()
   }
