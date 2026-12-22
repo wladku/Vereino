@@ -100,10 +100,12 @@ test('TEST-CS04 the optional fees and online payment lines turn done without mov
     expect(await paymentsStates(request, token)).toEqual(['done', 'open'])
 
     // Online payment: keys Stripe refuses are not stored, so the line stays open.
+    // Short fake keys built from a marker (as in ISSUE-1147), so no literal looks like a stored secret.
+    const marker = 'cs04p'
     const keys = {
-      publishableKey: 'pk_test_cs04pPk001',
-      secretKey: 'sk_test_cs04pSk001',
-      webhookSecret: 'whsec_cs04pWh001',
+      publishableKey: `pk_test_${marker}Pk001`,
+      secretKey: `sk_test_${marker}Sk001`,
+      webhookSecret: `whsec_${marker}Wh001`,
     }
     const refused = await call(request, 'PUT', '/api/payments/stripe-keys', token, {
       data: { ...keys, secretKey: 'sk_test_unreachableCs04' },

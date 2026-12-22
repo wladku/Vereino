@@ -28,3 +28,10 @@ See the PR body for the commands and results (unit tests, the four integration t
 ## Open problems / next steps
 
 - E53 may add `families_invited` later, with a rule in its own spec (catalogue position 5.5, per *Architecture*).
+
+## Follow-up run: PR #1898 gate failure (2026-12-22)
+
+- **Trigger:** cezar `vereino-pr` run; required check `gate` failed and the merge train labelled the PR `merge-train-failed`. Duplicate guard: only this run listed for #1898.
+- **Cause:** `yarn verify` step `secrets:check` flagged `ISSUE-1845-start-checklist-payments.spec.ts:106` (`secret-assignment` on the quoted fake `webhookSecret` literal). Every earlier step passed.
+- **Fix:** the fake test keys are built from a marker with template literals, as `ISSUE-1147-club-stripe-keys.spec.ts` does; no allowlist entry, no rule change.
+- **Steps:** worked on a detached HEAD at `origin/feat/issue-1845-start-club-payments`, merged `origin/main` in (no conflicts), fixed the test, `yarn secrets:check` → "No secrets or real e-mail addresses found", then `yarn verify` → every step pass (exit 0), `yarn test:integration:vereino --filter ISSUE-1845` → 1 passed (2.3m).
