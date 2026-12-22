@@ -263,7 +263,13 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
     await queryClient.invalidateQueries({ queryKey: [ATTENDANCE_LIST_QUERY_KEY] })
   }
 
+  // The buttons stay disabled until the refresh after a write has brought the new declaration lock tokens: released
+  // earlier, a quick second answer sent the spent `updatedAt` and the server answered 409 (#1867, lesson
+  // `release-row-buttons-after-the-refresh-not-before`). The ref refuses a click that lands before React re-renders.
+  const writing = React.useRef(false)
   const run = async (write: () => Promise<void>, success: string, failure: string) => {
+    if (writing.current) return
+    writing.current = true
     setBusy(true)
     try {
       await write()
@@ -273,8 +279,12 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
       // A change made meanwhile (another guardian, the ward) shows the shared conflict bar; the page then refreshes.
       if (!surfaceRecordConflict(error, t)) flash(errorText(error, failure), 'error')
     } finally {
-      setBusy(false)
-      await refresh()
+      try {
+        await refresh()
+      } finally {
+        writing.current = false
+        setBusy(false)
+      }
     }
   }
 
