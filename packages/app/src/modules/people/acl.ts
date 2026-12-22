@@ -38,6 +38,10 @@ export const features = [
   // invitation link. The record scope narrows it: the administrator any person, a coach the families of the own groups,
   // a coordinator those of the own sections. No `dependsOn`: a coach holds no `people.view`.
   { id: 'people.invitations.share', title: 'Share personal invitation links', module: 'people' },
+  // Family invitations after the import spec REQ-FI03, Q-FI01 (approved by the owner on #1756, 2026-12-21; #1847):
+  // preview and send the bulk invitation. The club administrator holds it through `people.*`; a coordinator for the
+  // own sections' families only, narrowed to IL-D03 by the command.
+  { id: 'people.invitations.bulk', title: 'Invite families in bulk', module: 'people' },
 ]
 
 export default features

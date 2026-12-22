@@ -5,14 +5,22 @@
 // Vereino" in the person's locale (`localeForPerson`), linking to the club's address. `sendInviteEmail: false` (the seed
 // only; no route or command input exposes it) creates the account in the invited state without the invitation e-mail.
 import { LockMode } from '@mikro-orm/core'
+import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { emitCrudSideEffects } from '@open-mercato/shared/lib/commands/helpers'
 import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { getTelemetryRuntime } from '@open-mercato/shared/lib/telemetry/runtime'
-import { accountAgePolicy, type ActingRole } from '@vereino/core'
-import { authorizeScoped, createAccount, localeForPerson } from '@/modules/foundation'
+import { accountAgePolicy, hasKind, type ActingRole } from '@vereino/core'
+import {
+  authorizeScoped,
+  createAccount,
+  foundationErrors,
+  localeForPerson,
+  scopeContract,
+  trustedScopeOf,
+} from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
 import {
   inWriteTransaction,
@@ -26,9 +34,11 @@ import {
 import { Person } from '../data/entities'
 import { createAccountSchema } from '../data/validators'
 import { emitPeopleEvent } from '../events'
+import { bulkReach } from '../lib/bulk-invitations'
+import { shareActingRole } from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
 import { clubSettings } from './club-clock'
-import { clubOfScope } from './invitation-links'
+import { clubOfScope, personActive, shareSubjectOf } from './invitation-links'
 import { desiredRolesForPerson } from './role-sync'
 
 const logger = createLogger('people').child({ component: 'create-account' })
@@ -56,10 +66,57 @@ type PreparedAccount = {
 }
 
 /**
- * The session grants that may create an account. Only the club administrator so far; the bulk invitation of a
- * coordinator's own sections (family invitations spec Q-FI01, phase 2) adds `coordinator` with the IL-D03 re-check.
+ * The session grants that may create an account: the club administrator, and — for the bulk invitation of the own
+ * sections only (family invitations spec Q-FI01, phase 2; #1847) — a coordinator, re-checked against IL-D03.
  */
-export type AccountCreatorGrant = 'club_admin'
+export type AccountCreatorGrant = 'club_admin' | 'coordinator'
+
+type AuthorizedCreate = {
+  person: Person
+  email: string
+  tenantId: string
+  organizationId: string
+  actingRole: ActingRole
+}
+
+/**
+ * A coordinator's check (Q-FI01, IL-D03): the person, row-locked in the session's club, must be an active guardian
+ * whose account would reach only the coordinated sections (`shareActingRole` on `shareSubjectOf` with the
+ * coordinator's sections only, `bulkReach`): every active ward in a live group of those sections, no staff role, no own
+ * membership. Anyone else answers 404 like an unknown id (IL-D04, D-034). The grant itself never matches a person
+ * target, so `authorizeScoped` cannot decide this.
+ */
+async function authorizeCoordinator(
+  rawInput: Record<string, unknown>,
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+): Promise<AuthorizedCreate> {
+  const parsed = createAccountSchema.parse(rawInput)
+  const trusted = trustedScopeOf(ctx)
+  if (!trusted) return foundationErrors.throw('scope_denied')
+  const reach = bulkReach(await scopeContract.resolve(ctx, { em }))
+  if (reach.kind !== 'families') return foundationErrors.throw('scope_denied')
+  const person = await loadPersonLocked(em, ctx, parsed.id, { lockMode: LockMode.PESSIMISTIC_WRITE })
+  const settings = await clubSettings(ctx.container, trusted, em)
+  const today = calendarDateInZone(new Date(), settings.timezone)
+  if (!person || person.organizationId !== trusted.organizationId || !personActive(person, today)) {
+    return peopleErrors.throw('person_not_found')
+  }
+  const actingRole = shareActingRole(reach, await shareSubjectOf(ctx.container, em, trusted, person.id, today))
+  if (actingRole !== 'coordinator') return peopleErrors.throw('person_not_found')
+  return { person, email: parsed.email, ...trusted, actingRole }
+}
+
+/** Whether the session acts as a coordinator here: the grant is allowed, and the caller is no club administrator. */
+async function actsAsCoordinator(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  allowedKinds: readonly AccountCreatorGrant[],
+): Promise<boolean> {
+  if (isJobContext(ctx) || !allowedKinds.includes('coordinator')) return false
+  const scope = await scopeContract.resolve(ctx, { em })
+  return !hasKind(scope, 'club_admin') && hasKind(scope, 'coordinator')
+}
 
 /**
  * Creates the account of a person (`{ id, email }`) as the command `people.persons.create_account` does. `allowedKinds`
@@ -73,21 +130,32 @@ export async function createPersonAccount(
   const allowedKinds = options.allowedKinds ?? (['club_admin'] as const)
   // 1. Scope, the existing-account check and the age policy, under the person's row lock; nothing is written.
   const prepared = await inWriteTransaction<PreparedAccount>(ctx, 'people.persons.create_account.check', async (em) => {
-    const authorized = await authorizeScoped(
-      {
-        input: createAccountSchema,
-        resourceKind: RESOURCE_KIND,
-        // A job context: the invitation after the accept of an application (#800).
-        ...sessionOrJob(ctx, allowedKinds),
-        loadTarget: (parsed, txEm, lock) => loadPersonLocked(txEm, ctx, parsed.id, lock, isJobContext(ctx)),
-        resolveTarget: (_parsed, entity) => personTarget(entity as Person),
-        lock: 'none',
-      },
-      rawInput,
-      ctx,
-      em,
-    )
-    const person = authorized.entity as Person
+    const authorized: AuthorizedCreate = (await actsAsCoordinator(ctx, em, allowedKinds))
+      ? await authorizeCoordinator(rawInput, ctx, em)
+      : await authorizeScoped(
+          {
+            input: createAccountSchema,
+            resourceKind: RESOURCE_KIND,
+            // A job context: the invitation after the accept of an application (#800).
+            ...sessionOrJob(
+              ctx,
+              allowedKinds.filter((kind) => kind === 'club_admin'),
+            ),
+            loadTarget: (parsed, txEm, lock) => loadPersonLocked(txEm, ctx, parsed.id, lock, isJobContext(ctx)),
+            resolveTarget: (_parsed, entity) => personTarget(entity as Person),
+            lock: 'none',
+          },
+          rawInput,
+          ctx,
+          em,
+        ).then((result) => ({
+          person: result.entity as Person,
+          email: result.parsed.email,
+          tenantId: result.tenantId,
+          organizationId: result.organizationId,
+          actingRole: result.actingRole,
+        }))
+    const { person } = authorized
     const scope = { tenantId: authorized.tenantId, organizationId: authorized.organizationId }
     if (person.userId) await peopleErrors.throw('account_exists')
     if (!person.birthDate) return peopleErrors.throw('account_birth_date_required')
@@ -102,7 +170,7 @@ export async function createPersonAccount(
     return {
       personId: person.id,
       ...scope,
-      email: authorized.parsed.email,
+      email: authorized.email,
       name: `${person.firstName} ${person.lastName}`,
       roles: desired([]),
       actingRole: authorized.actingRole,

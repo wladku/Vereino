@@ -9,16 +9,22 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import type { BulkInviteCommandResult } from '../../../commands/bulk-invitations'
-import { BULK_INVITATION_CHUNK, BULK_SKIP_REASONS, bulkPreview, selectionKind } from '../../../lib/bulk-invitations'
-import { shareReach } from '../../../lib/invitation-links'
+import {
+  BULK_INVITATION_CHUNK,
+  BULK_SKIP_REASONS,
+  bulkPreview,
+  bulkReach,
+  selectionKind,
+} from '../../../lib/bulk-invitations'
 import { peopleErrors } from '../../errors'
 import { limitBulkInvitations } from '../../../services/account-limits'
 import { previewBulkInvitationPlan } from '../../../services/bulk-invitations'
 import { errorSchema } from '../../shared'
 
+// `people.invitations.bulk` (#1847): the club administrator holds it through `people.*`, a coordinator by Q-FI01.
 export const metadata = {
-  GET: { requireAuth: true, requireFeatures: ['people.accounts.manage'] },
-  POST: { requireAuth: true, requireFeatures: ['people.accounts.manage'] },
+  GET: { requireAuth: true, requireFeatures: ['people.invitations.bulk'] },
+  POST: { requireAuth: true, requireFeatures: ['people.invitations.bulk'] },
 }
 
 const querySchema = z.object({
@@ -38,7 +44,7 @@ export async function GET(request: Request): Promise<Response> {
     const ctx = await commandContextForRequest(request)
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx?.auth || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    const reach = shareReach(await scopeContract.resolve(ctx))
+    const reach = bulkReach(await scopeContract.resolve(ctx))
     const plan = await previewBulkInvitationPlan(ctx.container, scope, reach, query)
     return Response.json(
       { selection: selectionKind(query), ...bulkPreview(plan) },
@@ -121,7 +127,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'Preview the bulk invitation of a group, a section or the whole club',
       description:
-        'The club administrator only. Every active guardian, with an active guardianship today, of an active child who is a participant of a selected group, in exactly one category: will be invited, already invited, already joined, blocked (counted only), no e-mail, no birth date, below the account age, or an e-mail shared with another guardian or already a login. Names and the children’s first names and groups only — no e-mail or phone. Without `groupId` or `sectionId` the whole club; a group or section of another club or outside the reach yields an empty plan.',
+        'The club administrator, or a coordinator for the families of the own sections (Q-FI01: only guardians whose every active ward is in those sections and who hold no staff role, IL-D03; a coach holds no `people.invitations.bulk`). Every active guardian, with an active guardianship today, of an active child who is a participant of a selected group, in exactly one category: will be invited, already invited, already joined, blocked (counted only), no e-mail, no birth date, below the account age, or an e-mail shared with another guardian or already a login. Names and the children’s first names and groups only — no e-mail or phone. Without `groupId` or `sectionId` the whole club (a coordinator: the own sections); a group or section of another club or outside the reach yields an empty plan.',
       query: querySchema,
       responses: [{ status: 200, description: 'The preview', schema: previewSchema }],
       errors: [
@@ -137,7 +143,11 @@ export const openApi: OpenApiRouteDoc = {
       responses: [{ status: 200, description: 'The outcome of the call', schema: sendResultSchema }],
       errors: [
         { status: 400, description: 'Invalid body, or `bulk_invitation_too_many_ids`', schema: errorSchema },
-        { status: 403, description: 'Missing feature, or not the club administrator', schema: errorSchema },
+        {
+          status: 403,
+          description: 'Missing feature, or neither the club administrator nor a coordinator',
+          schema: errorSchema,
+        },
         {
           status: 423,
           description: '`bulk_invitation_running`: another bulk invitation of the club',
