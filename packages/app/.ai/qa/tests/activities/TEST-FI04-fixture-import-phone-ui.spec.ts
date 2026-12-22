@@ -76,14 +76,18 @@ test('TEST-FI04 the coordinator imports fixtures on the phone with the keyboard;
     await page.getByTestId('fixtures-preview').focus()
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('fixtures-problems')).toBeVisible()
+    // The page names the missing columns in its own language (the signed-in user's, which may differ from the
+    // cookie), so each locale's message carries that locale's column names.
+    const columnsMissing = (['en', 'pl'] as const).map((locale) =>
+      uiTextIn(locale, 'activities.fixtures.fileProblems.columns_missing').replace(
+        '{columns}',
+        ['date', 'time', 'home', 'away']
+          .map((column) => uiTextIn(locale, `activities.fixtures.columns.${column}`))
+          .join(', '),
+      ),
+    )
     await expect(page.getByTestId('fixtures-file-error')).toContainText(
-      uiText('activities.fixtures.fileProblems.columns_missing', {
-        params: {
-          columns: ['date', 'time', 'home', 'away']
-            .map((column) => uiTextIn('en', `activities.fixtures.columns.${column}`))
-            .join(', '),
-        },
-      }),
+      new RegExp(columnsMissing.map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')),
     )
     await expect(page.getByTestId('fixtures-file')).toHaveAttribute('aria-invalid', 'true')
     for (const colorScheme of ['light', 'dark'] as const) {
