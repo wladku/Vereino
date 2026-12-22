@@ -459,7 +459,9 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     // restore writes none of them (#806), and the administrator keeps the club's own features (checked below).
     const elevated = await tamperedArchive(archive, path.join(work, 'elevated.zip'), (entries) => {
       const clubCore = entries['data/club_core.json'] as Record<string, Record<string, unknown>[]>
-      expect(clubCore.club_core_club_settings).toEqual([expect.objectContaining({ organiser_legal_form: 'foundation' })])
+      expect(clubCore.club_core_club_settings).toEqual([
+        expect.objectContaining({ organiser_legal_form: 'foundation' }),
+      ])
       const auth = entries['data/auth.json'] as Record<string, Record<string, unknown>[]>
       expect(auth.role_acls.length).toBeGreaterThan(0)
       for (const row of auth.role_acls) {

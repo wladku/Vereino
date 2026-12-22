@@ -140,7 +140,14 @@ export function isPzpnCertificationLevel(value: unknown): value is PzpnCertifica
  * The legal form of the club's organiser (#1896, epic #1840): an association, a foundation, a company, a sole trader, a
  * public body or another form; null = not given (the default). Stored and shown only: nothing in the core depends on it.
  */
-export const ORGANISER_LEGAL_FORMS = ['association', 'foundation', 'company', 'sole_trader', 'public_body', 'other'] as const
+export const ORGANISER_LEGAL_FORMS = [
+  'association',
+  'foundation',
+  'company',
+  'sole_trader',
+  'public_body',
+  'other',
+] as const
 export type OrganiserLegalForm = (typeof ORGANISER_LEGAL_FORMS)[number]
 
 /** True for a known legal form of the organiser. */

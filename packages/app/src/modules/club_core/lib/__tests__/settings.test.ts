@@ -314,7 +314,14 @@ describe('application settings (sign-up form spec REQ-J02)', () => {
   })
 
   it('takes an optional legal form of the organiser, null = not given (#1896)', () => {
-    expect(ORGANISER_LEGAL_FORMS).toEqual(['association', 'foundation', 'company', 'sole_trader', 'public_body', 'other'])
+    expect(ORGANISER_LEGAL_FORMS).toEqual([
+      'association',
+      'foundation',
+      'company',
+      'sole_trader',
+      'public_body',
+      'other',
+    ])
     expect(ORGANISER_LEGAL_FORMS.every(isOrganiserLegalForm)).toBe(true)
     expect(isOrganiserLegalForm('partnership')).toBe(false)
     expect(isOrganiserLegalForm(null)).toBe(false)
