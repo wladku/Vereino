@@ -1250,5 +1250,13 @@
   "people.startChecklist.steps.coaches.title": "Coaches with an account",
   "people.startChecklist.steps.coaches.hint": "Add each coach to their group as coach or assistant and create their account.",
   "people.startChecklist.steps.first_coach_sign_in.title": "First coach signed in",
-  "people.startChecklist.steps.first_coach_sign_in.hint": "Ask a coach to sign in from the invitation e-mail."
+  "people.startChecklist.steps.first_coach_sign_in.hint": "Ask a coach to sign in from the invitation e-mail.",
+  "people.startChecklist.steps.coaches.title__instruction": "Instructors with an account",
+  "people.startChecklist.steps.coaches.title__classes": "Instructors with an account",
+  "people.startChecklist.steps.coaches.hint__instruction": "Add each instructor to their group as instructor or assistant and create their account.",
+  "people.startChecklist.steps.coaches.hint__classes": "Add each instructor to their group as instructor or assistant and create their account.",
+  "people.startChecklist.steps.first_coach_sign_in.title__instruction": "First instructor signed in",
+  "people.startChecklist.steps.first_coach_sign_in.title__classes": "First instructor signed in",
+  "people.startChecklist.steps.first_coach_sign_in.hint__instruction": "Ask an instructor to sign in from the invitation e-mail.",
+  "people.startChecklist.steps.first_coach_sign_in.hint__classes": "Ask an instructor to sign in from the invitation e-mail."
 }
