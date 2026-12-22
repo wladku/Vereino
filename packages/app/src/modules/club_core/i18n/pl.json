@@ -423,6 +423,7 @@
   "club_core.contracts.fields.institution.placeholder": "Wybierz instytucję",
   "club_core.contracts.fields.validFrom": "Obowiązuje od",
   "club_core.contracts.fields.validTo": "Obowiązuje do",
+  "club_core.contracts.fields.notes": "Notatki",
   "club_core.contracts.fields.validTo.help": "Zostaw puste dla umowy bezterminowej.",
   "club_core.contracts.fields.rate.placeholder": "np. 1500,00",
   "club_core.contracts.fields.baseMonthly": "Podstawa miesięczna",

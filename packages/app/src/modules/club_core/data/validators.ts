@@ -360,13 +360,20 @@ export const contractCreateSchema = z
     kind: z.enum(CONTRACT_KINDS),
     ...validityShape,
     terms: contractTermsSchema.nullable().optional(),
+    /** Free text of the club administrator, any kind (#1879). */
+    notes: nullableText(4000).optional(),
   })
   .strict()
   .superRefine(refineValidity)
 
-/** The party and the kind are fixed once a contract exists; an edit changes its period and terms. */
+/** The party and the kind are fixed once a contract exists; an edit changes its period, terms and notes. */
 export const contractUpdateSchema = z
-  .object({ id: z.uuid(), ...validityShape, terms: contractTermsSchema.nullable().optional() })
+  .object({
+    id: z.uuid(),
+    ...validityShape,
+    terms: contractTermsSchema.nullable().optional(),
+    notes: nullableText(4000).optional(),
+  })
   .strict()
   .superRefine(refineValidity)
 

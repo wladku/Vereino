@@ -423,6 +423,7 @@
   "club_core.contracts.fields.institution.placeholder": "Choose an institution",
   "club_core.contracts.fields.validFrom": "Valid from",
   "club_core.contracts.fields.validTo": "Valid to",
+  "club_core.contracts.fields.notes": "Notes",
   "club_core.contracts.fields.validTo.help": "Leave empty for an open-ended contract.",
   "club_core.contracts.fields.rate.placeholder": "e.g. 1500,00",
   "club_core.contracts.fields.baseMonthly": "Monthly base",
