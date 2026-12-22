@@ -1,0 +1,17 @@
+# Pomoc Vereino
+
+Krótkie przewodniki dla osób, które prowadzą klub. Każdy to jedno zadanie do zrobienia za jednym podejściem.
+
+- [Pierwszy wieczór administratora](administrator-first-evening.md) — od e-maila z zaproszeniem do klubu, do którego
+  mogą dołączyć rodziny.
+- [Trener na treningu](coach-at-training.md) — Twoje grupy w telefonie, lista obecności, nieobecność albo odwołany
+  termin.
+- [Pierwsze logowanie opiekuna](guardian-first-sign-in.md) — ustaw hasło z zaproszenia, zobacz terminy dziecka i zgłoś
+  nieobecność. Wyślij tę stronę rodzinom.
+
+Przykłady pochodzą z przykładowego klubu **KS Victoria**. Słowa w Twoim klubie mogą się różnić: klub może na przykład
+nazywać trenerów „instruktorami”.
+
+Coś działa inaczej, niż tu opisano? Napisz do administratora klubu; administrator skontaktuje się z opiekunami Vereino.
+
+[English version](../en/README.md)

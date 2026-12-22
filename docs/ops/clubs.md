@@ -98,7 +98,10 @@ the e-mail) into the club's onboarding issue.
 Send the administrator, in Polish and English as they prefer:
 
 - the club address and that the invitation link is valid 48 hours;
-- the first-steps list below;
+- the first-steps list below, or the administrator's guide written for the club
+  ([`docs/help/en/administrator-first-evening.md`](../help/en/administrator-first-evening.md),
+  [`docs/help/pl/administrator-first-evening.md`](../help/pl/administrator-first-evening.md)); the guides for coaches
+  and guardians are in [`docs/help/`](../help/README.md), and the "Start of the club" widget links them (#1877);
 - how to reach the maintainers (support address) and the release window (`deploy.md`, *Release window*).
 
 ## 5. The club's first steps (the administrator, with the operator on call)

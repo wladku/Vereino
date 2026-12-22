@@ -4,11 +4,12 @@
 // part of the link's name, the hint on open and unknown lines, and the step's further pages. When every required step
 // is done the list folds to one line naming the club, with "Show steps" (local state only, nothing stored: Q-CS05).
 // A 403 (a caller without `club_core.manage`) resolves to `null` and renders nothing. Texts use the club vocabulary.
+// Below the steps, one link opens the how-to guides of `docs/help/` in the user's language (#1877).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import type { DashboardWidgetComponentProps } from '@open-mercato/shared/modules/dashboard/widgets'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall, readApiResultOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -17,6 +18,7 @@ import { Tag } from '@open-mercato/ui/primitives/tag'
 import { OWN_FORBIDDEN_HEADERS, StatusTag, nullWhenForbidden, useClubVocabularyT } from '@vereino/ui'
 import {
   START_STATE_BADGE,
+  clubHelpHref,
   setUpClubName,
   startExtraLinkKey,
   type ClubStartChecklistResponse,
@@ -46,6 +48,7 @@ const StartChecklistWidget: React.FC<DashboardWidgetComponentProps<Record<string
 }) => {
   // The club's words for coaches (D-065): the `people` lines name them (#1844).
   const t = useClubVocabularyT(useT(), apiCall)
+  const locale = useLocale()
   const [expanded, setExpanded] = React.useState(false)
   const query = useQuery({
     queryKey: ['club_core', 'dashboard', 'startChecklist', refreshToken],
@@ -143,6 +146,16 @@ const StartChecklistWidget: React.FC<DashboardWidgetComponentProps<Record<string
           ))}
         </ul>
       )}
+      <a
+        href={clubHelpHref(locale)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary inline-flex min-h-11 items-center text-sm underline-offset-4 hover:underline"
+        data-testid="club-start-checklist-help"
+      >
+        {t('club_core.startChecklist.help')}
+        <span className="sr-only"> {t('club_core.startChecklist.helpNewTab')}</span>
+      </a>
     </div>
   )
 }
