@@ -7,6 +7,9 @@
 // The staff list filters by section (B-18, #103: a section the reader oversees, its groups', activities' and sessions'
 // threads through the `section_id` snapshot) and names the last message; the thread page says which message the
 // reader may delete and how many deliveries of each message are in each status.
+// A thread of a module scope (#1860, D-067 PC-8; `services/thread-scopes.ts`) is never in these lists: it is listed by
+// its scope (`listScopeThreads`) and opened when the scope's provider lets the reader read it; there is no staff grant
+// on it (its staff are the participants the provider names as `coach` or `staff`) and an unregistered scope refuses.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -26,7 +29,9 @@ import {
 import { Thread, ThreadMessage } from '../data/entities'
 import {
   messageStamps,
+  moduleScopeThreadHeaders,
   participationsOf,
+  threadScopeTypeOf,
   type MessageStampRow,
   readMarkersOf,
   visibleThreadHeaders,
@@ -59,6 +64,8 @@ import {
   type ThreadScopeType,
 } from '../lib/thread-rules'
 import { wardThreadsOf, type WardThreads } from '../lib/member-inbox'
+import { isBuiltInThreadScope, type ThreadScopeAccess } from '../lib/thread-scopes'
+import { resolveThreadScope, threadScopeAccess, type ThreadScopeProvider } from './thread-scopes'
 import { activeGuardians, findPersons, groupDirectory, personName, type CommunicationScope } from './directory'
 import { targetLabels } from './targets'
 
@@ -174,7 +181,12 @@ type Summary = {
   last: MessageStampRow | null
 }
 
-async function summaries(em: EntityManager, viewer: Viewer, headers: readonly ThreadHeader[]): Promise<Summary[]> {
+async function summaries(
+  em: EntityManager,
+  viewer: Viewer,
+  headers: readonly ThreadHeader[],
+  moduleScope = false,
+): Promise<Summary[]> {
   const ids = headers.map((header) => header.id)
   const [stamps, participations, reads] = await Promise.all([
     messageStamps(em, viewer.scope, ids),
@@ -188,7 +200,7 @@ async function summaries(em: EntityManager, viewer: Viewer, headers: readonly Th
       viewerPersonId: viewer.personId,
       authorPersonId: header.authorPersonId,
       participantReasons: participations.get(header.id) ?? null,
-      staffRole: staffRoleOn(viewer, header),
+      staffRole: moduleScope ? null : staffRoleOn(viewer, header),
     })
     const reader = { personId: viewer.personId, staff, household: viewer.household }
     const threadStamps = byThread.get(header.id) ?? []
@@ -248,8 +260,62 @@ export async function listThreads(viewer: Viewer, query: ThreadListQuery) {
     ? { ...query.filters, ward: await wardThreads(viewer, query.wardId) }
     : query.filters
   const headers = await visibleThreadHeaders(em, viewer.scope, visibility(viewer, query.participantOnly), filters)
-  const all = (await summaries(em, viewer, headers)).sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime())
-  const matching = query.unreadOnly ? all.filter((summary) => summary.unread) : all
+  return pageOf(em, viewer, await summaries(em, viewer, headers), query.unreadOnly, window)
+}
+
+/**
+ * The threads of one module scope (#1860, D-067 PC-8) when its provider lets the reader read it, newest activity first,
+ * in the S6.4 envelope; 403 `scope_denied` otherwise and for an unregistered scope. The reader's grants play no part.
+ */
+export async function listScopeThreads(
+  viewer: Viewer,
+  query: {
+    scopeType: string
+    scopeId: string
+    page?: number
+    pageSize?: number
+    isCase?: boolean
+    unreadOnly: boolean
+  },
+) {
+  const em = emOf(viewer)
+  const window = pageWindow(query.page, query.pageSize)
+  const provider = resolveThreadScope(viewer.container, query.scopeType)
+  if (!provider || !(await scopeAccessOf(viewer, em, provider, query.scopeId)).read) {
+    return foundationErrors.throw('scope_denied')
+  }
+  const headers = await moduleScopeThreadHeaders(em, viewer.scope, {
+    scopeType: query.scopeType,
+    scopeId: query.scopeId,
+    ...(query.isCase === undefined ? {} : { isCase: query.isCase }),
+  })
+  return pageOf(em, viewer, await summaries(em, viewer, headers, true), query.unreadOnly, window)
+}
+
+/** The reader's access to a module scope, as its provider answers it in the reader's trusted scope (fail closed). */
+function scopeAccessOf(
+  viewer: Viewer,
+  em: EntityManager,
+  provider: ThreadScopeProvider,
+  scopeId: string,
+): Promise<ThreadScopeAccess> {
+  return threadScopeAccess(
+    provider,
+    { ...viewer.scope, em },
+    { scopeId, userId: viewer.userId, personId: viewer.personId },
+  )
+}
+
+/** One page of thread summaries as list items, newest activity first. */
+async function pageOf(
+  em: EntityManager,
+  viewer: Viewer,
+  summaryList: Summary[],
+  unreadOnly: boolean,
+  window: { page: number; pageSize: number; offset: number },
+) {
+  const all = summaryList.sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime())
+  const matching = unreadOnly ? all.filter((summary) => summary.unread) : all
   const page = matching.slice(window.offset, window.offset + window.pageSize)
   const ids = page.map((summary) => summary.header.id)
   const [subjects, labels, authors] = await Promise.all([
@@ -377,22 +443,36 @@ async function visibleHeader(em: EntityManager, viewer: Viewer, threadId: string
     ? await participationsOf(em, viewer.scope, viewer.personId, [thread.id])
     : new Map<string, string[]>()
   const reasons = participations.get(thread.id) ?? null
-  const staffRole = staffRoleOn(viewer, header)
-  if (!reasons && !staffRole) return foundationErrors.throw(scopeDenialCode(viewer.grants))
+  const moduleScope = !isBuiltInThreadScope(header.scopeType)
+  // A module scope's thread: its provider's read access replaces the grant rules; posting decides who edits.
+  const scopeAccess = moduleScope ? await moduleThreadAccess(em, viewer, header) : null
+  const staffRole = moduleScope ? null : staffRoleOn(viewer, header)
+  if (scopeAccess ? !scopeAccess.read : !reasons && !staffRole) {
+    return foundationErrors.throw(scopeDenialCode(viewer.grants))
+  }
   const staff = isThreadStaff({
     viewerPersonId: viewer.personId,
     authorPersonId: header.authorPersonId,
     participantReasons: reasons,
     staffRole,
   })
-  return { thread, header, staff, staffRole, reasons }
+  return { thread, header, staff, staffRole, reasons, mayPost: scopeAccess?.post ?? true }
+}
+
+/** The reader's access to a module scope's thread; none for an unregistered scope or a thread without a scope id. */
+async function moduleThreadAccess(em: EntityManager, viewer: Viewer, header: ThreadHeader): Promise<ThreadScopeAccess> {
+  const provider = resolveThreadScope(viewer.container, header.scopeType)
+  if (!provider || !header.scopeId) return { read: false, post: false }
+  return scopeAccessOf(viewer, em, provider, header.scopeId)
 }
 
 export async function threadDetail(viewer: Viewer, threadId: string): Promise<ThreadDetail | null> {
   const em = emOf(viewer)
   const found = await visibleHeader(em, viewer, threadId)
   if (!found) return null
-  const { thread, header, staff, staffRole } = found
+  const { thread, header, staff, staffRole, mayPost } = found
+  // Marking a case keeps the built-in rule in a module scope too (the section snapshot's coordinator, the administrator).
+  const caseRole = isBuiltInThreadScope(header.scopeType) ? staffRole : staffRoleOn(viewer, header)
   const rows = await findWithDecryption(
     em,
     ThreadMessage,
@@ -438,7 +518,7 @@ export async function threadDetail(viewer: Viewer, threadId: string): Promise<Th
     targetLabels(viewer.container, viewer.scope, [header]),
     viewer.personId ? readMarkersOf(em, viewer.scope, viewer.personId, [thread.id]) : new Map<string, Date>(),
     // Asked only when the marking is otherwise possible: a staff grant on a thread that is not a case yet.
-    !header.isCase && staffRole ? hasFeature(viewer, CASE_FEATURE) : false,
+    !header.isCase && caseRole ? hasFeature(viewer, CASE_FEATURE) : false,
     dispatchIds.length > 0 ? dispatch.countsOf(dispatchIds, dispatchCtx) : new Map<string, DeliveryCounts>(),
     ownDispatchIds.length > 0
       ? dispatch.countsOf(ownDispatchIds, dispatchCtx, { channel: 'email' })
@@ -467,7 +547,7 @@ export async function threadDetail(viewer: Viewer, threadId: string): Promise<Th
     lastMessageAt: thread.lastMessageAt.toISOString(),
     staff,
     canSeeDeliveries,
-    canMarkCase: mayMarkCase({ isCase: header.isCase, staffRole, hasCaseFeature }),
+    canMarkCase: mayMarkCase({ isCase: header.isCase, staffRole: caseRole, hasCaseFeature }),
     unread: viewer.personId ? isUnread(lastVisible, reads.get(thread.id) ?? null) : false,
     messages: views.map((view) => {
       const row = byId.get(view.id)
@@ -490,7 +570,8 @@ export async function threadDetail(viewer: Viewer, threadId: string): Promise<Th
           threadIsCase: header.isCase,
           system: view.system,
           deleted: view.deleted,
-          own,
+          // In a module scope only while the provider lets the author post.
+          own: own && mayPost,
           staffRole,
         }),
         deliveryCounts: canSeeDeliveries && row?.dispatchId ? (counts.get(row.dispatchId) ?? null) : null,
@@ -553,6 +634,11 @@ export async function sessionLastMoved(viewer: Viewer, occurrenceId: string): Pr
     { orderBy: { createdAt: 'desc' }, fields: ['id', 'kind'] },
   )
   return notice?.kind === 'reschedule'
+}
+
+/** The stored scope type of a live thread of the reader's organization, or null (#1860: the routes' feature gate). */
+export function storedScopeTypeOf(viewer: Viewer, threadId: string): Promise<string | null> {
+  return threadScopeTypeOf(emOf(viewer), viewer.scope, threadId)
 }
 
 /** The subject of a thread the reader may open, for the thread share text (DD-M14). */

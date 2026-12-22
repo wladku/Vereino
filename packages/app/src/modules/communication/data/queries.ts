@@ -2,7 +2,7 @@
 // trusted tenant and organization; ids are bound, never interpolated.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { WardThreads } from '../lib/member-inbox'
-import type { MessageAudience, MessageKind, ThreadScopeType } from '../lib/thread-rules'
+import { THREAD_SCOPE_TYPES, type MessageAudience, type MessageKind, type ThreadScopeType } from '../lib/thread-rules'
 
 export type CommunicationScope = { tenantId: string; organizationId: string }
 
@@ -212,7 +212,9 @@ export async function visibleThreadHeaders(
     bindings.push(...visibility.sectionIds)
   }
   if (access.length === 0) return []
-  const conditions = [`(${access.join(' or ')})`]
+  // The built-in scope types only: a module scope's threads are read through its provider (`moduleScopeThreadHeaders`).
+  const conditions = [`(${access.join(' or ')})`, `t.scope_type in (${placeholders(THREAD_SCOPE_TYPES)})`]
+  bindings.push(...THREAD_SCOPE_TYPES)
   if (filters.scopeType) {
     conditions.push('t.scope_type = ?')
     bindings.push(filters.scopeType)
@@ -259,6 +261,46 @@ export async function visibleThreadHeaders(
     bindings,
   )
   return rows.map(header)
+}
+
+/**
+ * The threads of one module scope (#1860, D-067 PC-8), newest activity first, at most `limit`. The caller has asked the
+ * scope's provider first whether the reader may read it; the access is the provider's, never the reader's grants.
+ */
+export async function moduleScopeThreadHeaders(
+  em: EntityManager,
+  scope: CommunicationScope,
+  target: { scopeType: string; scopeId: string; isCase?: boolean },
+  limit = 1000,
+): Promise<ThreadHeader[]> {
+  const bindings: unknown[] = [scope.tenantId, scope.organizationId, target.scopeType, target.scopeId]
+  const caseCondition = target.isCase === undefined ? '' : ' and t.is_case = ?'
+  if (target.isCase !== undefined) bindings.push(target.isCase)
+  bindings.push(limit)
+  const rows = await em.execute<ThreadHeaderRow[]>(
+    `select t.id, t.scope_type, t.scope_id, t.section_id, t.group_id, t.author_person_id, t.is_case, t.case_opened_at,
+            t.case_opened_by_person_id, t.last_message_at, t.created_at, t.updated_at
+       from communication_threads t
+      where t.tenant_id = ? and t.organization_id = ? and t.deleted_at is null and t.scope_type = ? and t.scope_id = ?${caseCondition}
+      order by t.last_message_at desc, t.id
+      limit ?`,
+    bindings,
+  )
+  return rows.map(header)
+}
+
+/** The stored scope type of a live thread of the organization, or null when there is none. */
+export async function threadScopeTypeOf(
+  em: EntityManager,
+  scope: CommunicationScope,
+  threadId: string,
+): Promise<string | null> {
+  const rows = await em.execute<Array<{ scope_type: string }>>(
+    `select scope_type from communication_threads
+      where id = ? and tenant_id = ? and organization_id = ? and deleted_at is null`,
+    [threadId, scope.tenantId, scope.organizationId],
+  )
+  return rows[0]?.scope_type ?? null
 }
 
 export type MessageStampRow = {

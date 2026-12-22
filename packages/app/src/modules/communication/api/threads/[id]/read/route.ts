@@ -4,19 +4,24 @@ import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { errorResponse } from '@/modules/foundation'
 import type { MarkReadResult } from '../../../../commands/threads'
-import { errorSchema, requestReader, runCommand } from '../../../shared'
+import { errorSchema, requestReader, threadFeatureRefusal, runCommand } from '../../../shared'
 
+// `communication.view` is checked in the handler (`threadFeatureRefusal`) for every thread but a module scope's (#1860),
+// whose provider decides; same 403 as the platform guard.
 export const metadata = {
-  POST: { requireAuth: true, requireFeatures: ['communication.view'] },
+  POST: { requireAuth: true },
 }
 
 const paramsSchema = z.object({ id: z.uuid() })
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }): Promise<Response> {
   try {
-    const { id } = paramsSchema.parse(await context.params)
     const reader = await requestReader(request)
     if (reader instanceof Response) return reader
+    const params = await context.params
+    const refusal = await threadFeatureRefusal(reader.viewer, params.id, 'communication.view')
+    if (refusal) return refusal
+    const { id } = paramsSchema.parse(params)
     const result = await runCommand<MarkReadResult>(reader.ctx, 'communication.threads.mark_read', { threadId: id })
     return Response.json({ ok: true, ...result })
   } catch (error: unknown) {

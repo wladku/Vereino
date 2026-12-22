@@ -2,6 +2,7 @@
 // R01, R15). Every one is non-undoable (DD-M11):
 // - `communication.threads.create` — an announcement: a sent e-mail cannot be recalled;
 // - `communication.threads.start_direct` — a member's direct thread to the staff (REQ-M12, DD-M18): the same;
+// - `communication.threads.create_in_scope` — a thread in a scope a module registered (#1860, D-067 PC-8): the same;
 // - `communication.threads.reply` — a reply: the same;
 // - `communication.messages.revise` / `communication.messages.delete` — they append a revision or a tombstone; the
 //   history is the record (an undo would have to remove an append-only row); both refuse a case's message (409
@@ -15,11 +16,22 @@
 //   session (REQ-A09, #271), run by the subscribers under the `system_job` source: the same.
 // Recipients come from the foundation's `resolveAudience` (P-29), delivery from its `dispatch` (P-30) with the
 // templates in `emails/`, enqueued in the command's transaction and published after the commit.
+// A thread of a module scope (`services/thread-scopes.ts`) takes its participants from the scope's provider instead of
+// `resolveAudience`, and the provider's access replaces the grant rules for reading and posting: the reply, the edit,
+// the deletion and the read marker then accept the caller's own person only (`self`) and ask the provider; marking a
+// case keeps the built-in rule and also needs the provider's read access. An unregistered module scope is refused.
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
-import type { z } from 'zod'
-import { cancellationCoordinatorIds, findActingRole, type AudienceSpec, type GrantKind } from '@vereino/core'
+import { z } from 'zod'
+import {
+  cancellationCoordinatorIds,
+  findActingRole,
+  type AudienceContact,
+  type AudienceSpec,
+  type GrantKind,
+  type Scope,
+} from '@vereino/core'
 import {
   authorizeScoped,
   contactResolver,
@@ -41,6 +53,7 @@ import {
   lockDirectThreadAuthor,
   lockOccurrenceThread,
   openCase,
+  threadScopeTypeOf,
   upsertReadMarker,
 } from '../data/queries'
 import {
@@ -50,6 +63,7 @@ import {
   messageDeleteSchema,
   messageReviseSchema,
   rescheduleSchema,
+  scopedThreadCreateSchema,
   threadCreateSchema,
   threadMarkCaseSchema,
   threadReadSchema,
@@ -81,6 +95,21 @@ import {
   directWindowStart,
 } from '../lib/direct-rules'
 import { rescheduleLines, type ReschedulePoint, type RescheduleNotice } from '../lib/reschedule'
+import {
+  isBuiltInThreadScope,
+  joiningParticipantRow,
+  participantsAmong,
+  scopeParticipantRows,
+  type ThreadScopeParticipant,
+} from '../lib/thread-scopes'
+import {
+  resolveThreadScope,
+  threadScopeAccess,
+  threadScopeParticipants,
+  threadScopeSection,
+  type ThreadScopeContext,
+  type ThreadScopeProvider,
+} from '../services/thread-scopes'
 import { clubCoreDirectory, clubFacts, groupDirectory, personDirectory, scheduleDirectory } from '../services/directory'
 import { resolveAudienceTarget, sessionLabel, type ResolvedTarget } from '../services/targets'
 import {
@@ -129,6 +158,73 @@ async function loadThread(
   lock?: TargetLock,
 ): Promise<Thread | null> {
   return em.findOne(Thread, { id: threadId, ...scope, deletedAt: null }, lock)
+}
+
+/**
+ * The provider of the module scope of the thread an input names, before the command authorizes anything (#1860): null
+ * for a built-in thread, an unknown thread or an input without a thread id (the command then answers as it always
+ * did); 403 `scope_denied` for a module scope nobody registered (fail closed).
+ */
+async function moduleScopeOfInput(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  rawInput: unknown,
+): Promise<ThreadScopeProvider | null> {
+  const scope = trustedScopeOf(ctx)
+  const threadId = z.uuid().safeParse((rawInput as { threadId?: unknown } | null)?.threadId)
+  if (!scope || !threadId.success) return null
+  const scopeType = await threadScopeTypeOf(em, scope, threadId.data)
+  if (scopeType === null || isBuiltInThreadScope(scopeType)) return null
+  return resolveThreadScope(ctx.container, scopeType) ?? foundationErrors.throw('scope_denied')
+}
+
+/** The kinds a module scope's thread accepts: the caller's own person; the provider decides the rest. */
+const MODULE_SCOPE_KINDS: readonly GrantKind[] = ['self']
+
+/**
+ * The provider's context for a thread of its scope, once the caller may `need` (read or post) there; 403
+ * `scope_denied` otherwise. The tenant and organization are the thread's, which the command loaded in the trusted scope.
+ */
+async function requireScopeAccess(
+  provider: ThreadScopeProvider,
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  thread: Thread,
+  personId: string | null,
+  need: 'read' | 'post',
+): Promise<ThreadScopeContext & { scopeId: string }> {
+  const scopeId = thread.scopeId ?? null
+  if (!scopeId) return foundationErrors.throw('scope_denied')
+  const scopeCtx = { ...scopeOf(thread), em }
+  const access = await threadScopeAccess(provider, scopeCtx, { scopeId, userId: ctx.auth?.sub ?? null, personId })
+  if (!access[need]) return foundationErrors.throw('scope_denied')
+  return { ...scopeCtx, scopeId }
+}
+
+/**
+ * The provider's participants of a scope who are persons of this club, with their contacts: an id the club's contact
+ * lookup does not find (another club's, an unknown one) is neither stored nor reached.
+ */
+async function scopeParticipantsOf(
+  provider: ThreadScopeProvider,
+  ctx: CommandRuntimeContext,
+  scopeCtx: ThreadScopeContext,
+  scopeId: string,
+  grants: Scope,
+): Promise<{ participants: ThreadScopeParticipant[]; contacts: Map<string, AudienceContact> }> {
+  const listed = await threadScopeParticipants(provider, scopeCtx, scopeId)
+  const found = await contactResolver(ctx.container).contacts(
+    listed.map((participant) => participant.personId),
+    {
+      container: ctx.container,
+      tenantId: scopeCtx.tenantId,
+      organizationId: scopeCtx.organizationId,
+      scope: grants,
+      em: scopeCtx.em,
+    },
+  )
+  const contacts = new Map(found.map((contact) => [contact.personId, contact]))
+  return { participants: participantsAmong(listed, new Set(contacts.keys())), contacts }
 }
 
 async function participantsOf(
@@ -258,6 +354,130 @@ const createThreadCommand: CommandHandler<Record<string, unknown>, ThreadCommand
     ...(await communicationLog({
       labelKey: 'communication.audit.threads.create',
       fallback: 'Post an announcement',
+      resourceKind: THREAD_RESOURCE_KIND,
+      resourceId: result.threadId,
+      scope: result.scope,
+      actingRole: result.actingRole,
+      context: { messageId: result.messageId, dispatchId: result.dispatchId },
+    })),
+    // No redo input: the raw input holds the free-text message body (#1664).
+    replayable: false,
+  }),
+}
+
+// --- communication.threads.create_in_scope ------------------------------------------------------------------------
+
+/**
+ * A thread in a scope a module registered (#1860, D-067 PC-8): the author is the caller's own person (`self`), the
+ * scope's provider must let them post, its participants are the recipients (the author left out) and its section
+ * snapshot files the thread. The scope type is stored in `scope_type`, the scope's id in `scope_id`; there is no group.
+ * An unregistered scope answers 403 `scope_denied`. Not undoable for the reason of `threads.create`.
+ */
+const createInScopeCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult> = {
+  id: 'communication.threads.create_in_scope',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const threadId = randomUUID()
+    const messageId = randomUUID()
+    const result = await inWriteTransaction(ctx, 'communication.threads.create_in_scope', async (em) => {
+      // Read on the transaction's connection (#728); the grant check itself runs in `authorizeScoped`.
+      const self = trustedScopeOf(ctx) ? selfPersonId(await scopeContract.resolve(ctx, { em })) : null
+      const authorized = await authorizeScoped(
+        {
+          input: scopedThreadCreateSchema,
+          resourceKind: THREAD_RESOURCE_KIND,
+          allowedKinds: MODULE_SCOPE_KINDS,
+          lock: 'none',
+          resolveTarget: (_parsed, _entity, scope) => ({ id: threadId, ...scope, personId: self }),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const { parsed, actingRole, tenantId, organizationId } = authorized
+      const scope = { tenantId, organizationId }
+      const authorPersonId = selfPersonId(authorized.scope)
+      const provider = resolveThreadScope(ctx.container, parsed.scope.type)
+      if (!provider || !authorPersonId) return foundationErrors.throw('scope_denied')
+      const scopeCtx = { ...scope, em }
+      const caller = { scopeId: parsed.scope.id, userId: ctx.auth?.sub ?? null, personId: authorPersonId }
+      if (!(await threadScopeAccess(provider, scopeCtx, caller)).post) return foundationErrors.throw('scope_denied')
+      const { participants, contacts } = await scopeParticipantsOf(
+        provider,
+        ctx,
+        scopeCtx,
+        parsed.scope.id,
+        authorized.scope,
+      )
+      const sectionId = await threadScopeSection(provider, scopeCtx, parsed.scope.id)
+      const recipients = replyRecipients(participants, contacts, authorPersonId)
+      const now = new Date()
+      const thread = em.create(Thread, {
+        id: threadId,
+        ...scope,
+        // The module's own type, kept in the same text column; every read checks it before the built-in rules apply.
+        scopeType: parsed.scope.type as Thread['scopeType'],
+        scopeId: parsed.scope.id,
+        sectionId,
+        groupId: null,
+        subject: parsed.subject,
+        authorPersonId,
+        lastMessageAt: now,
+      })
+      em.persist(thread)
+      await em.flush()
+      const { dispatchId } = await dispatchService(ctx).enqueue(
+        em,
+        {
+          template: 'communication.announcement',
+          params: { threadId, subject: parsed.subject, body: parsed.body },
+          recipients,
+          source: { module: 'communication', type: 'communication:thread_message', id: messageId },
+          idempotencyKey: `communication:thread:${messageId}`,
+          actor: { userId: ctx.auth?.sub ?? null, actingRole },
+          vocabulary: await messageVocabulary(ctx.container, scope, { sectionId }),
+        },
+        { ...scope, scope: authorized.scope, em },
+      )
+      const recipientCount = recipients.filter((recipient) => recipient.channels.length > 0).length
+      em.persist(
+        em.create(ThreadMessage, {
+          id: messageId,
+          ...scope,
+          threadId,
+          kind: 'message',
+          authorPersonId,
+          actingRole,
+          audience: 'all',
+          body: parsed.body,
+          dispatchId,
+          recipientCount,
+        }),
+      )
+      await em.flush()
+      await insertParticipants(em, scope, threadId, scopeParticipantRows(participants, authorPersonId))
+      return {
+        threadId,
+        messageId,
+        dispatchId,
+        actingRole,
+        scope,
+        threadUpdatedAt: thread.updatedAt.toISOString(),
+        recipientCount,
+      }
+    })
+    await publishAfterCommit(ctx, result.dispatchId, result.scope)
+    await emitAfterCommit('communication.thread.created', result.scope, { id: result.threadId })
+    await emitAfterCommit('communication.message.posted', result.scope, {
+      id: result.messageId,
+      threadId: result.threadId,
+    })
+    return result
+  },
+  buildLog: async ({ result }) => ({
+    ...(await communicationLog({
+      labelKey: 'communication.audit.threads.create_in_scope',
+      fallback: 'Start a thread',
       resourceKind: THREAD_RESOURCE_KIND,
       resourceId: result.threadId,
       scope: result.scope,
@@ -437,9 +657,13 @@ async function loadThreadAccess(
   }
 }
 
-/** A participant is matched through their own person (`self` grant); staff through the section or the club. */
-function accessTarget(access: ThreadAccess | null, id: string, scope: CommunicationScope) {
+/**
+ * A participant is matched through their own person (`self` grant); staff through the section or the club. In a
+ * module scope (`moduleScope`) only the caller's own person, whether or not they take part: the provider decides then.
+ */
+function accessTarget(access: ThreadAccess | null, id: string, scope: CommunicationScope, moduleScope = false) {
   if (!access) return { id, ...scope }
+  if (moduleScope) return { id: access.thread.id, ...scopeOf(access.thread), personId: access.selfPersonId }
   return threadTarget(access.thread, access.reasons ? access.selfPersonId : null)
 }
 
@@ -449,15 +673,16 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
   async execute(rawInput, ctx) {
     const messageId = randomUUID()
     const result = await inWriteTransaction(ctx, 'communication.threads.reply', async (em) => {
+      const provider = await moduleScopeOfInput(ctx, em, rawInput)
       const authorized = await authorizeScoped(
         {
           input: threadReplySchema,
           resourceKind: THREAD_RESOURCE_KIND,
-          allowedKinds: PARTICIPANT_KINDS,
+          allowedKinds: provider ? MODULE_SCOPE_KINDS : PARTICIPANT_KINDS,
           loadTarget: (parsed, txEm, lock) => loadThreadAccess(ctx, txEm, parsed.threadId, lock),
           // A reply appends to its thread; the thread is not a versioned record the replier edits.
           lock: 'none',
-          resolveTarget: (parsed, access, scope) => accessTarget(access, parsed.threadId, scope),
+          resolveTarget: (parsed, access, scope) => accessTarget(access, parsed.threadId, scope, provider !== null),
         },
         rawInput,
         ctx,
@@ -468,11 +693,33 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
       const scope = scopeOf(thread)
       const authorPersonId = access.selfPersonId
       if (!authorPersonId) return foundationErrors.throw(scopeDenialCode(authorized.scope))
-      const staffRole = findActingRole(authorized.scope, THREAD_READ_KINDS, threadTarget(thread))
+      let reasons = access.reasons
+      if (provider) {
+        // The provider's participants of today join the thread (a newcomer is reached), and so does a caller the
+        // provider lets post without naming them, as a member.
+        const scopeCtx = await requireScopeAccess(provider, ctx, em, thread, authorPersonId, 'post')
+        const { participants: rows } = await scopeParticipantsOf(
+          provider,
+          ctx,
+          scopeCtx,
+          scopeCtx.scopeId,
+          authorized.scope,
+        )
+        const named = rows.find((row) => row.personId === authorPersonId)
+        await insertParticipants(
+          em,
+          scope,
+          thread.id,
+          named || reasons ? rows : [...rows, joiningParticipantRow(authorPersonId)],
+        )
+        reasons = reasons ?? named?.reasons ?? joiningParticipantRow(authorPersonId).reasons
+      }
+      // A module scope's thread has no staff grant: its staff are the participants the provider names as such.
+      const staffRole = provider ? null : findActingRole(authorized.scope, THREAD_READ_KINDS, threadTarget(thread))
       const staff = isThreadStaff({
         viewerPersonId: authorPersonId,
         authorPersonId: thread.authorPersonId ?? null,
-        participantReasons: access.reasons,
+        participantReasons: reasons,
         staffRole,
       })
       const firstMessage = await em.findOne(
@@ -482,11 +729,11 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
       )
       const actingRole = replyActingRole(
         staffRole ?? authorized.actingRole,
-        access.reasons ?? [],
+        reasons ?? [],
         firstMessage?.actingRole ?? null,
       )
       // A coordinator or the administrator who was not addressed joins the thread as staff.
-      if (!access.reasons) {
+      if (!provider && !access.reasons) {
         await insertParticipants(em, scope, thread.id, [{ personId: authorPersonId, reasons: ['staff'] }])
       }
       const participants = await participantsOf(em, scope, thread.id)
@@ -606,11 +853,13 @@ function changeMessageCommand(
     async execute(rawInput, ctx) {
       const rowId = randomUUID()
       const result = await inWriteTransaction(ctx, id, async (em) => {
+        const provider = await moduleScopeOfInput(ctx, em, rawInput)
         const authorized = await authorizeScoped(
           {
             input: kind === 'revision' ? messageReviseSchema : messageDeleteSchema,
             resourceKind: THREAD_RESOURCE_KIND,
-            allowedKinds: PARTICIPANT_KINDS,
+            // In a module scope only the message's author, while the provider lets them post.
+            allowedKinds: provider ? MODULE_SCOPE_KINDS : PARTICIPANT_KINDS,
             loadTarget: (parsed, txEm, lock) => loadMessageAccess(ctx, txEm, parsed.threadId, parsed.messageId, lock),
             resolveTarget: (parsed, access, scope) => messageTarget(access, parsed.threadId, scope),
           },
@@ -621,6 +870,7 @@ function changeMessageCommand(
         const access = authorized.entity as MessageAccess
         const { thread, message } = access
         const scope = scopeOf(thread)
+        if (provider) await requireScopeAccess(provider, ctx, em, thread, selfPersonId(authorized.scope), 'post')
         // The thread is row-locked, so a marking that commits first is seen here (REQ-M09: a case refuses every change).
         const refusal = messageChangeRefusal({
           threadIsCase: thread.isCase,
@@ -697,6 +947,7 @@ const markCaseCommand: CommandHandler<Record<string, unknown>, MarkCaseResult> =
   isUndoable: false,
   async execute(rawInput, ctx) {
     const result = await inWriteTransaction(ctx, 'communication.threads.mark_case', async (em) => {
+      const provider = await moduleScopeOfInput(ctx, em, rawInput)
       const authorized = await authorizeScoped(
         {
           input: threadMarkCaseSchema,
@@ -714,6 +965,8 @@ const markCaseCommand: CommandHandler<Record<string, unknown>, MarkCaseResult> =
       if (thread.isCase) return communicationErrors.throw('case_already_open')
       const openedByPersonId = selfPersonId(authorized.scope)
       if (!openedByPersonId) return foundationErrors.throw(scopeDenialCode(authorized.scope))
+      // A module scope's case: the built-in rule above, and the provider must let the caller read the thread.
+      if (provider) await requireScopeAccess(provider, ctx, em, thread, openedByPersonId, 'read')
       const at = new Date()
       if (!(await openCase(em, scope, thread.id, openedByPersonId, at))) {
         return communicationErrors.throw('case_already_open')
@@ -750,15 +1003,16 @@ const markReadCommand: CommandHandler<Record<string, unknown>, MarkReadResult> =
   isUndoable: false,
   async execute(rawInput, ctx) {
     return inWriteTransaction(ctx, 'communication.threads.mark_read', async (em) => {
+      const provider = await moduleScopeOfInput(ctx, em, rawInput)
       const authorized = await authorizeScoped(
         {
           input: threadReadSchema,
           resourceKind: THREAD_RESOURCE_KIND,
-          allowedKinds: PARTICIPANT_KINDS,
+          allowedKinds: provider ? MODULE_SCOPE_KINDS : PARTICIPANT_KINDS,
           loadTarget: (parsed, txEm) => loadThreadAccess(ctx, txEm, parsed.threadId, undefined),
           // A read marker is the reader's own state, not an edit of the thread.
           lock: 'none',
-          resolveTarget: (parsed, access, scope) => accessTarget(access, parsed.threadId, scope),
+          resolveTarget: (parsed, access, scope) => accessTarget(access, parsed.threadId, scope, provider !== null),
         },
         rawInput,
         ctx,
@@ -766,6 +1020,7 @@ const markReadCommand: CommandHandler<Record<string, unknown>, MarkReadResult> =
       )
       const access = authorized.entity as ThreadAccess
       if (!access.selfPersonId) return foundationErrors.throw(scopeDenialCode(authorized.scope))
+      if (provider) await requireScopeAccess(provider, ctx, em, access.thread, access.selfPersonId, 'read')
       const at = new Date()
       await upsertReadMarker(em, scopeOf(access.thread), access.thread.id, access.selfPersonId, at)
       return { threadId: access.thread.id, lastReadAt: at.toISOString() }
@@ -1204,6 +1459,7 @@ const recordRescheduleCommand: CommandHandler<Record<string, unknown>, Cancellat
 
 registerCommand(createThreadCommand)
 registerCommand(startDirectCommand)
+registerCommand(createInScopeCommand)
 registerCommand(replyCommand)
 registerCommand(changeMessageCommand('revision'))
 registerCommand(changeMessageCommand('tombstone'))

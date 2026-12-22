@@ -25,6 +25,7 @@ import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { notFound } from '@open-mercato/shared/lib/crud/errors'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { z } from 'zod'
 import type { Scope } from '@vereino/core'
@@ -135,6 +136,23 @@ function paymentSnapshot(row: Payment, charge: Charge): PaymentSnapshot {
 /** The caller's own person (the `self` grant), recorded as who received the money. */
 function selfPersonId(scope: Scope): string | null {
   return scope.find((grant) => grant.kind === 'self')?.ids?.[0] ?? null
+}
+
+/**
+ * The external collector's label of a payment (#1860, PC-5), decrypted on a read-only fork: the transactional row
+ * stays as loaded, so its encrypted column is never rewritten.
+ */
+async function collectorLabelOf(em: EntityManager, payment: Payment): Promise<string | null> {
+  const scope = { tenantId: payment.tenantId, organizationId: payment.organizationId }
+  // A fork keeps its own identity map; `keepTransactionContext` keeps it on the transaction's connection (#836).
+  const row = await findOneWithDecryption(
+    em.fork({ keepTransactionContext: true }),
+    Payment,
+    { id: payment.id, ...scope },
+    { fields: ['id', 'collectorLabel'] },
+    scope,
+  )
+  return row?.collectorLabel ?? null
 }
 
 /** A charge of the trusted tenant, row-locked; the scope check then narrows it to the club. */
@@ -347,6 +365,11 @@ const reversePaymentCommand: CommandHandler<Record<string, unknown>, PaymentComm
         recordedByPersonId: selfPersonId(authorized.scope),
         recordedByUserId: ctx.auth?.sub ?? null,
         reversesPaymentId: original.id,
+        // A payment an external collector took (#1860, PC-5) keeps its collector on the reversing entry.
+        collectorType: original.collectorType ?? null,
+        collectorId: original.collectorId ?? null,
+        collectorLabel: original.collectorType ? await collectorLabelOf(em, original) : null,
+        origin: original.origin ?? null,
         createdAt: now,
         updatedAt: now,
       })
