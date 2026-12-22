@@ -1,7 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { clubUsageCountsToken } from '@vereino/core'
+import { clubStartStepsToken, clubUsageCountsToken } from '@vereino/core'
 import { registerGatewayAdapter, registerWebhookHandler } from '@open-mercato/shared/modules/payment_gateways/types'
 import {
   createTokenLinkService,
@@ -37,6 +37,7 @@ import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-pr
 import { PAYMENTS_COURSE_QUOTE, createCourseQuote } from './services/course-quote'
 import { PAYMENTS_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { paymentsUsageContributor } from './services/usage-contributor'
+import { createPaymentsStartStepsContributor } from './services/start-steps-contributor'
 import { TEST_GATEWAY_PROVIDER, readTestGatewaySessionId, testGatewayAdapter } from './services/test-gateway'
 import { INVARIANTS_JOB_KEY, PAYMENTS_CLUB_JOBS } from './lib/club-jobs'
 import { reportInvariantsSweep } from './services/invariants'
@@ -151,6 +152,10 @@ export function register(container: AppContainer) {
     // recorded on a club day, which `pilot_register`'s daily club job reads with `hasRegistration`. Integers only;
     // stateless, in the caller's `em`.
     [clubUsageCountsToken('payments')]: asValue(paymentsUsageContributor),
+    // `clubStartSteps.payments` (club start checklist spec DD-CS02, DD-CS04; #1845): the optional fees and online
+    // payment steps of the "Start of the club" widget, which `club_core`'s start checklist reads with
+    // `hasRegistration`. Booleans only, in the caller's `em`; the keys through `readStripeKeys`.
+    [clubStartStepsToken('payments')]: asFunction(() => createPaymentsStartStepsContributor(container)).scoped(),
   })
   // The gateway registries live on `globalThis`, so registering again for every container replaces the same entry.
   if (checkoutProviderKey() !== TEST_GATEWAY_PROVIDER) return

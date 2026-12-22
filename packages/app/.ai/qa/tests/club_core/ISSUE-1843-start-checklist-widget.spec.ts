@@ -16,17 +16,32 @@ import { addMembership, createGroup, createSeason } from '../_fixtures/groups'
 import { publish, putSettings } from '../_fixtures/publication'
 import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
-// TEST-CS05 of the club start checklist spec phase 1 (`.ai/specs/2026-12-19-vereino-club-start-checklist.md`, REQ-CS01,
+// TEST-CS05 of the club start checklist spec phase 1 (`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`, REQ-CS01,
 // REQ-CS05, AC-CS01, AC-CS05; #1843). A fresh club's administrator opens `/backend`: the "Start of the club" widget is
 // in the first layout with the five phase 1 steps open in runbook order, each line a link whose name carries its state.
 // The first line opens the club settings; back on the dashboard, after the settings are saved the line reads done.
 // With every step done the widget folds to one line naming the club, and "Show steps" opens the list again. Checked in
 // `en` and `pl`, at 1280 px and 375 px (no page overflow), light and dark (axe), with no console errors. Since phase 2
 // (#1844) the `people` lines (families, coaches, first coach signed in) are on the list too, with the "create the
-// groups first" hint on `families`; the fold needs a child in a group and a coach who signed in.
+// groups first" hint on `families`; the fold needs a child in a group and a coach who signed in. Since phase 3 (#1845)
+// the `payments` lines (fees, online payment) are on the list too, marked optional, and the widget folds while both
+// are still open (AC-CS04): ten lines, eight of them required.
 test.describe.configure({ timeout: 480_000 })
 
-const STEPS = ['settings', 'structure', 'season', 'groups', 'families', 'coaches', 'club_page', 'first_coach_sign_in']
+const STEPS = [
+  'settings',
+  'structure',
+  'season',
+  'groups',
+  'families',
+  'fees',
+  'online_payment',
+  'coaches',
+  'club_page',
+  'first_coach_sign_in',
+]
+const OPTIONAL = ['fees', 'online_payment']
+const REQUIRED = STEPS.filter((key) => !OPTIONAL.includes(key))
 
 async function setLocale(page: Page, locale: 'pl' | 'en'): Promise<void> {
   await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
@@ -39,6 +54,25 @@ async function openDashboard(page: Page): Promise<void> {
 
 function stepLine(page: Page, key: string) {
   return page.getByTestId(`club-start-step-${key}`)
+}
+
+/** The steps whose words run under their tags: a squeezed column does not widen the page, so measure the words. */
+async function stepsUnderTheirTags(page: Page): Promise<(string | null)[]> {
+  return page.locator('li[data-testid^="club-start-step-"]').evaluateAll((items) =>
+    items
+      .filter((item) => {
+        const text = item.querySelector('[data-testid="club-start-step-text"]')
+        const tags = item.querySelector('[data-testid="club-start-step-tags"]')?.getBoundingClientRect()
+        if (!text || !tags) return true
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        return [...range.getClientRects()].some(
+          (word) =>
+            word.right > tags.left && word.left < tags.right && word.bottom > tags.top && word.top < tags.bottom,
+        )
+      })
+      .map((item) => item.getAttribute('data-testid')),
+  )
 }
 
 async function finishSetUp(request: APIRequestContext, club: Club, token: string, slug: string): Promise<void> {
@@ -103,6 +137,16 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     await expect(page.getByTestId('club-start-checklist-progress')).toContainText(
       uiText('club_core.startChecklist.progress', { params: { done: '0', total: '8' } }),
     )
+    // The optional lines carry the "Optional" tag; the required ones do not (AC-CS04, #1845).
+    for (const key of OPTIONAL) {
+      await expect(stepLine(page, key)).toContainText(uiText('club_core.startChecklist.optional'))
+    }
+    await expect(stepLine(page, 'settings')).not.toContainText(uiText('club_core.startChecklist.optional'))
+    await expect(stepLine(page, 'fees').getByRole('link').first()).toHaveAttribute('href', '/backend/payments/fees')
+    await expect(stepLine(page, 'online_payment').getByRole('link').first()).toHaveAttribute(
+      'href',
+      '/backend/payments/online',
+    )
     // The badge text is part of the link's name (never the colour alone).
     await expect(stepLine(page, 'settings').getByRole('link').first()).toContainText(
       uiText('club_core.startChecklist.state.open'),
@@ -145,7 +189,11 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
         await expect(stepLine(page, 'families')).toContainText(
           uiTextIn(locale, 'people.startChecklist.steps.families.hint'),
         )
+        await expect(stepLine(page, 'online_payment')).toContainText(
+          uiTextIn(locale, 'payments.startChecklist.steps.online_payment.title'),
+        )
         if (width === 375) await expectNoPageOverflow(page, 375)
+        expect(await stepsUnderTheirTags(page), `${locale} ${String(width)}`).toEqual([])
         Object.assign(
           violations,
           await scanInColorSchemes(
@@ -164,7 +212,8 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     await page.emulateMedia({ colorScheme: 'light' })
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    // Every step done: the widget folds to one line naming the club; "Show steps" opens the list again.
+    // Every required step done: the widget folds to one line naming the club, with fees and online payment still
+    // open (AC-CS04); "Show steps" opens the list again.
     await finishSetUp(request, club, token, `cs05-${club.tenant.tenantId.slice(0, 8)}`)
     for (const locale of ['en', 'pl'] as const) {
       await setLocale(page, locale)
@@ -176,7 +225,8 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
       await expect(page.getByTestId('club-start-checklist-steps')).toHaveCount(0)
       await page.getByTestId('club-start-checklist-show').click()
       await expect(page.getByTestId('club-start-checklist-steps')).toBeVisible()
-      for (const key of STEPS) await expect(stepLine(page, key)).toHaveAttribute('data-state', 'done')
+      for (const key of REQUIRED) await expect(stepLine(page, key)).toHaveAttribute('data-state', 'done')
+      for (const key of OPTIONAL) await expect(stepLine(page, key)).toHaveAttribute('data-state', 'open')
     }
     expect(consoleErrors).toEqual([])
   } finally {

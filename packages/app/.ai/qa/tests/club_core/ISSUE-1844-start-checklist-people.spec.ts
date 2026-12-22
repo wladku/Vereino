@@ -14,7 +14,7 @@ import { addMembership, createGroup, createSeason } from '../_fixtures/groups'
 import { create as createStructure } from '../_fixtures/club-structure'
 import { csvFile, familiesCsv, getImport, importAction, importRows, previewImport } from '../_fixtures/imports'
 
-// TEST-CS04 (people part) of the club start checklist spec phase 2 (`.ai/specs/2026-12-19-vereino-club-start-checklist.md`,
+// TEST-CS04 (people part) of the club start checklist spec phase 2 (`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`,
 // REQ-CS01, Q-CS02, Q-CS11, AC-CS02; #1844). On a fresh club with a group, `GET /api/club_core/start-checklist` answers
 // the three `people` lines open; a committed two-row import turns `families` done (Q-CS02, import half; the membership
 // half is in TEST-CS02, `ISSUE-1843-start-checklist.spec.ts`). A coach counts only with a `coach` group membership
@@ -51,6 +51,8 @@ test('TEST-CS04 the families, coaches and first coach sign-in lines turn done in
       'season',
       'groups',
       'families',
+      'fees',
+      'online_payment',
       'coaches',
       'club_page',
       'first_coach_sign_in',

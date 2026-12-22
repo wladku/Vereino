@@ -33,5 +33,11 @@ member holds (`duties.use`) is gated by a club switch of the member profile inst
 `MemberDestination`, the profile's `dutiesEnabled` passed to `memberNav` by every frame); off by default, so E09-S04's
 exact lists do not change.
 
+**Update (#1853)**: the module destinations of #1700 (`people.memberDestination.<id>` in a module's `di.ts`) are not
+the way for an entry of the public build: `people/ISSUE-1700-member-destinations.spec.ts` asserts that the public build
+declares none, so a DI destination of `activities` turned the club administrator's list into one item and broke it.
+A public module's `/club` entry goes into `MEMBER_MORE_DESTINATIONS` as above (fixture import: after "Club events",
+`activities.manage`).
+
 **Applies to**: `packages/ui/src/member/member-nav.ts`, the `*ClubFrame.tsx` frames and their `i18n` catalogs,
 `packages/app/.ai/qa/tests/people/E09-S04-member-bottom-bar.spec.ts`, client dialogs under `packages/app/src/modules`.

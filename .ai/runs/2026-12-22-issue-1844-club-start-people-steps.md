@@ -1,7 +1,7 @@
 # Run: E54-S03 — phase 2 of the club start checklist (the `people` steps)
 
 - **Trigger:** cezar `vereino-issue` run, 2026-12-22, cezar task `509550e1-d02e-44ba-ba2c-3fcb5db54490` (issue labelled `cezar`).
-- **Issue / spec:** #1844 (epic E54 #1757); spec `.ai/specs/2026-12-19-vereino-club-start-checklist.md`, phase 2.
+- **Issue / spec:** #1844 (epic E54 #1757); spec `.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`, phase 2.
 - **Branch:** `feat/issue-1844-club-start-people-steps` (from `main` `bd2da28f1`).
 - **Goal:** the "Start of the club" widget shows the families, coaches and first coach signed in lines, from a `clubStartSteps.people` contributor; the import, coach and sign-in flow turns them done in order.
 - **Approval:** Q-CS10 (route, widget, `@vereino/core` export, DI tokens incl. `clubStartSteps.people`) approved by the owner on #1757 (2026-12-21); Q-CS02 and Q-CS11 resolved with the recommended defaults. No migration, table, module, job, event or dependency.

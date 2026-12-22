@@ -1223,6 +1223,7 @@
   "payments.cashCustody.history.columns.receivedBy": "Przyjął(a)",
   "payments.cashCustody.history.columns.amount": "Kwota",
   "payments.club.nav.clubEvents": "Imprezy klubowe",
+  "payments.club.nav.fixtures": "Import terminarza",
   "payments.club.nav.outlines": "Konspekty treningów",
   "payments.club.nav.invitations": "Zaproszenia",
   "payments.club.nav.declarationShare": "Deklaracje obecności w aplikacji",
@@ -1395,5 +1396,9 @@
   "payments.course.settlement.errors.save": "Nie udało się zapisać rozliczenia.",
   "payments.course.settlement.flash.confirmed": "Rozliczenie zatwierdzone.",
   "payments.course.settlement.flash.waived": "Odstąpiono od rozliczenia.",
-  "payments.course.settlement.stale": "Rozliczenie zmieniło się od chwili otwarcia i zostało odświeżone."
+  "payments.course.settlement.stale": "Rozliczenie zmieniło się od chwili otwarcia i zostało odświeżone.",
+  "payments.startChecklist.steps.fees.title": "Opłaty",
+  "payments.startChecklist.steps.fees.hint": "Tylko jeśli klub pobiera opłaty przez Vereino: dodaj opłatę każdej grupy.",
+  "payments.startChecklist.steps.online_payment.title": "Płatności online",
+  "payments.startChecklist.steps.online_payment.hint": "Tylko jeśli klub przyjmuje płatności kartą lub BLIK-iem: wpisz klucze Stripe klubu."
 }
