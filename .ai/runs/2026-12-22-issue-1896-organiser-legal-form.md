@@ -44,12 +44,22 @@ export and restore, and read by nothing else in the core.
   `expect(locator).toHaveCount(expected) failed … Expected: 7 Received: 8` (the platform `CrudForm` adds an empty
   placeholder option to a select that is not `required`). Fixed by marking the select `required` with "Not given" as
   its own choice (as the PZPN level select does); rerun: 1 passed.
+  Screenshots added (en/pl, 1280 and 375 px): the first attempt failed with `toContainText` on an `{ exact: true }`
+  pattern (AGENTS.md says never); fixed with the unanchored pattern; the field help no longer says "Optional" since
+  the select carries the required mark. Final run after a lint fix: 1 passed.
 - `yarn test:integration:vereino --filter TEST-M07` — 2 passed (the club_core export/restore test and the
   communication test of the same id).
 - `yarn verify` — first run failed at `format:check` (3 files of this change unformatted); `yarn format`, then
-  `yarn verify --from format:check`: all 21 steps passed; a final full `yarn verify` run before the PR.
+  `yarn verify --from format:check`: all 21 steps passed; then a full `yarn verify`: all 28 steps passed. After the screenshot changes
+  `yarn verify --from typecheck:qa` failed at `lint` (`restrict-template-expressions`, a number in a template literal of
+  the new test); fixed with `String(width)`; `yarn verify --from lint`: all 23 steps passed.
 - `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
 - None known; the first consumer is outside this repository (epic #1840).
+
+## PR
+
+- Branch pushed, PR opened against `main` (labels `review`, `feature`, `needs-qa`, `screenshots`, `priority-medium`,
+  `risk-medium`).
