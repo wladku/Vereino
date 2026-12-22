@@ -1,7 +1,7 @@
 # Vereino — The coach's match call-up (squad) (D-071, P18)
 
 **Date**: 2026-12-22
-**Status**: Draft — decision record D-071 approved in direction by the owner on 2026-12-22 (decision on #1859); the Ask First items Q-SQ01 to Q-SQ03 wait for the owner before phase 1 is built, which starts after E53 and E54. Spec issue #1878.
+**Status**: Ready for implementation — decision record D-071 approved in direction by the owner on 2026-12-22 (decision on #1859); Ask First items Q-SQ01 to Q-SQ03 approved and Q-SQ04 to Q-SQ12 resolved with the recommended answers by the owner on 2026-12-22 (owner decision on PR #1886); phase 1 is built after E53 and E54. Spec issue #1878.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -14,8 +14,8 @@ A coach of KS Victoria cannot say who plays on Saturday. Vereino treats the whol
 - **Guardians and the player see "Called up" or "Not called up"** for their own child on the session page and in the calendar. Other guardians see called-up names only under the existing club setting R15 (`showCalledUpChildren = consented`), and the squad only removes names from that list.
 - **Seams:** `activities` registers `lifts.calledUp` (the lifts circle of a match narrows to the squad), the calendar's `calledUpChildren` reads the squad, and in phase 2 a call-up notice `activities.called_up` is registered for the push category `attendance` through `registerPushAllowListEntry` from `activities/di.ts`. One small change lands in `lifts` itself: families who already hold a lift or a request on the session stay in its circle (DD-SQ10), otherwise narrowing would lock them out of a lift they agreed.
 - **Owned by `activities`** (two tables next to the sessions and attendance they describe, no new module).
-- **Ask First (pending):** one migration with two tables (Q-SQ01), two routes and one command (Q-SQ02), two notification types with their push entries (Q-SQ03). Isolation probes ship with the routes.
-- **Phases:** 1 — pick the squad, see it, lifts and the calendar narrow; 2 — the call-up notice (in-app, push, e-mail fallback); 3 — later, not specified (reserves, copy last squad, the squad in the chat share text).
+- **Ask First (approved 2026-12-22, PR #1886):** one migration with two tables (Q-SQ01), two routes and one command (Q-SQ02), two notification types with their push entries (Q-SQ03). Isolation probes ship with the routes.
+- **Phases:** 1 — pick the squad, see it, lifts and the calendar narrow; 2 — the call-up notice (in-app and push, no e-mail; Q-SQ03); 3 — later, not specified (reserves, copy last squad, the squad in the chat share text).
 
 ## Problem Statement
 
@@ -286,7 +286,7 @@ Pure logic in `activities/lib/squads.ts` (candidate check, change window, added/
 
 ### Phase 1 — Pick the squad; families, lifts and the calendar see it
 
-- **Depends on:** E53 and E54 shipped (owner order); Q-SQ01, Q-SQ02 approved; Q-SQ04 to Q-SQ10 answered.
+- **Depends on:** E53 and E54 shipped (owner order); Q-SQ01, Q-SQ02 approved and Q-SQ04 to Q-SQ12 resolved (owner, 2026-12-22, PR #1886).
 - **Outcome:** a coach sends a squad on the phone; guardians see their child's status; lifts and the R15 list narrow.
 - **Why this order / value delivered:** everything downstream reads the squad; lifts and the calendar benefit with no change to their logic.
 - **Deliverables:** entities + migration; `lib/squads.ts`; `activities.squads.set`; two routes with OpenAPI; `activities.squads` service and `lifts.calledUp` registration in `di.ts`; the DD-SQ10 change in `lifts/services/session.ts`; calendar `persons[].calledUp` and squad-based `calledUpChildren`; the picker in `MatchSquad.tsx` and the updated TEST-O04; status chips; i18n en/pl; club tables; the person data export and `hasHistory`; isolation inventory and seed; `yarn generate`.
@@ -298,7 +298,7 @@ Pure logic in `activities/lib/squads.ts` (candidate check, change window, added/
 
 ### Phase 2 — The call-up notice
 
-- **Depends on:** phase 1 exit gate; Q-SQ03 approved.
+- **Depends on:** phase 1 exit gate; Q-SQ03 approved (owner, 2026-12-22, PR #1886).
 - **Outcome:** families learn about the call-up from Vereino.
 - **Why this order / value delivered:** the notice is only useful once the squad exists; it lets the coach stop posting the squad in the chat.
 - **Deliverables:** notification types in `activities/notifications.ts`, subscriber, push allow-list entries registered from `activities/di.ts`, i18n.
@@ -361,27 +361,27 @@ Reserves, "copy the last squad", the squad size in the chat share text, guest pl
 | Platform-native reuse and extension points were chosen before custom code | pass | Reuse map; DI seam `lifts.calledUp`, notification dispatch, push allow-list |
 | UI contracts identify references, canonical components, and theme/state coverage | pass | UI section |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | phases 1–2 |
-| Open Questions answered and Ask First items approved | fail | Q-SQ01…Q-SQ03 Ask First pending; Q-SQ04…Q-SQ12 have recommended answers awaiting the owner |
+| Open Questions answered and Ask First items approved | pass | Q-SQ01…Q-SQ03 Ask First approved and Q-SQ04…Q-SQ12 resolved with the recommended answers by the owner on 2026-12-22 (PR #1886); L-SQ01 stays on the batched lawyer list and gates nothing in code |
 
-Verdict: `Blocked — owner decision on Q-SQ01 to Q-SQ12 (recommended answers below); build after E53 and E54`.
+Verdict: `Ready for implementation — every Ask First item approved and every open question resolved on 2026-12-22 (PR #1886); build phase 1, then phase 2, after E53 and E54`.
 
 ## Open Questions
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-SQ01 | ⚠ **Ask First:** add the two tables `activities_squads` and `activities_squad_members` to `activities` with one additive migration (DD-SQ01–DD-SQ03)? | Władek Kuć | phase 1 | pending — **recommended: yes**, in `activities`, no new module |
-| Q-SQ02 | ⚠ **Ask First:** add the routes `GET`/`PUT /api/activities/occurrences/{id}/squad`, the command `activities.squads.set`, the event `activities.squad.sent`, the additive calendar field `persons[].calledUp`, the registration of `lifts.calledUp` and the DD-SQ10 change in `lifts`? | Władek Kuć | phase 1 | pending — **recommended: yes**, as specified |
-| Q-SQ03 | ⚠ **Ask First:** add the notification types `activities.called_up` and `activities.call_up_withdrawn` (in-app), registered for the push category `attendance`? An e-mail as well? | Władek Kuć | phase 2 | pending — **recommended: yes, in-app and push; no e-mail** (activities notices are in-app only today) |
-| Q-SQ04 | A draft squad visible only to staff before sending? | Władek Kuć | phase 1 | pending — **recommended: no** (DD-SQ05) |
-| Q-SQ05 | Which activity types take a squad? | Władek Kuć | phase 1 | pending — **recommended: `match`, `sparring`, `tournament`** (as `SQUAD_ACTIVITY_TYPES`); `competition` later on request |
-| Q-SQ06 | Does a squad change declarations (e.g. hide the declaration for a child not called up, or count a called-up child as "yes")? | Władek Kuć | phase 1 | pending — **recommended: no**; declarations stay as they are, the picker only shows them |
-| Q-SQ07 | A reserve list ("on standby")? | Władek Kuć | no | pending — **recommended: no, phase 3 at earliest** |
-| Q-SQ08 | What happens to lifts and requests of a child removed from the squad? | Władek Kuć | phase 1 | pending — **recommended: they stay and stay reachable** (DD-SQ10: the family stays in the circle); no automatic cancel or flag; the lifts spec may later subscribe to `activities.squad.sent` |
-| Q-SQ09 | A separate feature `activities.squads.manage` instead of `activities.coach`? | Władek Kuć | phase 1 | pending — **recommended: no** (DD-SQ07) |
-| Q-SQ10 | Can the coach withdraw a sent squad (back to "whole group")? | Władek Kuć | phase 1 | pending — **recommended: no in phase 1**; the coach ticks everyone instead |
-| Q-SQ11 | A short note to the squad (meeting point, kit)? | Władek Kuć | no | pending — **recommended: no**; the session's gathering time, place and the thread already carry it, and free text would need the audit and push rules |
-| Q-SQ12 | Departure and data export: keep squad rows on a person's departure (no deletion in the undoable hand-over, DD-SQ11) and list the person's call-ups in their data export? | Władek Kuć | phase 1 | pending — **recommended: yes** |
-| L-SQ01 | ⚠ Lawyer (light, batched): R15 covers showing called-up names to consenting families; "not called up" shown only to the own family needs no consent? | lawyer via Władek Kuć | no | pending — gates nothing in code; recorded on the lawyer list |
+| Q-SQ01 | ⚠ **Ask First:** add the two tables `activities_squads` and `activities_squad_members` to `activities` with one additive migration (DD-SQ01–DD-SQ03)? | Władek Kuć | phase 1 | **Approved 2026-12-22** (owner decision on PR #1886): yes, in `activities`, no new module |
+| Q-SQ02 | ⚠ **Ask First:** add the routes `GET`/`PUT /api/activities/occurrences/{id}/squad`, the command `activities.squads.set`, the event `activities.squad.sent`, the additive calendar field `persons[].calledUp`, the registration of `lifts.calledUp` and the DD-SQ10 change in `lifts`? | Władek Kuć | phase 1 | **Approved 2026-12-22** (owner decision on PR #1886): yes, as specified |
+| Q-SQ03 | ⚠ **Ask First:** add the notification types `activities.called_up` and `activities.call_up_withdrawn` (in-app), registered for the push category `attendance`? An e-mail as well? | Władek Kuć | phase 2 | **Approved 2026-12-22** (owner decision on PR #1886): yes, in-app and push; no e-mail (activities notices are in-app only today) |
+| Q-SQ04 | A draft squad visible only to staff before sending? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): no (DD-SQ05) |
+| Q-SQ05 | Which activity types take a squad? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): `match`, `sparring`, `tournament` (as `SQUAD_ACTIVITY_TYPES`); `competition` later on request |
+| Q-SQ06 | Does a squad change declarations (e.g. hide the declaration for a child not called up, or count a called-up child as "yes")? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): no; declarations stay as they are, the picker only shows them |
+| Q-SQ07 | A reserve list ("on standby")? | Władek Kuć | no | **Resolved 2026-12-22** (owner decision on PR #1886): no, phase 3 at earliest |
+| Q-SQ08 | What happens to lifts and requests of a child removed from the squad? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): they stay and stay reachable (DD-SQ10: the family stays in the circle); no automatic cancel or flag; the lifts spec may later subscribe to `activities.squad.sent` |
+| Q-SQ09 | A separate feature `activities.squads.manage` instead of `activities.coach`? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): no (DD-SQ07) |
+| Q-SQ10 | Can the coach withdraw a sent squad (back to "whole group")? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): no in phase 1; the coach ticks everyone instead |
+| Q-SQ11 | A short note to the squad (meeting point, kit)? | Władek Kuć | no | **Resolved 2026-12-22** (owner decision on PR #1886): no; the session's gathering time, place and the thread already carry it, and free text would need the audit and push rules |
+| Q-SQ12 | Departure and data export: keep squad rows on a person's departure (no deletion in the undoable hand-over, DD-SQ11) and list the person's call-ups in their data export? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): yes |
+| L-SQ01 | ⚠ Lawyer (light, batched): R15 covers showing called-up names to consenting families; "not called up" shown only to the own family needs no consent? | lawyer via Władek Kuć | no | open — stays on the batched lawyer list (owner, 2026-12-22, PR #1886); gates nothing in code |
 
 ## Changelog
 

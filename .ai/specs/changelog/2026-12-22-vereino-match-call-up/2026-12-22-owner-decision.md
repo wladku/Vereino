@@ -1,0 +1,1 @@
+| 2026-12-22 | Owner decision on PR #1886: Ask First Q-SQ01–Q-SQ03 approved, Q-SQ04–Q-SQ12 resolved with the recommended answers, L-SQ01 stays on the batched lawyer list; status Ready for implementation; build phase 1, then phase 2, after E53 and E54 |
