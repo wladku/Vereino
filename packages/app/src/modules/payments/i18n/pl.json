@@ -1223,6 +1223,7 @@
   "payments.cashCustody.history.columns.receivedBy": "Przyjął(a)",
   "payments.cashCustody.history.columns.amount": "Kwota",
   "payments.club.nav.clubEvents": "Imprezy klubowe",
+  "payments.club.nav.fixtures": "Import terminarza",
   "payments.club.nav.outlines": "Konspekty treningów",
   "payments.club.nav.invitations": "Zaproszenia",
   "payments.club.nav.declarationShare": "Deklaracje obecności w aplikacji",

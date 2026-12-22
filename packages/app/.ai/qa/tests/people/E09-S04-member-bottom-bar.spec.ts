@@ -310,6 +310,8 @@ test('E09-S04 the same bottom bar on every member page and every member page rea
       expect.stringMatching(uiText('people.club.nav.groupPayments', { exact: true })),
       // A section coordinator organises club events from the phone (E14-S05, #380).
       expect.stringMatching(uiText('people.club.nav.clubEvents', { exact: true })),
+      // ...and imports the league fixtures of a team (fixture import spec J-FI01, #1853).
+      expect.stringMatching(uiText('people.club.nav.fixtures', { exact: true })),
       // Coaches and coordinators write training outlines (training outlines spec M-O5, #683).
       expect.stringMatching(uiText('people.club.nav.outlines', { exact: true })),
       // A coordinator reads the declaration share of their sections on the phone (E27-S02, #819).

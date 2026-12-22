@@ -179,6 +179,7 @@
   "duties.member.nav.backend": "Admin panel",
   "duties.member.nav.calendar": "Calendar",
   "duties.member.nav.clubEvents": "Club events",
+  "duties.member.nav.fixtures": "Fixture import",
   "duties.member.nav.context": "Context",
   "duties.member.nav.contextCoach": "as coach",
   "duties.member.nav.contextCoach__instruction": "as instructor",

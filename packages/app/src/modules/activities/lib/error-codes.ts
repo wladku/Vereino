@@ -279,6 +279,17 @@ export const errorCodes = [
     status: 422,
     messageKey: 'activities.errors.attendance_stats_too_many_groups',
   },
+  // The fixture import (fixture import spec phase 1, #1853): a group of another club or none (the same 404 as an
+  // unknown id, D-034); an unreadable file or a header without the required columns; more than 200 rows or a file over
+  // the reader's limits; `ourTeam` missing or named by no row; the classification changed since the preview (or a
+  // concurrent import stamped the same key); a kept row collides with a booking, a session or the place's opening hours
+  // (with `conflicts`, every kept row at once).
+  { code: 'fixture_group_not_found', status: 404, messageKey: 'activities.errors.fixture_group_not_found' },
+  { code: 'fixture_format_invalid', status: 422, messageKey: 'activities.errors.fixture_format_invalid' },
+  { code: 'fixture_too_large', status: 422, messageKey: 'activities.errors.fixture_too_large' },
+  { code: 'fixture_team_unknown', status: 422, messageKey: 'activities.errors.fixture_team_unknown' },
+  { code: 'fixture_preview_stale', status: 409, messageKey: 'activities.errors.fixture_preview_stale' },
+  { code: 'fixture_conflict', status: 409, messageKey: 'activities.errors.fixture_conflict' },
 ] as const satisfies ErrorCodeTable
 
 export type ActivitiesErrorCode = (typeof errorCodes)[number]['code']

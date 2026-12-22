@@ -34,6 +34,11 @@ export function groupActivitiesHref(groupId: string): string {
   return `/backend/activities/activities?groupId=${encodeURIComponent(groupId)}`
 }
 
+/** The fixture import of `activities` for a team, team preselected (fixture import spec phase 1, #1853). */
+export function groupFixturesHref(groupId: string): string {
+  return `/club/fixtures?groupId=${encodeURIComponent(groupId)}`
+}
+
 export type GroupRow = {
   id: string
   sectionId: string | null

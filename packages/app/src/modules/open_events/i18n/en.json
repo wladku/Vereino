@@ -72,6 +72,7 @@
   "open_events.club.nav.backend": "Admin panel",
   "open_events.club.nav.calendar": "Calendar",
   "open_events.club.nav.clubEvents": "Club events",
+  "open_events.club.nav.fixtures": "Fixture import",
   "open_events.club.nav.context": "Context",
   "open_events.club.nav.contextCoach": "as coach",
   "open_events.club.nav.contextCoach__instruction": "as instructor",

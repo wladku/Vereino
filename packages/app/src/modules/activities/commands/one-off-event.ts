@@ -43,6 +43,8 @@ export type OneOffEventWrite = {
    * occupancy. Every other write keeps the full check (Q-T11).
    */
   coachOnly: boolean
+  /** The fixture key of an imported league match (fixture import DD-FI03, #1853); absent or null otherwise. */
+  externalFixtureId?: string | null
 }
 
 /**
@@ -119,6 +121,7 @@ export async function writeOneOffEvent(
     isActive: true,
     isAway: input.isAway,
     clubEventId: input.clubEventId,
+    externalFixtureId: input.externalFixtureId ?? null,
   })
   em.persist(row)
   em.persist(
