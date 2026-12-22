@@ -7,7 +7,7 @@ export const metadata: ModuleInfo = {
   description:
     'Training outlines in the PZPN template (training outlines spec, phase 2, #683): written on the phone, attached to a session or a recurring activity (each session gets its own copy), shown on the session page and printed as a PDF in the PZPN layout.',
   author: 'Vereino',
-  license: 'AGPL-3.0-only',
+  license: 'FSL-1.1-ALv2',
   // Training outlines spec DD-O05, DD-O07a: the coach's person and groups from `people` and `groups`, the club from
   // `club_core`; sessions come from `activities` through its optional DI contract `activities.occurrenceFacts`.
   requires: ['club_core', 'people', 'groups'],

@@ -8,7 +8,7 @@ export const metadata: ModuleInfo = {
   version: '0.1.0',
   description: 'Shows the licence state of the Enterprise demo feature for the current club. Test fixture only.',
   author: 'Vereino',
-  license: 'AGPL-3.0-only',
+  license: 'FSL-1.1-ALv2',
 }
 
 /** The licensable feature id of this module: the same as the module id (spec *Domain Vocabulary*). */

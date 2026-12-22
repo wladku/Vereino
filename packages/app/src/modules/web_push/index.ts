@@ -7,7 +7,7 @@ export const metadata: ModuleInfo = {
   description:
     'Push notifications in the installed web app (web push spec, D-053; #1123): device subscriptions, per-person categories and quiet hours, and an outbox that copies allow-listed in-app notifications to the browsers’ push services with VAPID.',
   author: 'Vereino',
-  license: 'AGPL-3.0-only',
+  license: 'FSL-1.1-ALv2',
   // The club's time zone from `club_core`; sessions come from `activities` through its optional DI contract
   // `activities.occurrenceFacts`, the source notifications from the platform `notifications` module.
   requires: ['club_core'],

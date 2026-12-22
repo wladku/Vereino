@@ -3,7 +3,7 @@ number: D-063
 date: 2026-12-11
 owner: Władek Kuć
 source: the owner's conversation with Claude Code on 2026-12-11 ("opcja B i rób zgodnie z propozycją"), after asking whether someone could host Vereino the way he does and take away his income
-status: confirmed (direction: a source-available core that forbids a competing hosted service; the operator's tools and cross-club reporting in the private repository; what stays in the core) / open (the exact licence and its Polish text, the date it takes effect, the CLA, the move plan: settled with the lawyer and on the move PRs)
+status: confirmed (direction: a source-available core that forbids a competing hosted service; the operator's tools and cross-club reporting in the private repository; what stays in the core) / confirmed 2026-12-22 (FSL-1.1-ALv2, switched before the lawyer's answer) / open (the lawyer's confirmation of the licence, its Polish text, the CLA, the move plan)
 supersedes: D-035 point 1 (AGPL-3.0-only core). D-035 points 2–6 stay.
 ---
 # D-063 A source-available core that forbids competing hosting, and the operator's tools in the private repository
@@ -30,6 +30,11 @@ supersedes: D-035 point 1 (AGPL-3.0-only core). D-035 points 2–6 stay.
    - Still allowed: a club running Vereino for itself, reading, changing and testing the code, contributing, and teaching.
    - Implementation partners work under an agreement with Vereino (D-035 point 6), and the agreement grants them the commercial use.
    - Until the lawyer answers, the repository keeps its current `LICENSE`. The change lands in one PR (the `LICENSE` file, `package.json` licence fields, the README, the licence checks and the public site's wording), and before 0.1.0 if possible.
+   - Update 2026-12-22: the owner decided not to wait for the lawyer and to switch to **FSL-1.1-ALv2** now.
+     - Why now: everything merged under the AGPL stays available under it for good, and 0.1.0 is not released yet.
+     - The new licence applies to every version from the merge of the licence PR.
+     - Questions C7–C9 stay open. If the lawyer advises another licence, it applies to later versions; versions published under FSL-1.1-ALv2 keep it, with their conversion to Apache-2.0.
+     - The licensor is the owner in person until the rights to the code pass to the company; `LICENSE` and `NOTICE` then name the company.
 2. **The operator's tools and cross-club reporting go to the private repository** `wladku/vereino-enterprise`.
    - What moves:
      - the pilot register (D-048);
@@ -63,12 +68,12 @@ supersedes: D-035 point 1 (AGPL-3.0-only core). D-035 points 2–6 stay.
 - The core is no longer OSI open source.
   - Some contributors and clubs value that label, and the public site must stop using it.
   - Open Mercato's MIT licence allows building a product on it under any licence.
-- Earlier public code (MIT before D-035, AGPL since) stays usable under those terms. The protection covers what comes next.
+- Earlier public code (MIT before D-035, AGPL-3.0-only until the licence PR) stays usable under those terms. The protection covers what comes next.
 - Whether code written with AI agents is protected by copyright, and so how far any licence binds, is an open question for the lawyer. It is already on the list as C2.
 - The CLA (D-035 point 3, #648) is still needed before the first outside contribution, so that the owner can keep licensing on these terms.
 
 ## Open questions (lawyer list, section C)
 
-- C7: FSL-1.1 or a "sustainable use" licence, the conversion licence and period, and a Polish text or translation.
+- C7 (confirmation after the switch of 2026-12-22): FSL-1.1 or a "sustainable use" licence, the conversion licence and period, and a Polish text or translation.
 - C8: what a club, a partner and a hobby host may do. Can a club host Vereino for a few neighbouring clubs?
 - C9: what to do on a breach, and what the date of the change means for code already public.
