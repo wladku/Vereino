@@ -1244,5 +1244,11 @@
   "people.errors.bulk_invitation_running": "Trwa wysyłanie innych zaproszeń klubu. Spróbuj ponownie za chwilę.",
   "people.errors.bulk_invitation_too_many_ids": "Najwyżej 50 opiekunów na jedno wywołanie.",
   "people.errors.bulk_invitation_rate_limited": "Za dużo zaproszeń w tej godzinie. Spróbuj ponownie później.",
-  "people.audit.invitations.bulk_invite": "Zaproszenie rodzin"
+  "people.audit.invitations.bulk_invite": "Zaproszenie rodzin",
+  "people.startChecklist.steps.families.title": "Rodziny — import arkusza",
+  "people.startChecklist.steps.families.hint": "Najpierw utwórz grupy; import dopasowuje je po nazwie. Dzieci możesz też dodać ręcznie.",
+  "people.startChecklist.steps.coaches.title": "Trenerzy z kontem",
+  "people.startChecklist.steps.coaches.hint": "Dodaj każdego trenera do jego grupy jako trenera lub asystenta i załóż mu konto.",
+  "people.startChecklist.steps.first_coach_sign_in.title": "Pierwszy trener zalogowany",
+  "people.startChecklist.steps.first_coach_sign_in.hint": "Poproś trenera, by zalogował się z e-maila z zaproszeniem."
 }

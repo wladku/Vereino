@@ -79,8 +79,12 @@ export function clubStartStepsToken(module: ClubStartModule): string {
 /** The club scope a contributor receives: always the session's trusted scope, never input. */
 export type ClubStartScope = { tenantId: string; organizationId: string }
 
-/** What a contributor returns: `{ done }` for its own step keys; a key it cannot decide is left out. */
-export type ClubStartAnswer = Partial<Record<ClubStartStepKey, { done: boolean }>>
+/**
+ * What a contributor returns: `{ done }` for its own step keys; `{ applies: false }` for a step that does not apply to
+ * this club (a module it reads is switched off, e.g. `coaches` without `groups`): the line is left out, neither shown
+ * nor counted. A key it cannot decide is left out of the answer (the line reads `unknown`).
+ */
+export type ClubStartAnswer = Partial<Record<ClubStartStepKey, { done: boolean } | { applies: false }>>
 
 /** The optional DI service each owning module registers under `clubStartStepsToken(<module>)`. */
 export type ClubStartStepsContributor<Em = unknown> = {
@@ -123,6 +127,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** `{ applies: false }`: the step does not apply to this club (strictly `false`, never a falsy look-alike). */
+function notApplicable(answer: unknown): boolean {
+  return isRecord(answer) && answer.applies === false
+}
+
 function stateOf(answer: unknown): ClubStartState {
   if (!isRecord(answer) || typeof answer.done !== 'boolean') return 'unknown'
   return answer.done ? 'done' : 'open'
@@ -130,9 +139,10 @@ function stateOf(answer: unknown): ClubStartState {
 
 /**
  * The ordered lines of the catalogue for the modules' outcomes: a step whose module has no outcome is left out
- * (switched off: neither shown nor counted); a failed module, a missing key or an answer that is not a boolean `done`
- * gives `unknown`; keys not owned by the answering module are dropped and reported in `dropped`. Lines sort by
- * `position`; required lines count towards `requiredDone` / `requiredTotal`, optional ones never block `complete`.
+ * (switched off: neither shown nor counted), and so is a step its answering module answers `{ applies: false }`;
+ * a failed module, a missing key or an answer that is not a boolean `done` gives `unknown`; keys not owned by the
+ * answering module are dropped and reported in `dropped`. Lines sort by `position`; required lines count towards
+ * `requiredDone` / `requiredTotal`, optional ones never block `complete`.
  */
 export function foldClubStartAnswers<K extends string, M extends string>(
   catalogue: readonly ClubStartStep<K, M>[],
@@ -148,6 +158,7 @@ export function foldClubStartAnswers<K extends string, M extends string>(
     const ownKeys = new Set<string>(own.map((entry) => entry.key))
     for (const key of Object.keys(answers)) if (!ownKeys.has(key)) dropped.push({ module, key })
     for (const entry of own) {
+      if (notApplicable(answers[entry.key])) continue
       const state = outcome.status === 'answered' ? stateOf(answers[entry.key]) : 'unknown'
       items.push({ ...entry, state })
     }

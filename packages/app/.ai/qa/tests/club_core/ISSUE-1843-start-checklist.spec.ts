@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
-import { call, calendarDate, createClub, type Club } from '../_fixtures/club'
+import { birthDateTurning, call, calendarDate, createClub, createPerson, type Club } from '../_fixtures/club'
 import { create as createStructure } from '../_fixtures/club-structure'
-import { createGroup, createSeason, signedInStaff } from '../_fixtures/groups'
+import { addMembership, createGroup, createSeason, signedInStaff } from '../_fixtures/groups'
 import { publish, putSettings } from '../_fixtures/publication'
 
 // TEST-CS02 and TEST-CS03 of the club start checklist spec phase 1 (`.ai/specs/2026-12-19-vereino-club-start-checklist.md`,
@@ -9,12 +9,25 @@ import { publish, putSettings } from '../_fixtures/publication'
 // `club_core` and `groups` steps open; each turns done after the action on its own page's API, with no tick, and the
 // answer folds to `complete` once all five are done (no other contributor is registered in phase 1). Club A's answer
 // does not move when club B is fully set up; a treasurer, coordinator and coach get 403, anonymous 401.
+// Since phase 2 (#1844) the `people` contributor is registered too: its three lines read open here, the list counts 8
+// required steps and stays incomplete; a child put in a group turns `families` done (Q-CS02, the membership half; the
+// import half and the coach lines are TEST-CS04, `ISSUE-1844-start-checklist-people.spec.ts`).
 // TEST-CS06 (a throwing contributor) is a unit test of the service (`club_core/services/__tests__/start-checklist.test.ts`):
 // the harness has no hook that overrides a DI token in the running app.
 test.describe.configure({ timeout: 360_000 })
 
 const ROUTE = '/api/club_core/start-checklist'
 const PHASE_ONE = ['settings', 'structure', 'season', 'groups', 'club_page']
+const ALL_STEPS = [
+  'settings',
+  'structure',
+  'season',
+  'groups',
+  'families',
+  'coaches',
+  'club_page',
+  'first_coach_sign_in',
+]
 
 type Line = {
   key: string
@@ -31,6 +44,10 @@ async function checklist(request: APIRequestContext, token: string): Promise<Che
   expect(result.status, JSON.stringify(result.body)).toBe(200)
   expect(result.response.headers()['cache-control']).toContain('no-store')
   return result.body as Checklist
+}
+
+function phaseOne(body: Checklist): Line[] {
+  return body.items.filter((line) => PHASE_ONE.includes(line.key))
 }
 
 async function states(request: APIRequestContext, token: string): Promise<Record<string, string>> {
@@ -58,10 +75,11 @@ test('TEST-CS02 the phase 1 steps turn done one by one after the actions on thei
   const club = await createClub(request, 'cs02')
   try {
     const token = club.adminToken
-    const first = await checklist(request, token)
-    expect(first.items.map((line) => line.key)).toEqual(PHASE_ONE)
-    expect(first.items.map((line) => line.state)).toEqual(PHASE_ONE.map(() => 'open'))
-    expect(first).toMatchObject({ requiredDone: 0, requiredTotal: 5, complete: false })
+    const body = await checklist(request, token)
+    expect(body.items.map((line) => line.key)).toEqual(ALL_STEPS)
+    expect(body.items.map((line) => line.state)).toEqual(ALL_STEPS.map(() => 'open'))
+    expect(body).toMatchObject({ requiredDone: 0, requiredTotal: 8, complete: false })
+    const first = { ...body, items: phaseOne(body) }
     expect(first.items.map((line) => line.href)).toEqual([
       '/backend/club/settings',
       '/backend/club/sections',
@@ -102,15 +120,28 @@ test('TEST-CS02 the phase 1 steps turn done one by one after the actions on thei
     expect((await states(request, token)).season).toBe('done')
 
     // Groups.
-    await createGroup(request, token, { sectionId: section, name: 'Żaki', kind: 'team' })
+    const group = await createGroup(request, token, { sectionId: section, name: 'Żaki', kind: 'team' })
     expect((await states(request, token)).groups).toBe('done')
 
-    // Club page: published (Q-CS03), and with it the whole list is complete.
-    expect((await checklist(request, token)).complete).toBe(false)
+    // Club page: published (Q-CS03); the phase 1 lines are all done, the `people` lines still open.
     await publish(request, token, `cs02-${club.tenant.tenantId.slice(0, 8)}`, [])
     const last = await checklist(request, token)
-    expect(last.items.map((line) => line.state)).toEqual(PHASE_ONE.map(() => 'done'))
-    expect(last).toMatchObject({ requiredDone: 5, requiredTotal: 5, complete: true })
+    expect(phaseOne(last).map((line) => line.state)).toEqual(PHASE_ONE.map(() => 'done'))
+    expect(last).toMatchObject({ requiredDone: 5, requiredTotal: 8, complete: false })
+
+    // Families without an import: a child in a group today (Q-CS02, #1844).
+    const child = await createPerson(request, token, {
+      firstName: 'Ola',
+      lastName: 'Żak',
+      birthDate: birthDateTurning(8),
+    })
+    await addMembership(request, token, {
+      groupId: group,
+      personId: child,
+      role: 'participant',
+      validFrom: calendarDate(-1),
+    })
+    expect((await states(request, token)).families).toBe('done')
   } finally {
     await club.cleanup()
   }
@@ -126,10 +157,10 @@ test('TEST-CS03 only the club administrator reads the own club, unaffected by an
   try {
     await setUpClub(request, clubB, 'b')
     const b = await checklist(request, clubB.adminToken)
-    expect(b.complete).toBe(true)
+    expect(phaseOne(b).map((line) => line.state)).toEqual(PHASE_ONE.map(() => 'done'))
 
     const a = await checklist(request, clubA.adminToken)
-    expect(a.items.map((line) => [line.key, line.state])).toEqual(PHASE_ONE.map((key) => [key, 'open']))
+    expect(a.items.map((line) => [line.key, line.state])).toEqual(ALL_STEPS.map((key) => [key, 'open']))
     expect(a.complete).toBe(false)
 
     const section = await createStructure(request, clubA.adminToken, 'sections', { name: 'Akademia' })
