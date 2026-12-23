@@ -116,6 +116,19 @@ Resolution:
   `search_token_backfill_state` (derived), `scheduled_job_occurrences` and `system_email_deliveries` (derived work
   queues; found by TEST-PR09) and `search_tokens_v2` (derived, optional: it exists only during the
   search-token cut-over of a database that already had tokens).
+- Club logo in the staff header: the platform `AppShell` sends a relative logo URL through the `next/image`
+  optimizer, which throws on the new route's `?size=` (and would cache an authenticated image for everyone); the
+  backend layout now passes an absolute same-origin URL (`sameOriginUrl` in `club_core/lib/files.ts`), which the shell
+  passes through unoptimized (found by TEST-040).
+- API catch-all: the 0.11.0 template's `isCrossOriginSessionMutation` also refuses same-site requests and cookie requests
+  with a bearer token, against the owner decision ENG-Q-11 (#744); it now refuses only what Vereino's
+  `crossSiteApiVerdict` refuses too, so production keeps its current behaviour (found by ISSUE-744).
+- Integration harness: `RATE_LIMIT_LOGIN_POINTS=50` in the runner, because `x-om-test-rate-limit: on` now also reaches
+  the platform's 5-per-minute sign-in limit (production unchanged; ISSUE-738 tests Vereino's layer above it); the
+  tenant deny probe hands the catch-all a `NextRequest` (0.11.0 admission reads `nextUrl`, ISSUE-1744); the ISSUE-628
+  translation probes use a club's dictionary entry, because 0.11.0 translates only registered entity types and
+  answers 404 for a record outside the caller's scope (stricter than before); TEST-040, TEST-U08 and TEST-T08 assert
+  the module file routes.
 - Axe baseline: the `StepIndicator` `aria-allowed-attr` entry removed (0.11.0 uses `data-orientation`).
 - Docs: `CONTRIBUTING.md` (versions, patch table), the engineering spec's stack baseline (changelog file
   `2026-12-23-issue-1930-open-mercato-0-11-0.md`), `docs/ops/email.md`, `deploy.md`, `key-store.md`,
