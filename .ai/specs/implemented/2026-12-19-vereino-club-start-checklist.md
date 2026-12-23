@@ -215,6 +215,8 @@ Closest references:
 
 There is no empty state. The catalogue always has steps, because `club_core` is always on.
 
+Below the lines, folded or not, the widget links the how-to guides for administrators, coaches and guardians (`docs/help/<en|pl>/README.md` on GitHub, in the page's language, new tab; `clubHelpHref` in `club_core/lib/start-checklist.ts`; #1877, owner decision on #1859: Markdown in `docs/`, no route).
+
 ### UI architecture
 
 | Role | Navigation groups in order | Dashboard / injected widgets | Login-to-primary-task flow |

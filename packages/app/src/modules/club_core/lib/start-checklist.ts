@@ -92,6 +92,18 @@ export function startExtraLinkKey(labelKey: string, index: number): string {
   return `${labelKey.replace(/\.title$/, '')}.extra.${String(index)}`
 }
 
+/** The help pages for the people who run a club (`docs/help/`, #1877; owner decision on #1859: Markdown, no route). */
+export const CLUB_HELP_BASE = 'https://github.com/wladku/Vereino/blob/main/docs/help'
+
+/**
+ * The help index in the user's language: `pl` for any Polish locale (`pl`, `pl-PL`), English for every other one,
+ * the two languages the guides are written in. Links the index, never a guide, so guides can be renamed freely.
+ */
+export function clubHelpHref(locale: unknown): string {
+  const language = typeof locale === 'string' && /^pl(?:[-_]|$)/i.test(locale.trim()) ? 'pl' : 'en'
+  return `${CLUB_HELP_BASE}/${language}/README.md`
+}
+
 /** The club name of the folded line: the short name, or null for the generic text (spec *UI*, Localization). */
 export function setUpClubName(shortName: unknown): string | null {
   return typeof shortName === 'string' && shortName.trim() ? shortName.trim() : null

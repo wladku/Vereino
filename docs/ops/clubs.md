@@ -101,6 +101,10 @@ Send the administrator, in Polish and English as they prefer:
 - that the panel dashboard (`/backend`) shows the widget **Start of the club** ("Start klubu"): the first steps below,
   each with its state and a link to its page, ticked from the club's own data (club start checklist spec, #1845). The
   administrator follows it; the list below stays the operator's reference and can go in the e-mail too;
+- the administrator's guide written for the club
+  ([`docs/help/en/administrator-first-evening.md`](../help/en/administrator-first-evening.md),
+  [`docs/help/pl/administrator-first-evening.md`](../help/pl/administrator-first-evening.md)); the guides for coaches
+  and guardians are in [`docs/help/`](../help/README.md), and the "Start of the club" widget links them (#1877);
 - how to reach the maintainers (support address) and the release window (`deploy.md`, *Release window*).
 
 ## 5. The club's first steps (the administrator, with the operator on call)
