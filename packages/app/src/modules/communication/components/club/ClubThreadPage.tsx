@@ -17,7 +17,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, StatusTag } from '@vereino/ui'
+import { MemberNotFound, MemberSkeleton, StatusTag } from '@vereino/ui'
 import { emailDeliverySummary } from '../../lib/member-inbox'
 import { CLUB_MESSAGES_HREF, scopeLabel, type ThreadMessageItem, type Translate } from '../client-helpers'
 import { MessageList, ReplyBox } from '../ThreadMessages'
@@ -110,12 +110,14 @@ function Thread({ id }: { id: string }) {
   }
   if (query.data.status !== 'ok' || !thread) {
     return (
-      <>
-        {back}
-        <p className="text-muted-foreground" data-testid={`club-thread-${query.data.status}`}>
-          {query.data.status === 'forbidden' ? t('communication.club.forbidden') : t('communication.club.notFound')}
-        </p>
-      </>
+      <MemberNotFound
+        back={back}
+        title={t(
+          query.data.status === 'forbidden' ? 'communication.club.forbiddenTitle' : 'communication.club.notFoundTitle',
+        )}
+        message={t(query.data.status === 'forbidden' ? 'communication.club.forbidden' : 'communication.club.notFound')}
+        data-testid={`club-thread-${query.data.status}`}
+      />
     )
   }
   const footer = (message: ThreadMessageItem) => {
