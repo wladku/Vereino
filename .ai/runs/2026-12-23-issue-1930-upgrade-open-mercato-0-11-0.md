@@ -3,8 +3,8 @@
 - **Trigger:** cezar issue run (`om-auto-fix-issue 1930`), issue labelled `cezar` by the owner; owner approval comment of
   2026-12-23 ("Approved: upgrade Open Mercato from 0.10.1 to 0.11.0 now, as scoped in this issue").
 - **Issue:** #1930. **Branch:** `chore/issue-1930-upgrade-open-mercato-0-11-0`.
-- **Status:** stopped for owner decisions (see *Open problems*). The upgrade builds, `yarn verify` is green, the
-  integration environment starts; three platform behaviour changes break Vereino features and need the owner.
+- **Status:** done; PR opened (see *Pull request*). The run stopped once for three owner decisions (*Decisions*); the
+  owner then told the run to continue autonomously with the recommended defaults, and the run re-claimed the issue.
 
 ## Steps
 
@@ -19,6 +19,13 @@
 6. Two read-only scans (subagents): every 0.11.0 upgrade check against Vereino code, and every `.ai/upstream/` record
    against the installed 0.11.0 code. Their findings were checked against the installed sources before acting.
 7. Local integration run (`TEST-I06`) to see the attachment finding in practice.
+8. Stopped for three owner decisions, released the claim (comment 7987950213), pushed the branch.
+9. The owner said to continue autonomously; re-claimed (comment 7987966538) and applied the recommended defaults
+   (*Decisions*).
+10. Checked the new 0.11.0 platform tables against the club export and deletion list, the upstream records, the docs and
+    the engineering spec; wrote the run's upstream drafts and lesson; opened follow-up #1932.
+11. Ran the integration tests of every touched area locally, then `yarn verify`, `yarn install --immutable`, the browser
+    smoke and `yarn guard`.
 
 ## Local platform patches and template files
 
@@ -66,7 +73,7 @@
   `Error: /api/club_core/public/<slug>/events/<event>/files/<id>` answers 404, log
   `"reason":"subject_projection_failed","msg":"Attachment owner access denied"`.
 
-## Open problems (need the owner)
+## Decisions (open problems at the stop, resolved with the recommended defaults)
 
 1. **Attachment reads (0.11.0 private-attachment parent authorization).** `readScoped` now runs a parent-entity check;
    a Vereino owner entity has no resolver and no platform ACL entry, so every non-superadmin read answers 403 and the
@@ -84,20 +91,60 @@
    `NOTIFICATIONS_EMAIL_FROM`, so "<club> via Vereino" (REQ-M03, `foundation/services/email-render.ts`) is lost in
    production. Tests capture e-mail before the adapter and do not show it.
 
-## Not done yet (next steps after the decisions)
+Resolution:
 
-- Fix 1–3 as decided; run the integration tests of the touched areas, `ISSUE-483`, `ENG-TEST-11`, `ISSUE-744`,
-  `ISSUE-738`, `TEST-2F01`, `ISSUE-1744`, `TEST-PR09`, `TEST-M07` (new platform tables vs `PLATFORM_CLUB_TABLES`),
-  the full suite and `browser-smoke`.
-- Remove the StepIndicator `aria-allowed-attr` axe baseline entry (fixed upstream, `data-orientation`).
-- Small: catch `isCredentialsUndecryptableError` in `payments/services/stripe-keys.ts`.
-- Docs: drop "integration credentials need re-entry" (`docs/ops/key-store.md`, `docs/compliance/key-inventory.md`;
-  fixed by #11818); `docs/ops/email.md` example sender.
-- Update `CONTRIBUTING.md` (versions, patch table), the engineering spec stack baseline with a changelog file, the
-  `.ai/upstream/` record statuses (fixed upstream: LookupSelect name, tabs props, tag contrast, Vault CAS create, key
-  rotation, encrypted writes without DEK, audit strip), new drafts (entity class name collision across modules; the
-  three behaviour changes above if the owner wants them reported), a lesson for the class-name collision.
-- Encryption guard removal (platform `OM_ENCRYPTION_UNAVAILABLE_POLICY=reject` now covers it) waits for
-  `TEST-K05` against the platform's 503; `stripForResources` exists
-  (`audit_logs/services/actionLogService.ts:1553`), adoption waits for #1664.
-- Operator follow-ups for the deploy: 0.11.0 migrations, `sync-maps` for the renamed consent map, search-token cutover.
+1. Every Vereino file read goes through `readOwnedFile` (`foundation/lib/owned-file.ts`, the platform's
+   `attachmentService.readScopedForOwner`) after the module's own authorization: the module's record names the
+   attachment, its owner, assignment and private partition, so a wrong id answers 404. The links to the generic
+   `/api/attachments/file|image` routes are replaced by module routes: `GET /api/club_core/files/{attachmentId}` (club and
+   section logos for any signed-in user, section materials and place files after the section or structure read check;
+   `club_core/services/staff-files.ts`) and `GET /api/activities/club-events/{id}/files/{fileId}/content` (now also the
+   poster and funder logos, with the event read check). Converted: `facilities` incident photos, `club_core` contracts,
+   public files and web app icons, `training` exercise, outline and library images, `activities` event files,
+   `people` person photos. Bank and person imports parse the upload and read no stored file.
+2. `metadata.features` removed from the 39 widgets on `vereino:club:*` spots; 31 already feature-check themselves
+   before their first read, the others are gated by their page or spot context. 0.10.1 never filtered them on `/club`
+   either. `AGENTS.md` and the lesson `club-spot-widgets-hide-themselves-when-refused` say so.
+3. The bare operator sender is accepted for this upgrade: `docs/ops/email.md` asks for a bare
+   `NOTIFICATIONS_EMAIL_FROM`, the boot check warns when it is not (with `RESEND_API_KEY`), and #1932 brings
+   "<club> via Vereino" back (upstream draft `2026-12-23-operator-sender-drops-display-name.md`).
+
+## Further changes after the decisions
+
+- Club export and deletion (`club_core/lib/club-offboarding.ts`) cover the 0.11.0 tables with a `tenant_id`:
+  `consent_subjects` (data, tenant or user), `consent_events` (data), `attachment_privacy_cleanups` (derived),
+  `search_token_backfill_state` (derived) and `search_tokens_v2` (derived, optional: it exists only during the
+  search-token cut-over of a database that already had tokens).
+- Axe baseline: the `StepIndicator` `aria-allowed-attr` entry removed (0.11.0 uses `data-orientation`).
+- Docs: `CONTRIBUTING.md` (versions, patch table), the engineering spec's stack baseline (changelog file
+  `2026-12-23-issue-1930-open-mercato-0-11-0.md`), `docs/ops/email.md`, `deploy.md`, `key-store.md`,
+  `docs/compliance/key-inventory.md` (integration credentials are re-sealed by rotation since 0.11.0).
+- `.ai/upstream/`: set to `fixed-upstream` with an *Upgrade check*: LookupSelect selection name, tabs rest props (the
+  Vereino workaround stays until checked in a browser), tag brand contrast (the AGENTS rule stays until axe confirms),
+  Vault CAS create; an *Upgrade check* added to key rotation, encrypted writes without a DEK (Vereino guard stays until
+  `TEST-K05` runs against the platform's 503) and audit rows (`ActionLogService.stripForResources` exists at
+  `audit_logs/services/actionLogService.ts:1553`; adoption is #1664). README: #10119 fixed in 0.11.0.
+- New drafts (owner approves filing): `2026-12-23-entity-class-name-collision-breaks-initialize.md`,
+  `2026-12-23-operator-sender-drops-display-name.md`. New lesson `entity-class-names-unique-across-platform-modules`.
+
+## Not done (deliberately)
+
+- `payments/services/stripe-keys.ts` does not catch the new `isCredentialsUndecryptableError`: no behaviour change
+  needed for the upgrade (the read still fails closed); adopting it is a new feature, out of the issue's scope.
+- `src/providers/kms.ts` of the template not adopted: it needs `@open-mercato/kms-driver-vault`, a new direct
+  dependency (Ask First); Vereino's own Vault key store keeps working.
+- Encryption guard removal waits for `TEST-K05`; `stripForResources` adoption is #1664.
+
+## Operator steps for the deploy
+
+1. Set `NOTIFICATIONS_EMAIL_FROM` to the bare `noreply@mail.vereino.org` before the deploy (every e-mail fails
+   otherwise; the app warns at start).
+2. The predeploy runs the 0.11.0 platform migrations (`auth` consent ledger and anonymization, `attachments` privacy
+   clean-up, `audit_logs` stripped-at, `query_index` compact search tokens) and `foundation encryption-keys sync-maps`,
+   which adds the encryption map of the renamed `people:person_consent_event`.
+3. A database that already has search tokens builds `search_tokens_v2` beside them and cuts over later (platform
+   upgrade check); nothing to do by hand.
+
+## Upgrade hours
+
+The run started at about 09:20 UTC on 2026-12-23 (agent time; see *Commands and results* for the end).

@@ -29,7 +29,7 @@ export function isPictureKind(kind: string): kind is ClubEventPictureKind {
 /** The attachment owner of a picture; the record is the picture's own id, the owner its only assignment (DD-I12). */
 export const CLUB_EVENT_PICTURE_OWNER_ENTITY = 'activities:club_event_picture'
 
-/** Attachment owner (the club event) and assignment (the file link); `readScoped` matches them exactly. */
+/** Attachment owner (the club event) and assignment (the file link); `readScopedForOwner` matches them exactly. */
 export const CLUB_EVENT_FILE_OWNER_ENTITY = 'activities:club_event'
 export const CLUB_EVENT_FILE_ASSIGNMENT = 'activities:club_event_file'
 /** The private partition of the platform `attachments` module. */
