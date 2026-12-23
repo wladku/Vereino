@@ -10,6 +10,7 @@ import { clearAuthTokenCache, getAuthToken } from '../_fixtures/auth'
 import { deleteOrganizationIfExists, deleteUserIfExists } from '@open-mercato/core/helpers/integration/authFixtures'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { APP_ROOT, call, createPerson, uniqueSuffix } from '../_fixtures/club'
+import { updateClubSettings } from '../_fixtures/members'
 import { getSettings, png, publicGet, publish, upload } from '../_fixtures/publication'
 import { decryptWithAesGcm } from '@open-mercato/shared/lib/encryption/aes'
 import { encryptionKeys, storedKey } from '../_fixtures/key-store'
@@ -270,6 +271,9 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     const password = `Vereino-${uniqueSuffix()}-Aa1!`
     const tokenA = await signIn(request, superToken, clubA, emailA, password)
     const personId = await createPerson(request, tokenA, { firstName: 'Zofia', lastName: 'Wiśniewska' })
+    // The organiser's legal form (#1896) travels with the settings row through the export and the restore.
+    const legalForm = await updateClubSettings(request, tokenA, { organiserLegalForm: 'foundation' })
+    expect(legalForm.status, JSON.stringify(legalForm.body)).toBe(200)
     const settings = await getSettings(request, tokenA)
     const logo = await upload(request, tokenA, '/api/club_core/logo', png([200, 30, 30]), {}, settings.updatedAt)
     expect(logo.status, JSON.stringify(logo.body)).toBe(200)
@@ -454,6 +458,10 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     // edited to make every role of the club a super administrator with the global and tenant-management grants; the
     // restore writes none of them (#806), and the administrator keeps the club's own features (checked below).
     const elevated = await tamperedArchive(archive, path.join(work, 'elevated.zip'), (entries) => {
+      const clubCore = entries['data/club_core.json'] as Record<string, Record<string, unknown>[]>
+      expect(clubCore.club_core_club_settings).toEqual([
+        expect.objectContaining({ organiser_legal_form: 'foundation' }),
+      ])
       const auth = entries['data/auth.json'] as Record<string, Record<string, unknown>[]>
       expect(auth.role_acls.length).toBeGreaterThan(0)
       for (const row of auth.role_acls) {
@@ -466,6 +474,14 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     expect(restored.output).toMatchObject({ status: 'restored', tenantId: clubA.tenantId, files: 1 })
     expect(await tenantlessPreferences(clubA.adminUserId)).toBe(1)
     expect(clubCli(['restore-club', '--in', archive]).output).toEqual({ status: 'refused', reason: 'tenant_exists' })
+    const restoredForm = await withClient(async (client) => {
+      const result = await client.query<{ organiser_legal_form: string | null }>(
+        `select organiser_legal_form from club_core_club_settings where tenant_id = $1`,
+        [clubA.tenantId],
+      )
+      return result.rows
+    })
+    expect(restoredForm).toEqual([{ organiser_legal_form: 'foundation' }])
     const grants = await withClient(async (client) => {
       const result = await client.query<{ is_super_admin: boolean; features_json: string[] | null }>(
         `select is_super_admin, features_json from role_acls where tenant_id = $1 and deleted_at is null

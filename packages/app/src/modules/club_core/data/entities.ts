@@ -76,6 +76,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'invitationReminderDays'
     | 'applicationInformation'
     | 'clubVocabulary'
+    | 'organiserLegalForm'
 
   @Property({ name: 'own_account_min_age', type: 'int', default: 16 })
   ownAccountMinAge: number = 16
@@ -188,6 +189,13 @@ export class ClubSettings extends ScopedEntityBase {
    */
   @Property({ name: 'club_vocabulary', type: 'text', nullable: true })
   clubVocabulary?: string | null
+
+  /**
+   * The legal form of the club's organiser (#1896): one of `ORGANISER_LEGAL_FORMS` of `lib/settings.ts`, checked by the
+   * settings library; null = not given. Stored and shown only.
+   */
+  @Property({ name: 'organiser_legal_form', type: 'text', nullable: true })
+  organiserLegalForm?: string | null
 
   /** Globally unique slug of the public pages `/p/{publicSlug}` (DD-23); null until the club chooses one. */
   @Property({ name: 'public_slug', type: 'text', nullable: true })
