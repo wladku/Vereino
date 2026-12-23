@@ -298,7 +298,7 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
                       toggle(row.personId, next === true)
                     }}
                   />
-                  <label htmlFor={checkboxId} className="min-w-0 flex-[1_1_10rem] break-words">
+                  <label htmlFor={checkboxId} className="min-w-0 grow basis-40 break-words">
                     {playerName(row, empty)}
                   </label>
                   <span className="text-muted-foreground text-sm" data-testid="club-session-squad-declaration">
