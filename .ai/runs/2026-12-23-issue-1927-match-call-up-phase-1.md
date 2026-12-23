@@ -31,7 +31,9 @@ On a match, sparring or tournament the coach ticks the players who play and send
 - `yarn generate`, `yarn db:generate` (second run: no changes), `yarn typecheck`, `yarn typecheck:qa`: pass.
 - jest `squads.test.ts` (17, 100 %), `data-export.test.ts` + `keep-lift-parties.test.ts` (19): pass.
 - `yarn test:integration:vereino --filter` TEST-SQ01, TEST-SQ02, TEST-SQ03, TEST-SQ04, TEST-SQ05, TEST-O04, ISSUE-628: all pass locally (SQ02 and O04 after the fixes above).
-- `yarn lessons:check`, `yarn spec-changelogs:check`: pass. `yarn verify` and `yarn guard`: see the PR.
+- `yarn verify`: first failed at `lint` (4 errors: setState in an effect in `MatchSquad`, a void arrow, a needless type argument, a number in a template literal), then at `route-isolation:check` (`a non-default expect must say why`), then at `glossary:check` (retired "zajęcia" and "sparring"; three error keys naming players without `__instruction`/`__classes` variants). All fixed; the resumed runs passed every step (`all 15 step(s) passed`).
+- After the fixes: TEST-SQ01 and TEST-O04 rerun and pass; regressions TEST-LF06 (lifts circle) and TEST-055 (called-up children) pass.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / deviations
 
