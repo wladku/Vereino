@@ -52,12 +52,7 @@ export {
 } from './services/accounts'
 export { isUnlinkedScope, scopeDenialCode, type ScopeDenialCode } from './lib/scope-denial'
 export { clubLabelOfHost } from './lib/identity'
-export {
-  OwnedFileReadUnavailableError,
-  readOwnedFile,
-  type OwnedFileRef,
-  type OwnedFileScope,
-} from './lib/owned-file'
+export { OwnedFileReadUnavailableError, readOwnedFile, type OwnedFileRef, type OwnedFileScope } from './lib/owned-file'
 export {
   clubDataContributor,
   clubDeleteBeyondTenantToken,

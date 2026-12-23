@@ -10,13 +10,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { notFound } from '@open-mercato/shared/lib/crud/errors'
-import {
-  assertInScope,
-  readOwnedFile,
-  scopeContract,
-  trustedScopeOf,
-  type OwnedFileRef,
-} from '@/modules/foundation'
+import { assertInScope, readOwnedFile, scopeContract, trustedScopeOf, type OwnedFileRef } from '@/modules/foundation'
 import { SECTION_READ_KINDS, STRUCTURE_READ_KINDS } from '../api/shared'
 import { ClubSettings, PlaceFile, Section, SectionMaterial } from '../data/entities'
 import {
