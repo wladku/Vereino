@@ -28,4 +28,10 @@
 
 - `yarn workspace @vereino/app exec jest src/modules/enrolment/lib src/modules/activities/lib/__tests__/public-schedule.test.ts` — 11 suites, 83 tests passed.
 - `yarn generate`, `yarn typecheck` — exit 0.
-- Gate and integration results: see below.
+- `yarn verify` — all 28 steps passed (lint 179 s, test 14 s, build 87 s).
+- `yarn test:integration:vereino --filter ISSUE-1448` (the class finder on the club page, the existing caller) — `1 passed (1.8m)`.
+- `yarn guard` — "No blocking findings".
+
+## Open problems / next steps
+
+- No consumer yet: the E59 municipality view (private repository) reads `enrolment.publicFinder.read`. No integration test covers `read` itself, because no route exposes it; the consumer's PR adds one.
