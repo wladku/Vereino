@@ -2,7 +2,8 @@
 // The joined counter on `/club/invitations` (family invitations after the import spec phase 2: REQ-FI04, DD-FI06, J-FI02;
 // #1847): above the pending list, the families of the caller's groups (or of `?groupId=`) by joined, invited, not
 // invited yet and no e-mail (`GET /api/people/invitations/summary`), four numbers in a 2×2 grid at 375 px, and one row
-// per group when there are several. Numbers are text, not buttons. Loading, empty and error with a retry.
+// per group when there are several. Numbers are text, not buttons. Loading, empty and error with a retry; the empty
+// state says that no participant is in the caller's groups yet, with one next step (#1900).
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -11,6 +12,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag, useClubVocabularyT, type StatusTagStatus } from '@vereino/ui'
 import { familiesJoinedTotals, type FamiliesJoinedRow } from '../../lib/families-joined'
+import { counterEmptyReason, type CounterEmptyReason } from '../../lib/invitation-empty-reasons'
 
 export const FAMILIES_SUMMARY_QUERY_KEY = 'people-invitations-summary'
 
@@ -37,6 +39,13 @@ const CELLS = [
   { key: 'noEmail', label: 'people.invitations.summary.noEmailLabel', status: 'error' },
 ] as const satisfies readonly { key: string; label: string; status: StatusTagStatus }[]
 
+const EMPTY_TEXTS = {
+  no_families: {
+    title: 'people.invitations.summary.emptyReason.noFamilies',
+    next: 'people.invitations.summary.emptyReason.noFamiliesNext',
+  },
+} as const satisfies Record<CounterEmptyReason, { title: string; next: string }>
+
 export function FamiliesJoinedCard({ groupId }: { groupId: string | null }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const query = useFamiliesSummary(groupId)
@@ -58,6 +67,7 @@ export function FamiliesJoinedCard({ groupId }: { groupId: string | null }) {
   }
   const rows = query.data
   const totals = familiesJoinedTotals(rows)
+  const emptyReason = counterEmptyReason(rows)
   return (
     <section
       className="bg-card flex flex-col gap-3 rounded-lg border p-4"
@@ -67,10 +77,15 @@ export function FamiliesJoinedCard({ groupId }: { groupId: string | null }) {
       <h2 id="families-joined-title" className="text-lg font-semibold">
         {t('people.invitations.summary.title')}
       </h2>
-      {totals.families === 0 ? (
-        <p className="text-muted-foreground text-sm" data-testid="club-invitations-summary-empty">
-          {t('people.invitations.summary.empty')}
-        </p>
+      {emptyReason ? (
+        <div
+          className="flex flex-col gap-1 text-sm"
+          data-testid="club-invitations-summary-empty"
+          data-reason={emptyReason}
+        >
+          <p className="font-medium">{t(EMPTY_TEXTS[emptyReason].title)}</p>
+          <p className="text-muted-foreground">{t(EMPTY_TEXTS[emptyReason].next)}</p>
+        </div>
       ) : (
         <>
           <p className="text-sm" data-testid="club-invitations-summary-joined-of">

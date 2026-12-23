@@ -110,6 +110,9 @@ const proxyClientMaxBodySize =
       1024,
   ) + MULTIPART_OVERHEAD_BYTES
 
+// Every path but `/embed` and the paths below it (`isEmbedPath` of `@vereino/core`); `/embedded` still matches.
+const FRAME_OPTIONS_SOURCE = '/:path((?!embed(?:/|$)).*)'
+
 const nextConfig: NextConfig & { agentRules?: boolean } = {
   distDir: '.mercato/next',
   // Mirror apps/mercato: scaffolded apps ship their own AGENTS.md/CLAUDE.md
@@ -204,10 +207,8 @@ const nextConfig: NextConfig & { agentRules?: boolean } = {
 
 function buildSecurityHeaders(options: SecurityHeadersOptions) {
     const originHeaderName = (process.env.CUSTOMER_DOMAIN_ORIGIN_HEADER ?? 'X-Open-Mercato-Origin').trim()
-    const globalFrameOptionsHeaders =
-      options.allowLoopbackFraming || options.extraFrameAncestorOrigins.length > 0
-        ? []
-        : [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]
+    // Loopback framing (dev server) and the 0.11.0 guided tour origins (`OM_GUIDED_TOUR_*`) may frame every page.
+    const frameableEverywhere = options.allowLoopbackFraming || options.extraFrameAncestorOrigins.length > 0
     return [
       {
         source: '/:path*',
@@ -215,11 +216,17 @@ function buildSecurityHeaders(options: SecurityHeadersOptions) {
           { key: 'Content-Security-Policy', value: contentSecurityPolicyFor(options) },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
-          ...globalFrameOptionsHeaders,
           { key: 'Permissions-Policy', value: permissionsPolicy },
           ...(isDevelopment ? [] : [{ key: 'Strict-Transport-Security', value: strictTransportSecurity }]),
         ],
       },
+      // Per-route framing seam (#1895): every path but the embeddable namespace `/embed` (`isEmbedPath` of
+      // `@vereino/core`) answers `SAMEORIGIN`. There `src/proxy.ts` decides per request: `SAMEORIGIN`, or no header and
+      // `frame-ancestors` listing the origins the declaring module allowed. The proxy cannot remove a header set here,
+      // so the namespace is left out of this rule; the proxy sends `SAMEORIGIN` on every page it answers.
+      ...(frameableEverywhere
+        ? []
+        : [{ source: FRAME_OPTIONS_SOURCE, headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] }]),
       ...AUTHENTICATED_REQUEST_MARKERS.map((marker) => ({
         source: '/api/:path*',
         has: [marker],

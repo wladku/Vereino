@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type ConsoleMessage, type Response } from '@playwright/test'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { ensureDefaultPolicies } from '../_fixtures/attendance'
 import { createClub } from '../_fixtures/club'
@@ -28,7 +28,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // confirmed yet instead of "every present child has a lift" (#974). A guardian is refused (403). The coach's and the coordinator's session pages
 // show the Transport section at 375 px in en and pl (the club default locale), light and dark, axe-clean, without overflow.
 // A lifts write on the coach's session page (accepting a request, withdrawing an offer) refreshes the Transport section
-// without a reload (#978).
+// without a reload (#978). Neither staff session page receives a 4xx or logs a console error, and the coordinator,
+// who is not eligible on the session, gets no "Lifts" section and makes no lifts read (#1908).
 test.describe.configure({ timeout: 600_000 })
 
 test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian is refused', async ({
@@ -153,10 +154,32 @@ test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian 
         await page
           .context()
           .addCookies([{ name: 'locale', value: locale, url: process.env.BASE_URL || 'http://localhost:3000' }])
+        // #1908: the session page makes no call the reader would be refused and logs no console error; the
+        // coordinator (not eligible on the session) gets no "Lifts" section and no `GET /api/lifts/occurrences/{id}`.
+        const origin = new URL(process.env.BASE_URL || 'http://localhost:3000').origin
+        const refusals: string[] = []
+        const consoleErrors: string[] = []
+        const onResponse = (response: Response) => {
+          const url = new URL(response.url())
+          if (url.origin !== origin || response.status() < 400 || response.status() >= 500) return
+          refusals.push(`${response.request().method()} ${url.pathname} ${String(response.status())}`)
+        }
+        const onConsole = (message: ConsoleMessage) => {
+          if (message.type() === 'error') consoleErrors.push(message.text())
+        }
+        page.on('response', onResponse)
+        page.on('console', onConsole)
         await page.goto(`/club/occurrences/${occurrence}${staff.query}`)
         await expect(page.locator('html')).toHaveAttribute('lang', locale)
         const section = page.getByTestId('lifts-transport')
         await expect(section).toBeVisible()
+        await page.waitForLoadState('networkidle')
+        page.off('response', onResponse)
+        page.off('console', onConsole)
+        expect(refusals).toEqual([])
+        expect(consoleErrors).toEqual([])
+        if (staff.member === lifts.coordinator) await expect(page.getByTestId('lifts-section')).toHaveCount(0)
+        else await expect(page.getByTestId('lifts-section')).toBeVisible()
         await expect(section).toContainText(uiTextIn(locale, 'lifts.transport.help'))
         await expect(section.getByRole('heading', { level: 2 })).toHaveText(
           uiText('lifts.transport.title', { exact: true }),

@@ -35,6 +35,7 @@ import {
   formatClockTime,
   formatDayHeading,
   formatTimeRange,
+  MemberNotFound,
   MemberSkeleton,
   memberStaffScopes,
   Notice,
@@ -86,9 +87,10 @@ type Perspective = 'self' | 'guardian'
 const OCCURRENCE_SECTIONS_SPOT = 'vereino:club:occurrence:sections'
 /**
  * The member spot of the session page (parent lifts spec M-P1, Q-LF12; #922): rendered for every reader (member and
- * staff views), above the staff spot, with the session, the reader's perspectives and `liftsEnabled` (the club switch
- * from the profile, so the lifts widget makes no call that answers 404 while lifts are off). A widget renders nothing
- * when its feature does not apply.
+ * staff views), above the staff spot, with the session, the reader's perspectives, `memberSession` (the member read
+ * found the session: the reader or a ward is on it; #1908) and `liftsEnabled` (the club switch from the profile), so
+ * the lifts widget makes no call that answers 404 while lifts are off or for a reader who is not eligible on the
+ * session (a coordinator). A widget renders nothing when its feature does not apply.
  */
 const OCCURRENCE_MEMBER_SECTIONS_SPOT = 'vereino:club:occurrence:member-sections'
 
@@ -323,14 +325,14 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
   }
   if (view.kind === 'not_found' || view.kind === 'not_yours') {
     return (
-      <>
-        {back}
-        <Alert style="light" status="warning" data-testid="club-session-missing">
-          <p className="max-w-prose">
-            {t(view.kind === 'not_yours' ? 'activities.club.session.notYours' : 'activities.club.session.notFound')}
-          </p>
-        </Alert>
-      </>
+      <MemberNotFound
+        back={back}
+        title={t(
+          view.kind === 'not_yours' ? 'activities.club.session.notYoursTitle' : 'activities.club.session.notFoundTitle',
+        )}
+        message={t(view.kind === 'not_yours' ? 'activities.club.session.notYours' : 'activities.club.session.notFound')}
+        data-testid="club-session-missing"
+      />
     )
   }
   const memberEntry = query.data?.status === 'ok' ? query.data.entry : null
@@ -531,6 +533,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
             endAt: occurrence.endAt,
           },
           as: memberRead ? as : null,
+          memberSession: memberEntry !== null,
           staffAs: coachEntry ? staffAs : null,
           liftsEnabled: profile.club.liftsEnabled === true,
         }}

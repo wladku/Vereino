@@ -5,7 +5,8 @@
 // status with the buttons the session's kind offers ("Report absence" for an absence-only kind, "Attending / Not
 // attending" for a confirm kind), so a declaration takes two taps; the badges "declarations closed" and "cancelled:
 // {reason}"; and — for a guardian — the wards' declarations waiting for a decision in the next two weeks, with their
-// date and time. With nothing today or tomorrow the tile names the next session; a failed read offers "Try again". The
+// date and time. Each person with nothing today or tomorrow gets their next session (date, time, place; #1901), or one
+// sentence says nothing is planned in the two weeks read; a failed read offers "Try again". The
 // attendance tile renders only when something waits (no empty placeholders). The header's acting context (E06-S19 #101)
 // narrows both to one ward or the member's own sessions. A person who coaches also gets "My sessions today and
 // tomorrow" (E06-S15 #97): each session leads to its page as the coach, with an "Attendance list" button and a "Needs a
@@ -44,6 +45,7 @@ import {
   formatClockTime,
   formatTimeRange,
   memberSideScope,
+  type MemberCalendarScope,
   MemberSkeleton,
   StatusTag,
   useMemberContext,
@@ -105,8 +107,6 @@ const LINK_CLASS =
 const PENDING_WINDOW_DAYS = 13
 /** How far back the coach tile looks for unsettled sessions (the same two weeks the pending decisions cover). */
 const UNSETTLED_WINDOW_DAYS = 13
-/** Beyond this many days a weekday alone is ambiguous, so the next session also names its date. */
-const WEEK_AHEAD_DAYS = 6
 
 function entryLine(entry: CalendarEntry, guardian: boolean): string {
   const names = guardian ? entry.persons.map((person) => person.firstName).join(', ') : ''
@@ -132,6 +132,66 @@ function SessionWhen({ entry, today, timeZone }: { entry: CalendarEntry; today: 
       ) : null}
       {formatTimeRange(new Date(occurrence.startAt), new Date(occurrence.endAt), locale, timeZone)}
     </span>
+  )
+}
+
+/**
+ * "Next session" (#1901): for each person with nothing today or tomorrow, their next session in the two weeks the tile
+ * read — date and time, the ward's name for a guardian, the activity, group and place — linking to its session page.
+ * Renders nothing when there is none (the tile's sentence then says so).
+ */
+function NextSessions({
+  entries,
+  guardian,
+  scope,
+  timeZone,
+}: {
+  entries: CalendarEntry[]
+  guardian: boolean
+  scope: MemberCalendarScope
+  timeZone: string
+}) {
+  const t = useT()
+  const locale = useLocale()
+  if (entries.length === 0) return null
+  return (
+    <section aria-labelledby="club-today-next-title" className="flex flex-col gap-1" data-testid="club-today-next">
+      <h3 id="club-today-next-title" className="text-sm font-medium">
+        {t('activities.club.today.nextSession')}
+      </h3>
+      <ul className="flex flex-col">
+        {entries.map((entry) => {
+          const { occurrence } = entry
+          // #1907: the group only when the title does not name it; this row has no SessionCardFacts, so the section stays.
+          const groupLine = [sessionGroupLine(occurrence.activityName, occurrence.groupName), occurrence.sectionName]
+            .filter(Boolean)
+            .join(' · ')
+          const day = weekdayAndTime(new Date(occurrence.startAt), locale, timeZone, true).day
+          return (
+            <li key={occurrence.id} className={ROW_CLASS} data-occurrence-id={occurrence.id}>
+              <Link
+                href={sessionHref(occurrence.id, scope.as, scope.personId)}
+                className={LINK_CLASS}
+                data-testid="club-today-next-session"
+              >
+                <span className="text-sm font-medium">
+                  {day}
+                  {', '}
+                  {formatTimeRange(new Date(occurrence.startAt), new Date(occurrence.endAt), locale, timeZone)}
+                </span>
+                <span className="text-sm">{entryLine(entry, guardian)}</span>
+                {groupLine ? <span className="text-muted-foreground text-xs">{groupLine}</span> : null}
+                {occurrence.placeName ? (
+                  <span className="text-muted-foreground text-xs" data-testid="club-today-next-place">
+                    {occurrence.placeName}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -466,97 +526,88 @@ export default function ClubTodayTilesWidget({
       </div>
     )
   } else if (soon.length === 0) {
-    const nextAt = next
-      ? weekdayAndTime(
-          new Date(next.occurrence.startAt),
-          locale,
-          timeZone,
-          next.occurrence.occurrenceDate > addCalendarDays(today, WEEK_AHEAD_DAYS),
-        )
-      : null
     calendarBody = (
       <>
+        {/* #1901: with nothing in the two weeks the tile reads, one sentence says so instead of only "today or tomorrow". */}
         <p className="text-muted-foreground text-sm" data-testid="club-today-empty">
-          {next && nextAt
-            ? t('activities.club.today.emptyNext', {
-                day: nextAt.day,
-                time: nextAt.time,
-                section: next.occurrence.sectionName ?? next.occurrence.activityName ?? next.occurrence.groupName ?? '',
-              })
-            : t('activities.club.today.empty')}
+          {next.length > 0 ? t('activities.club.today.empty') : t('activities.club.today.nothingPlanned')}
         </p>
+        <NextSessions entries={next} guardian={guardian} scope={scope} timeZone={timeZone} />
         {/* #1803: a staff user who leads no group reads only their own sessions here, not the club's. */}
         {staffWithoutGroup(profile?.contexts ?? []) ? <NoGroupNotice testId="club-today-no-group" muted /> : null}
       </>
     )
   } else {
     calendarBody = (
-      <ul className="flex flex-col">
-        {soon.map((entry) => {
-          const { occurrence } = entry
-          const notice = todayEntryNotice(entry)
-          const named = guardian || entry.persons.length > 1
-          // #1907: the group only when the title does not name it; the section stays with its dot in SessionCardFacts.
-          const groupLine = sessionGroupLine(occurrence.activityName, occurrence.groupName)
-          return (
-            <li
-              key={occurrence.id}
-              className={ROW_CLASS}
-              data-testid="club-today-card"
-              data-occurrence-id={occurrence.id}
-            >
-              <Link
-                href={sessionHref(occurrence.id, scope.as, scope.personId)}
-                className={LINK_CLASS}
-                data-testid="club-today-session"
+      <>
+        <ul className="flex flex-col">
+          {soon.map((entry) => {
+            const { occurrence } = entry
+            const notice = todayEntryNotice(entry)
+            const named = guardian || entry.persons.length > 1
+            // #1907: the group only when the title does not name it; the section stays with its dot in SessionCardFacts.
+            const groupLine = sessionGroupLine(occurrence.activityName, occurrence.groupName)
+            return (
+              <li
+                key={occurrence.id}
+                className={ROW_CLASS}
+                data-testid="club-today-card"
+                data-occurrence-id={occurrence.id}
               >
-                <SessionWhen entry={entry} today={today} timeZone={timeZone} />
-                <span className="text-sm">{entryLine(entry, guardian)}</span>
-                {groupLine ? <span className="text-muted-foreground text-xs">{groupLine}</span> : null}
-                {occurrence.placeName ? (
-                  <span className="text-muted-foreground text-xs">{occurrence.placeName}</span>
-                ) : null}
-              </Link>
-              {/* REQ-A13 (M-02): the type, the section's dot, the map of an away venue, the substitute. */}
-              <SessionCardFacts occurrence={occurrence} sectionIds={soon.map((item) => item.occurrence.sectionId)} />
-              {/* REQ-A07 (M-02): "Confirm by …", then "Deadline passed …" with the hint to write to the coach. */}
-              {deadlineNotes(entry, scope.as, t, (at) => formatDeadline(at, locale, timeZone)).map((note) => (
-                <p
-                  key={note.id}
-                  className={note.tone === 'warning' ? 'px-2 text-sm font-semibold' : 'px-2 text-sm'}
-                  data-testid={`club-today-${note.id}`}
+                <Link
+                  href={sessionHref(occurrence.id, scope.as, scope.personId)}
+                  className={LINK_CLASS}
+                  data-testid="club-today-session"
                 >
-                  {note.text}
-                </p>
-              ))}
-              {notice ? (
-                <span className="px-2" data-testid="club-today-notice" data-notice={notice.kind}>
-                  <StatusTag status={notice.kind === 'cancelled' ? 'canceled' : 'closed'}>
-                    {notice.kind === 'closed'
-                      ? t('activities.club.today.closed')
-                      : notice.reason
-                        ? t('activities.club.today.cancelledReason', { reason: notice.reason })
-                        : t('activities.occurrences.status.cancelled')}
-                  </StatusTag>
-                </span>
-              ) : null}
-              {occurrence.status === 'cancelled'
-                ? null
-                : entry.persons.map((target) => (
-                    <PersonDeclaration
-                      key={target.personId}
-                      entry={entry}
-                      person={target}
-                      as={scope.as}
-                      named={named}
-                      busy={busy}
-                      onDeclare={(chosen, declared) => void declare(entry, chosen, declared)}
-                    />
-                  ))}
-            </li>
-          )
-        })}
-      </ul>
+                  <SessionWhen entry={entry} today={today} timeZone={timeZone} />
+                  <span className="text-sm">{entryLine(entry, guardian)}</span>
+                  {groupLine ? <span className="text-muted-foreground text-xs">{groupLine}</span> : null}
+                  {occurrence.placeName ? (
+                    <span className="text-muted-foreground text-xs">{occurrence.placeName}</span>
+                  ) : null}
+                </Link>
+                {/* REQ-A13 (M-02): the type, the section's dot, the map of an away venue, the substitute. */}
+                <SessionCardFacts occurrence={occurrence} sectionIds={soon.map((item) => item.occurrence.sectionId)} />
+                {/* REQ-A07 (M-02): "Confirm by …", then "Deadline passed …" with the hint to write to the coach. */}
+                {deadlineNotes(entry, scope.as, t, (at) => formatDeadline(at, locale, timeZone)).map((note) => (
+                  <p
+                    key={note.id}
+                    className={note.tone === 'warning' ? 'px-2 text-sm font-semibold' : 'px-2 text-sm'}
+                    data-testid={`club-today-${note.id}`}
+                  >
+                    {note.text}
+                  </p>
+                ))}
+                {notice ? (
+                  <span className="px-2" data-testid="club-today-notice" data-notice={notice.kind}>
+                    <StatusTag status={notice.kind === 'cancelled' ? 'canceled' : 'closed'}>
+                      {notice.kind === 'closed'
+                        ? t('activities.club.today.closed')
+                        : notice.reason
+                          ? t('activities.club.today.cancelledReason', { reason: notice.reason })
+                          : t('activities.occurrences.status.cancelled')}
+                    </StatusTag>
+                  </span>
+                ) : null}
+                {occurrence.status === 'cancelled'
+                  ? null
+                  : entry.persons.map((target) => (
+                      <PersonDeclaration
+                        key={target.personId}
+                        entry={entry}
+                        person={target}
+                        as={scope.as}
+                        named={named}
+                        busy={busy}
+                        onDeclare={(chosen, declared) => void declare(entry, chosen, declared)}
+                      />
+                    ))}
+              </li>
+            )
+          })}
+        </ul>
+        <NextSessions entries={next} guardian={guardian} scope={scope} timeZone={timeZone} />
+      </>
     )
   }
 
