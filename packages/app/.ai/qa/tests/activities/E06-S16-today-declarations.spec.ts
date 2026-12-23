@@ -8,7 +8,7 @@ import { signInBrowser } from '../_fixtures/club-structure'
 import { uiText } from '../_fixtures/ui-text'
 
 // Issue #98, E06-S16 (club spec `/club` *Behavior*, README M-02; REQ-006, REQ-007, TEST-014): a guardian on a phone
-// declares straight from Today. With nothing today or tomorrow the calendar tile names the next session; a failed
+// declares straight from Today. With nothing today or tomorrow the calendar tile names the ward's next session; a failed
 // calendar or unread-count read shows its tile's error with "Try again" while the other tiles keep working. A card shows
 // the group, section and place and, per ward, the status with the buttons of the session's kind: "Report absence" on a
 // training (absence-only) saves without leaving `/club` and names the ward in the toast; a match (confirm) offers
@@ -30,13 +30,13 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** "Next session: Thu 16:00 Basen" in either locale, for a club-zone date. */
-function nextSessionText(date: string, time: string, section: string): RegExp {
+/** "Thu, Nov 7" (en) or "czw., 7 lis" (pl): the date of the next-session row (#1901), for a club-zone date. */
+function nextSessionDay(date: string): RegExp {
   const day = (locale: string) =>
-    new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
-  return new RegExp(
-    `Next session: ${escape(`${day('en')} ${time} ${section}`)}|Najbliższy termin: ${escape(`${day('pl')} ${time} ${section}`)}`,
-  )
+    new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+      new Date(`${date}T12:00:00Z`),
+    )
+  return new RegExp(`${escape(day('en'))}|${escape(day('pl'))}`)
 }
 
 function card(page: Page, title: string) {
@@ -69,10 +69,19 @@ test('E06-S16 a guardian declares from Today: next session, per-tile retry, repo
     await prepareForAccessibilityScan(page)
     await page.setViewportSize({ width: 375, height: 812 })
 
-    // Nothing today or tomorrow: the tile names the next session (weekday, time, section) and keeps the calendar link.
+    // Nothing today or tomorrow: the tile says so and names the ward's next session (date, time, ward, activity, place;
+    // #1901) and keeps the calendar link.
     await page.goto('/club')
     const calendarTile = page.getByTestId('club-tile-calendar')
-    await expect(calendarTile.getByTestId('club-today-empty')).toHaveText(nextSessionText(later, '16:00', 'Basen'))
+    await expect(calendarTile.getByTestId('club-today-empty')).toHaveText(
+      uiText('activities.club.today.empty', { exact: true }),
+    )
+    const nextSession = calendarTile.getByTestId('club-today-next-session')
+    await expect(nextSession).toHaveCount(1)
+    await expect(nextSession).toContainText(nextSessionDay(later))
+    await expect(nextSession).toContainText('16:00')
+    await expect(nextSession).toContainText(`${family.younger.firstName} · Basen dodatkowy`)
+    await expect(nextSession).toContainText('Pływalnia miejska')
     // E20-S14 (#493): the link sits in the Calendar tile's header, next to its title.
     await expect(
       page

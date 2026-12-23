@@ -12,11 +12,6 @@
       "reason": "Glossary rule 1 keeps \"zajęcia\" in the mockup's everyday phrases on Today (m.screenToday.noClassesToday, noClassesTomorrow, nothingToday: \"Dziś bez zajęć.\")."
     },
     {
-      "key": "activities.club.today.emptyNext",
-      "pattern": "zaję(?:cia|ć|ciach|ciom|ciami)(?!\\p{L})",
-      "reason": "Glossary rule 1 keeps \"zajęcia\" in the mockup's everyday phrases on Today (m.screenToday.noClassesToday, noClassesTomorrow, nothingToday: \"Dziś bez zajęć.\")."
-    },
-    {
       "key": "facilities.axis.legend.session",
       "pattern": "zaję(?:cia|ć|ciach|ciom|ciami)(?!\\p{L})",
       "reason": "Glossary rule 1 keeps \"zajęcia\" in the calendar legend (mockup ui.timeline.legendSessions: \"zajęcia\")."
