@@ -121,7 +121,17 @@ function PersonDeclaration({
   return (
     <li className="bg-card flex flex-col gap-3 rounded-lg border p-4" data-testid="club-session-person">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">{fullName(person)}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="font-semibold">{fullName(person)}</span>
+          {/* Match call-up (#1927, REQ-SQ02): the own child's status once a squad was sent; none while cancelled. */}
+          {!cancelled && typeof person.calledUp === 'boolean' ? (
+            <span data-testid="club-session-called-up" data-called-up={person.calledUp ? 'true' : 'false'}>
+              <StatusTag status={person.calledUp ? 'success' : 'neutral'}>
+                {t(person.calledUp ? 'activities.club.squad.calledUp' : 'activities.club.squad.notCalledUp')}
+              </StatusTag>
+            </span>
+          ) : null}
+        </span>
         <span data-testid="club-session-declaration" data-cancelled={cancelled ? 'true' : undefined}>
           {cancelled ? (
             <StatusTag status="neutral">{t('activities.occurrences.status.cancelled')}</StatusTag>
