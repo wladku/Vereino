@@ -72,6 +72,24 @@
   `Ambiguous query-index entity metadata: auth:consent_event`; run 3 starts and fails:
   `Error: /api/club_core/public/<slug>/events/<event>/files/<id>` answers 404, log
   `"reason":"subject_projection_failed","msg":"Attachment owner access denied"`.
+- Final gate on the branch tip: `yarn install --immutable` ok; `yarn verify` green (on the way: two lint errors in
+  test files, five unformatted files, and a `jest.fn` typing the build's typecheck refused; each fixed).
+- `yarn guard`: 30 blocking `new-lock-package` findings, all transitive packages of the `@open-mercato/*` 0.11.0 bump
+  (`@node-rs/argon2*`, `@open-mercato/cache-provider-*`, `kms-driver-vault`, `queue-provider-*`,
+  `rate-limit-provider-*`, `search-token-provider-postgres`, `@radix-ui/react-dropdown-menu`, `react-menu`, `utils`,
+  `hucre`); 4 warnings (agent rule files). No direct dependency was added; the owner decides `guard-approved` on the PR.
+- Browser smoke (`yarn test:integration:vereino:start` + `login-smoke.mjs`, agent-browser v0.38.2 as in CI): signed in
+  and reached `/backend`; the footer shows `Version 0.11.0`. Chromium needs a short `TMPDIR` (the cezar temp path is
+  too long for its singleton socket).
+- Integration, after the decisions (`yarn test:integration:vereino --filter <ID>`, one id per run), all passed:
+  ISSUE-483, E02-S03, TEST-GA02, TEST-F11, TEST-I05, TEST-I07, TEST-026, E31-S01, TEST-OA05, TEST-OA04, TEST-L18,
+  E02-S05, TEST-EX06, TEST-EX12, ENG-TEST-11, TEST-2F01, TEST-040, TEST-PR09, ISSUE-744, ISSUE-738, E07-S08, TEST-U08,
+  TEST-T08, E06-S22, TEST-M07, ISSUE-628 (8.6 min), ISSUE-1646, ISSUE-1471, TEST-G06, ISSUE-1410, ISSUE-1860,
+  ISSUE-1744. Failures on the way (each fixed, see *Further changes*): TEST-040 (logo URL and `next/image`),
+  ISSUE-628 (`400 unregistered_translation_entity`, then 187 problems, all 429), ISSUE-744 (`403 {"error":"Forbidden"}`),
+  ISSUE-738 (6th sign-in refused), TEST-PR09 (uncovered `scheduled_job_occurrences`, `system_email_deliveries`),
+  TEST-M07 (`delete-club` exit 1), ISSUE-1744 (`req.nextUrl` undefined; `Attachment access registry is invalid`;
+  an extra `undefined` tenant in the `acl-deny status` lines).
 
 ## Decisions (open problems at the stop, resolved with the recommended defaults)
 
@@ -132,6 +150,12 @@ Resolution:
   translation probes use a club's dictionary entry, because 0.11.0 translates only registered entity types and
   answers 404 for a record outside the caller's scope (stricter than before); TEST-040, TEST-U08 and TEST-T08 assert
   the module file routes.
+- QA probes that load the generated registries in plain Node import `_fixtures/app-boot-hooks.mjs` first: the 0.11.0
+  bootstrap registry reaches `next/navigation` and `@vereino/ui` TSX sources, which plain Node cannot load (the probe
+  then logged `Failed to load generated registry` and every attachment access check failed). The tenant deny probe also
+  drops the platform's log records from a command's stdout: 0.11.0's pino logger writes JSON to stdout unless
+  `OM_LOG_DESTINATION=stderr`, so a script that parses a `yarn mercato` command's JSON lines must skip records with
+  `level`, `time` and `msg` or set that variable.
 - Axe baseline: the `StepIndicator` `aria-allowed-attr` entry removed (0.11.0 uses `data-orientation`).
 - Docs: `CONTRIBUTING.md` (versions, patch table), the engineering spec's stack baseline (changelog file
   `2026-12-23-issue-1930-open-mercato-0-11-0.md`), `docs/ops/email.md`, `deploy.md`, `key-store.md`,
@@ -164,4 +188,5 @@ Resolution:
 
 ## Upgrade hours
 
-The run started at about 09:20 UTC on 2026-12-23 (agent time; see *Commands and results* for the end).
+The run started at about 09:20 UTC on 2026-12-23 and ended at about 14:35 UTC the same day (agent time, including the
+stop for the owner decisions and the integration runs).
