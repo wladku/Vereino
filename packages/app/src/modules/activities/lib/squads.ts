@@ -1,6 +1,9 @@
-// The match call-up's pure rules (match call-up spec `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`, *Domain
-// Vocabulary and Business Rules*, DD-SQ04, DD-SQ06; phase 1, #1927): which sessions take a squad, the change window,
-// the size and candidate checks of a send, the added/removed diff and the "called up" status of a person.
+// The match call-up's pure rules (match call-up spec `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`,
+// *Domain Vocabulary and Business Rules*, DD-SQ04, DD-SQ06; phase 1, #1927): which sessions take a squad, the change
+// window, the size and candidate checks of a send, the added/removed diff and the "called up" status of a person; and
+// (phase 2, #1928) the call-up notices of a send with their push allow-list entries.
+
+import type { RegisteredAllowListEntry } from '../../web_push/lib/categories'
 
 /** The activity types played with a squad (Q-SQ05): a match, a sparring and a tournament. */
 export const SQUAD_ACTIVITY_TYPES: readonly string[] = ['match', 'sparring', 'tournament']
@@ -109,10 +112,10 @@ export function squadNotices(added: readonly string[], removed: readonly string[
   const calledUp = uniqueIds(added)
   const taken = new Set(calledUp)
   return [
-    ...calledUp.map((personId) => ({ personId, type: CALLED_UP_TYPE as SquadNoticeType })),
+    ...calledUp.map((personId) => ({ personId, type: CALLED_UP_TYPE })),
     ...uniqueIds(removed)
       .filter((personId) => !taken.has(personId))
-      .map((personId) => ({ personId, type: CALL_UP_WITHDRAWN_TYPE as SquadNoticeType })),
+      .map((personId) => ({ personId, type: CALL_UP_WITHDRAWN_TYPE })),
   ]
 }
 
@@ -139,12 +142,16 @@ export const SQUAD_PUSH_ENTRIES = [
   {
     type: CALL_UP_WITHDRAWN_TYPE,
     category: 'attendance',
-    template: { key: 'activities.push.callUpWithdrawn', title: 'No longer called up', body: '{firstName} · {date} {time}' },
+    template: {
+      key: 'activities.push.callUpWithdrawn',
+      title: 'No longer called up',
+      body: '{firstName} · {date} {time}',
+    },
     params: ['firstName', 'date', 'time'],
     sessionChange: false,
     topic: 'session',
   },
-] as const
+] as const satisfies readonly RegisteredAllowListEntry[]
 
 /** The DI token `web_push` reads a registered allow-list entry from (`web_push/lib/categories.ts` `pushAllowListToken`). */
 export function squadPushToken(type: SquadNoticeType): string {

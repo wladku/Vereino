@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@jest/globals'
-import { pushAllowListToken, registeredEntryProblem } from '../../../web_push/lib/categories'
 import {
   CALLED_UP_TYPE,
   CALL_UP_WITHDRAWN_TYPE,
@@ -151,12 +150,18 @@ describe('squadNoticeKey', () => {
 })
 
 describe('SQUAD_PUSH_ENTRIES', () => {
-  it('are valid push allow-list entries of the attendance category under web_push tokens', () => {
+  it('are attendance entries whose texts read only their own, non-personal parameters', () => {
     expect(SQUAD_PUSH_ENTRIES.map((entry) => entry.type)).toEqual([CALLED_UP_TYPE, CALL_UP_WITHDRAWN_TYPE])
     for (const entry of SQUAD_PUSH_ENTRIES) {
-      expect(registeredEntryProblem(entry)).toBeNull()
       expect(entry.category).toBe('attendance')
-      expect(squadPushToken(entry.type)).toBe(pushAllowListToken(entry.type))
+      expect(entry.template.key.startsWith('activities.push.')).toBe(true)
+      expect(entry.params).not.toEqual(expect.arrayContaining(['name', 'lastName', 'reason', 'note']))
+      for (const text of [entry.template.title, entry.template.body]) {
+        const placeholders = [...text.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1])
+        expect(entry.params).toEqual(expect.arrayContaining(placeholders))
+      }
+      // `web_push`'s registration token (`pushAllowListToken`).
+      expect(squadPushToken(entry.type)).toBe(`web_push.allowList.${entry.type}`)
     }
   })
 })

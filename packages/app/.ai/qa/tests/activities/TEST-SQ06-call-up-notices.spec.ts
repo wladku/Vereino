@@ -111,9 +111,9 @@ test('TEST-SQ06 families get one call-up notice per child and send, by push in t
     await expect.poll(async () => (await notices(anna.token, CALLED_UP)).length, { timeout: 60_000 }).toBe(3)
     expect(firstNames(await notices(anna.token, CALLED_UP))).toEqual(['Kuba', 'Ola', 'Zosia'])
     expect(firstNames(await notices(anna.token, WITHDRAWN))).toEqual(['Ola'])
-    await expect.poll(async () => firstNames(await notices(piotr.token, CALLED_UP)), { timeout: 60_000 }).toEqual([
-      'Zosia',
-    ])
+    await expect
+      .poll(async () => firstNames(await notices(piotr.token, CALLED_UP)), { timeout: 60_000 })
+      .toEqual(['Zosia'])
     expect(await notices(piotr.token, WITHDRAWN)).toHaveLength(0)
 
     await expect.poll(() => attendancePushes(annaPhone).length, { timeout: 90_000 }).toBe(4)
