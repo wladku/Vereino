@@ -8,11 +8,15 @@
 // `POST /api/activities/fixtures/commit`. A 409 (stale or conflict) keeps the file and offers "Check again". The teams
 // come from `GET /api/groups/groups` (the caller's scope, `team` groups only); the places from the event form's options.
 // One card per row; from `md` up the card lays its cells out as a table row. States: loading, no team, file problems
-// in `ErrorSummary`, provider failure, conflict banner, success summary.
+// in `ErrorSummary`, provider failure, conflict banner, success summary. Phase 2 (#1870; REQ-FI07): "Undo last import"
+// on the success summary and in the team's history line (`GET /api/activities/fixtures/commit?groupId=`, the caller's
+// own last import that can still be undone); the undo sends `{ undoToken }` to the commit route, and a 409
+// `fixture_undo_blocked` says why nothing changed.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
+import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Alert } from '@open-mercato/ui/primitives/alert'
@@ -95,6 +99,15 @@ type CommitAnswer = {
   updated: number
   moved: number
   opponentsCreated: number
+  undoToken: string | null
+}
+type LastImport = {
+  at: string
+  created: number
+  adopted: number
+  updated: number
+  moved: number
+  undoToken: string
 }
 type ApiError = { error?: string; code?: string; problem?: string; columns?: string[] }
 
@@ -136,6 +149,21 @@ function usePlaces() {
       const call = await apiCall<{ places?: PlaceOption[] }>('/api/activities/events/options', OWN_FORBIDDEN_STATE)
       if (!call.ok || !call.result) return []
       return (call.result.places ?? []).filter((place) => !place.isExternal)
+    },
+  })
+}
+
+/** The caller's last import of the team that can still be undone (the history line); null when none or refused. */
+function useLastImport(groupId: string | null) {
+  return useQuery({
+    queryKey: ['activities-fixtures-last-import', groupId],
+    enabled: Boolean(groupId),
+    queryFn: async (): Promise<LastImport | null> => {
+      const call = await apiCall<{ lastImport?: LastImport | null }>(
+        `/api/activities/fixtures/commit?groupId=${encodeURIComponent(String(groupId))}`,
+        OWN_FORBIDDEN_STATE,
+      )
+      return call.ok ? (call.result?.lastImport ?? null) : null
     },
   })
 }
@@ -256,6 +284,34 @@ function FixtureImport({ t }: { t: Translate }) {
   const items = teams.data
   // A `?groupId=` outside the list (another section's team, another club's id) selects nothing, never another team.
   const selected = groupId ? items?.find((team) => team.id === groupId) : items?.[0]
+  const lastImport = useLastImport(selected?.id ?? null)
+  const [undoProblem, setUndoProblem] = React.useState<string | null>(null)
+
+  const undo = async (undoToken: string) => {
+    setBusy(true)
+    setUndoProblem(null)
+    try {
+      const call = await apiCall<ApiError>('/api/activities/fixtures/commit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ undoToken }),
+      })
+      if (call.ok) {
+        setDone(null)
+        flash(t('activities.fixtures.undo.done'), 'success')
+      } else {
+        const code = (call.result ?? {}).code
+        setUndoProblem(
+          code === 'fixture_undo_blocked'
+            ? t('activities.fixtures.undo.blocked')
+            : t('activities.fixtures.undo.failed'),
+        )
+      }
+      await lastImport.refetch()
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const runPreview = async (
     choices: { ourTeam?: string | null; homePlaceId?: string | null; minutes?: string } = {},
@@ -329,6 +385,8 @@ function FixtureImport({ t }: { t: Translate }) {
       })
       if (call.ok && call.result) {
         setDone(call.result)
+        setUndoProblem(null)
+        void lastImport.refetch()
         setPreview(null)
         setFile(null)
         setFileKey((current) => current + 1)
@@ -405,6 +463,7 @@ function FixtureImport({ t }: { t: Translate }) {
               setGroupId(event.target.value)
               setPreview(null)
               setDone(null)
+              setUndoProblem(null)
             }}
             data-testid="fixtures-team"
           >
@@ -416,6 +475,28 @@ function FixtureImport({ t }: { t: Translate }) {
             ))}
           </select>
           <FieldErrorMessage fieldId={teamId} message={problemOf(problems, teamId)} />
+          {lastImport.data && !done ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="fixtures-last-import">
+              <span className="text-muted-foreground">
+                {t('activities.fixtures.history.line', {
+                  when: formatWhen(lastImport.data.at, locale, timeZone),
+                  created: lastImport.data.created,
+                  adopted: lastImport.data.adopted,
+                  moved: lastImport.data.updated + lastImport.data.moved,
+                })}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                disabled={busy}
+                onClick={() => void undo(lastImport.data?.undoToken ?? '')}
+                data-testid="fixtures-history-undo"
+              >
+                {t('activities.fixtures.undo.action')}
+              </Button>
+            </div>
+          ) : null}
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor={fileId}>
@@ -473,10 +554,29 @@ function FixtureImport({ t }: { t: Translate }) {
                 opponents: done.opponentsCreated,
               })}
             </p>
-            <Link href="/club/calendar" className="text-primary inline-flex min-h-11 items-center text-sm underline">
-              {t('activities.fixtures.toCalendar')}
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {done.undoToken ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={busy}
+                  onClick={() => void undo(done.undoToken ?? '')}
+                  data-testid="fixtures-undo"
+                >
+                  {t('activities.fixtures.undo.action')}
+                </Button>
+              ) : null}
+              <Link href="/club/calendar" className="text-primary inline-flex min-h-11 items-center text-sm underline">
+                {t('activities.fixtures.toCalendar')}
+              </Link>
+            </div>
           </section>
+        ) : null}
+        {undoProblem ? (
+          <Alert style="light" status="error" data-testid="fixtures-undo-problem">
+            {undoProblem}
+          </Alert>
         ) : null}
         {preview ? (
           <section className="flex flex-col gap-4" aria-labelledby={`${id}-summary`} data-testid="fixtures-result">

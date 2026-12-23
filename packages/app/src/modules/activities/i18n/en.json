@@ -276,7 +276,9 @@
   "activities.club.session.needsCoach__classes": "Needs an instructor",
   "activities.club.session.needsGuardian": "Your guardian confirms your answer for this session.",
   "activities.club.session.notFound": "This session is not in your calendar.",
+  "activities.club.session.notFoundTitle": "Session not found",
   "activities.club.session.notYours": "This is not your session: only its coach, the coordinator or the club administrator runs it.",
+  "activities.club.session.notYoursTitle": "Session not available",
   "activities.club.session.notYours__instruction": "This is not your session: only its instructor, the coordinator or the club administrator runs it.",
   "activities.club.session.notYours__classes": "This is not your session: only its instructor, the coordinator or the club administrator runs it.",
   "activities.club.session.opponent": "Opponent",
@@ -296,7 +298,8 @@
   "activities.club.today.coachSessions": "My sessions today and tomorrow",
   "activities.club.today.declareFor": "Declaration for {name}",
   "activities.club.today.empty": "No classes today or tomorrow.",
-  "activities.club.today.emptyNext": "No sessions today or tomorrow. Next session: {day} {time} {section}",
+  "activities.club.today.nextSession": "Next session",
+  "activities.club.today.nothingPlanned": "Nothing is planned for the next two weeks yet.",
   "activities.club.today.loading": "Loading the sessions…",
   "activities.club.today.openCalendar": "Open the calendar",
   "activities.club.today.today": "Today",
@@ -2184,5 +2187,11 @@
   "activities.fixtures.commit": "Import {count} matches",
   "activities.fixtures.startOver": "Start over",
   "activities.fixtures.done.title": "Fixtures imported",
-  "activities.fixtures.done.summary": "{created} matches added, {adopted} already typed in, {moved} moved, {opponents} new opponents."
+  "activities.fixtures.done.summary": "{created} matches added, {adopted} already typed in, {moved} moved, {opponents} new opponents.",
+  "activities.errors.fixture_undo_blocked": "This import cannot be undone: a match it added already has declarations, attendance or a score, or a match it moved is no longer planned. Nothing was changed.",
+  "activities.fixtures.undo.action": "Undo last import",
+  "activities.fixtures.undo.done": "The import was undone.",
+  "activities.fixtures.undo.blocked": "This import cannot be undone any more: a match it added already has declarations, attendance or a score, or a match it moved is no longer planned. Nothing was changed.",
+  "activities.fixtures.undo.failed": "The import could not be undone. Try again.",
+  "activities.fixtures.history.line": "Your last import, {when}: {created} added, {adopted} already typed in, {moved} moved."
 }

@@ -276,7 +276,9 @@
   "activities.club.session.needsCoach__classes": "Do obsadzenia",
   "activities.club.session.needsGuardian": "Twój opiekun potwierdza Twoją odpowiedź na ten termin.",
   "activities.club.session.notFound": "Tego terminu nie ma w Twoim kalendarzu.",
+  "activities.club.session.notFoundTitle": "Nie znaleziono terminu",
   "activities.club.session.notYours": "To nie jest Twój termin: zajmuje się nim jego prowadzący, koordynator albo administrator klubu.",
+  "activities.club.session.notYoursTitle": "Termin niedostępny",
   "activities.club.session.notYours__instruction": "To nie jest Twój termin: zajmuje się nim jego prowadzący, koordynator albo administrator klubu.",
   "activities.club.session.notYours__classes": "To nie jest Twój termin: zajmuje się nim jego prowadzący, koordynator albo administrator klubu.",
   "activities.club.session.opponent": "Przeciwnik",
@@ -296,7 +298,8 @@
   "activities.club.today.coachSessions": "Moje terminy dziś i jutro",
   "activities.club.today.declareFor": "Deklaracja: {name}",
   "activities.club.today.empty": "Brak zajęć dziś i jutro.",
-  "activities.club.today.emptyNext": "Brak zajęć dziś i jutro. Najbliższy termin: {day} {time} {section}",
+  "activities.club.today.nextSession": "Najbliższy termin",
+  "activities.club.today.nothingPlanned": "Na najbliższe dwa tygodnie nic jeszcze nie zaplanowano.",
   "activities.club.today.loading": "Wczytywanie terminów…",
   "activities.club.today.openCalendar": "Otwórz kalendarz",
   "activities.club.today.today": "Dziś",
@@ -2184,5 +2187,11 @@
   "activities.fixtures.commit": "Importuj mecze: {count}",
   "activities.fixtures.startOver": "Zacznij od nowa",
   "activities.fixtures.done.title": "Terminarz zaimportowany",
-  "activities.fixtures.done.summary": "Dodane mecze: {created}, już wpisane: {adopted}, przeniesione: {moved}, nowi przeciwnicy: {opponents}."
+  "activities.fixtures.done.summary": "Dodane mecze: {created}, już wpisane: {adopted}, przeniesione: {moved}, nowi przeciwnicy: {opponents}.",
+  "activities.errors.fixture_undo_blocked": "Tego importu nie można cofnąć: dodany mecz ma już deklaracje, obecność lub wynik albo przeniesiony mecz nie jest już zaplanowany. Nic nie zmieniono.",
+  "activities.fixtures.undo.action": "Cofnij ostatni import",
+  "activities.fixtures.undo.done": "Import został cofnięty.",
+  "activities.fixtures.undo.blocked": "Tego importu nie można już cofnąć: dodany mecz ma już deklaracje, obecność lub wynik albo przeniesiony mecz nie jest już zaplanowany. Nic nie zmieniono.",
+  "activities.fixtures.undo.failed": "Nie udało się cofnąć importu. Spróbuj ponownie.",
+  "activities.fixtures.history.line": "Twój ostatni import, {when}: dodane {created}, już wpisane {adopted}, przeniesione {moved}."
 }

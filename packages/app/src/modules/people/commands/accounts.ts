@@ -19,7 +19,6 @@ import {
   closeAccount,
   foundationErrors,
   localeForPerson,
-  resendInvitation,
   scopeContract,
   sendInvitationAgain,
   trustedScopeOf,
@@ -170,10 +169,55 @@ function originRejectedAsWarning(error: unknown): { warning: 'invite_email_faile
   throw error
 }
 
-/** The base of the re-sent link: the club's own address, else `APP_URL` (many clubs spec REQ-M03; #1329). */
-async function invitationLinkBase(ctx: CommandRuntimeContext, scope: { tenantId: string; organizationId: string }) {
-  const club = await clubOfScope(ctx.container, { tenantId: scope.tenantId, organizationId: scope.organizationId })
-  return club.baseUrl
+/**
+ * A fresh 7-day personal invitation link of the account's person in `em`'s transaction (`issueInvitationLink`; earlier
+ * links of the person stop working, REQ-IL05), or null when the person is no longer active (the link page would refuse
+ * the link).
+ */
+async function issueAccountInvitationLink(
+  ctx: CommandRuntimeContext,
+  em: EntityManager,
+  target: AccountTarget,
+  person: Pick<Person, 'deletedAt' | 'anonymizedAt' | 'leftOn'>,
+) {
+  const scope = { tenantId: target.tenantId, organizationId: target.organizationId }
+  if (!personActive(person, await clubToday(ctx, em, scope))) return null
+  return issueInvitationLink(ctx.container, em, scope, {
+    personId: target.personId,
+    userId: target.userId,
+    createdByUserId: ctx.auth?.sub ?? null,
+  })
+}
+
+/** The club's invitation e-mail with the personal link `rawToken`, in the person's locale (#1872, #1897). */
+async function sendPersonalInvitation(
+  ctx: CommandRuntimeContext,
+  club: { name: string; baseUrl: string },
+  target: AccountTarget,
+  person: Person,
+  rawToken: string,
+) {
+  return sendInvitationAgain(ctx.container, target, target.userId, {
+    clubName: club.name,
+    locale: await invitationLocale(ctx, target, person),
+    inviteUrl: invitationLinkUrl(club.baseUrl, rawToken),
+    validDays: invitationLinkValidDays(),
+  })
+}
+
+/**
+ * The invitation that follows an invited account's new login e-mail (#1897): the request's host is checked first (403
+ * `origin_rejected`, #1329, before any link is made), then the same personal link and club e-mail as
+ * `people.persons.resend_invitation`. A person no longer active gets no e-mail (null).
+ */
+async function invitationAfterEmailChange(ctx: CommandRuntimeContext, target: AccountTarget, person: Person) {
+  const club = await clubOfScope(ctx.container, { tenantId: target.tenantId, organizationId: target.organizationId })
+  await assertLinkRequestOrigin(ctx.request, club.baseUrl)
+  const link = await inWriteTransaction(ctx, 'people.persons.update_account.invitation', (em) =>
+    issueAccountInvitationLink(ctx, em, target, person),
+  )
+  if (!link) return null
+  return sendPersonalInvitation(ctx, club, target, person, link.rawToken)
 }
 
 export type ResendInvitationCommandResult = {
@@ -213,24 +257,12 @@ const resendInvitationCommand: CommandHandler<Record<string, unknown>, ResendInv
         })
         const { target: found } = authorized
         if (found.account.state !== 'invited') return peopleErrors.throw('invitation_not_pending')
-        const linkScope = { tenantId: found.tenantId, organizationId: found.organizationId }
-        if (!personActive(authorized.person, await clubToday(ctx, em, linkScope))) {
-          return peopleErrors.throw('account_not_found')
-        }
-        const link = await issueInvitationLink(ctx.container, em, linkScope, {
-          personId: found.personId,
-          userId: found.userId,
-          createdByUserId: ctx.auth?.sub ?? null,
-        })
+        const link = await issueAccountInvitationLink(ctx, em, found, authorized.person)
+        if (!link) return peopleErrors.throw('account_not_found')
         return { ...authorized, rawToken: link.rawToken }
       },
     )
-    const sent = await sendInvitationAgain(ctx.container, target, target.userId, {
-      clubName: club.name,
-      locale: await invitationLocale(ctx, target, person),
-      inviteUrl: invitationLinkUrl(club.baseUrl, rawToken),
-      validDays: invitationLinkValidDays(),
-    })
+    const sent = await sendPersonalInvitation(ctx, club, target, person, rawToken)
     return {
       personId: target.personId,
       tenantId: target.tenantId,
@@ -353,7 +385,8 @@ export type UpdateAccountCommandResult = {
 
 /**
  * `people.persons.update_account`: a new login e-mail (409 `email_taken`; the contact e-mail follows only when it
- * equalled the old login; an invited account gets the invitation again at the new address) and/or the block flag (the
+ * equalled the old login; an invited account gets the club's invitation again at the new address with a fresh 7-day
+ * personal link, as `people.persons.resend_invitation`, #1897) and/or the block flag (the
  * club's last active administrator cannot be blocked, 422 `last_club_admin`). The person's version is checked (409)
  * and advanced. Not undoable through this command: the reverse change is another update.
  */
@@ -399,16 +432,11 @@ const updateAccountCommand: CommandHandler<Record<string, unknown>, UpdateAccoun
       return person
     })
 
-    // An invited account follows its new address at once (J-L01 step 3); a failed e-mail is a warning only.
+    // An invited account follows its new address at once (J-L01 step 3) with the club's personal invitation link
+    // (#1897); a failed e-mail or a refused request host is a warning only.
     const resent =
       prepared.email && target.account.state === 'invited' && prepared.blocked !== true
-        ? await resendInvitation(
-            ctx,
-            target,
-            target.userId,
-            await invitationLocale(ctx, target, updated),
-            await invitationLinkBase(ctx, target),
-          ).catch(originRejectedAsWarning)
+        ? await invitationAfterEmailChange(ctx, target, updated).catch(originRejectedAsWarning)
         : null
     const account = await accountView(ctx.container, target, target.userId)
 

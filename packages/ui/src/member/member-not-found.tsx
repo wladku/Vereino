@@ -1,0 +1,28 @@
+// `MemberNotFound` (#1910): what a member page shows when its record is missing or not the caller's — an old link, a
+// deleted record, a link from another club. One look for every such page: the page's back link, one `h1` naming what is
+// missing (so a screen reader user lands on a page with a heading), and the page's sentence in a warning alert. The
+// texts come in from the module's catalog; the test id sits on the alert, which holds only the sentence.
+import * as React from 'react'
+import { Alert } from '@open-mercato/ui/primitives/alert'
+
+export type MemberNotFoundProps = {
+  /** The page heading, e.g. "Session not found". */
+  title: string
+  /** The sentence under it, e.g. "This session is not in your calendar." */
+  message: React.ReactNode
+  /** The page's back link, shown above the heading. */
+  back?: React.ReactNode
+  'data-testid'?: string
+}
+
+export function MemberNotFound({ title, message, back, 'data-testid': testId }: MemberNotFoundProps) {
+  return (
+    <>
+      {back}
+      <h1 className="text-xl font-semibold">{title}</h1>
+      <Alert style="light" status="warning" data-testid={testId}>
+        <p className="max-w-prose">{message}</p>
+      </Alert>
+    </>
+  )
+}

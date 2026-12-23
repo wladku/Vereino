@@ -1,0 +1,1 @@
+| 2026-12-23 | #1936: the "Start of the club" checklist shows the optional `families_invited` step (club start checklist spec Q-CS09): done once a family of today's participants has a contact with an invited or active account (the DD-FI06 reading of the joined counter), so a bulk invitation turns it done. No change to the bulk invitation, the counter or the reminder |

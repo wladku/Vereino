@@ -26,6 +26,7 @@ const ALL_STEPS = [
   'season',
   'groups',
   'families',
+  'families_invited',
   'fees',
   'online_payment',
   'coaches',

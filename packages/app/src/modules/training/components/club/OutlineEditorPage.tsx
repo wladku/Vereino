@@ -21,13 +21,12 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, useClubVocabularyT } from '@vereino/ui'
+import { MemberNotFound, MemberSkeleton, Notice, useClubVocabularyT } from '@vereino/ui'
 import { isFileOnly } from '../../lib/files'
 import { outlineImageUrl } from '../../lib/images'
 import {
@@ -801,11 +800,13 @@ function ExistingOutline({ id }: { id: string }) {
   }
   if (query.data.status !== 'ok') {
     return (
-      <Alert style="light" status="warning" data-testid="training-outline-missing">
-        <p className="max-w-prose">
-          {t(query.data.status === 'forbidden' ? 'training.editor.forbidden' : 'training.editor.notFound')}
-        </p>
-      </Alert>
+      <MemberNotFound
+        title={t(
+          query.data.status === 'forbidden' ? 'training.editor.forbiddenTitle' : 'training.editor.notFoundTitle',
+        )}
+        message={t(query.data.status === 'forbidden' ? 'training.editor.forbidden' : 'training.editor.notFound')}
+        data-testid="training-outline-missing"
+      />
     )
   }
   const outline = query.data.outline
