@@ -7,6 +7,8 @@ import {
   formatBootEnvProblems,
   KEY_STORE_RULES,
   onDeployedHost,
+  OPERATOR_SENDER_VARIABLES,
+  operatorSenderProblem,
   RATE_LIMIT_RULES,
   REQUIRED_VARIABLES,
   runCli,
@@ -376,4 +378,22 @@ test('vault mode warns about a Vault timeout below 3000 ms', () => {
 
 test('every key-store rule names its problem', () => {
   for (const rule of KEY_STORE_RULES) assert.ok(rule.problem.length > 0)
+})
+
+test('the operator sender must be a bare address while the instance Resend key sends (#1930)', () => {
+  const resend = { RESEND_API_KEY: 're_secret_key' }
+  assert.equal(operatorSenderProblem({}), null)
+  assert.equal(operatorSenderProblem({ NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.vereino.org>' }), null)
+  assert.equal(operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' noreply@mail.vereino.org ' }), null)
+  assert.equal(operatorSenderProblem({ ...resend, ADMIN_EMAIL: 'ops@vereino.org' }), null)
+  const named = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.vereino.org>' })
+  assert.match(String(named), /^NOTIFICATIONS_EMAIL_FROM is not a bare e-mail address/)
+  assert.doesNotMatch(String(named), /noreply@|re_secret_key/)
+  const fallback = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' ', EMAIL_FROM: 'Vereino <x@y.org>' })
+  assert.match(String(fallback), /^EMAIL_FROM is not a bare e-mail address/)
+  assert.match(
+    String(operatorSenderProblem(resend)),
+    new RegExp(`^${OPERATOR_SENDER_VARIABLES.join(' or ')} is missing`),
+  )
+  assert.deepEqual(findBootEnvWarnings({ ...resend, EMAIL_FROM: 'bad' }).length, 1)
 })

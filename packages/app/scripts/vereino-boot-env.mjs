@@ -231,7 +231,28 @@ export function findBootEnvWarnings(env) {
       `VAULT_REQUEST_TIMEOUT_MS is unset or below ${VAULT_REQUEST_TIMEOUT_MIN_MS}: one slow Vault answer switches encryption off for 30 s (docs/ops/key-store.md)`,
     )
   }
+  const sender = operatorSenderProblem(env)
+  if (sender !== null) warnings.push(sender)
   return warnings
+}
+
+/** The variables the platform reads, in order, for the operator e-mail sender (`resolveDefaultEmailFromAddress`). */
+export const OPERATOR_SENDER_VARIABLES = ['NOTIFICATIONS_EMAIL_FROM', 'EMAIL_FROM', 'ADMIN_EMAIL']
+
+/**
+ * Since Open Mercato 0.11.0 the Resend channel sends every e-mail of the instance key (`RESEND_API_KEY`) from the
+ * operator sender and accepts only a bare address there: `Vereino <noreply@…>` makes every send fail (#1930,
+ * `docs/ops/email.md` step 3). Names the variable, never its value.
+ * @param {Record<string, string | undefined>} env
+ * @returns {string | null}
+ */
+export function operatorSenderProblem(env) {
+  if (!isSet(env, 'RESEND_API_KEY')) return null
+  const name = OPERATOR_SENDER_VARIABLES.find((candidate) => isSet(env, candidate))
+  if (name === undefined)
+    return `${OPERATOR_SENDER_VARIABLES.join(' or ')} is missing while RESEND_API_KEY is set: no e-mail can be sent (docs/ops/email.md)`
+  if (z.string().email().safeParse(String(env[name]).trim()).success) return null
+  return `${name} is not a bare e-mail address while RESEND_API_KEY is set: every e-mail fails since Open Mercato 0.11.0 (docs/ops/email.md, step 3)`
 }
 
 /**

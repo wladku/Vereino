@@ -49,7 +49,7 @@ function platform(module: string, kind: ClubTableKind, tables: string[], key: Cl
 
 /**
  * Platform tables that hold a club's rows (*Deletion targets* steps 2 and 3), grouped by the platform module that owns
- * them. The installed table names were read from the catalogue of `@open-mercato/*` 0.9.0 and rechecked for 0.10.1 (#498); a table the platform adds
+ * them. The installed table names were read from the catalogue of `@open-mercato/*` 0.9.0 and rechecked for 0.10.1 (#498) and 0.11.0 (#1930); a table the platform adds
  * later is not covered until it is listed here, and `export-club` and `delete-club` refuse to run until then
  * (`uncoveredTables`). Reviewed against `.ai/guides/upstream/BACKWARD_COMPATIBILITY.md`: the rows are deleted by their
  * tenant or user key only, never by a change to a platform table.
@@ -117,6 +117,15 @@ export const PLATFORM_CLUB_TABLES: readonly ClubTable[] = [
     'indexer_status_logs',
   ]),
   ...platform('search', 'derived', ['search_tokens']),
+  // Open Mercato 0.11.0 (#1930): the consent ledger (a user's salted subject and the consent events kept for evidence),
+  // the queue of private attachment clean-ups and the search token backfill state.
+  ...platform('auth', 'data', ['consent_subjects'], 'tenant_or_user'),
+  ...platform('auth', 'data', ['consent_events']),
+  ...platform('attachments', 'derived', ['attachment_privacy_cleanups']),
+  ...platform('query_index', 'derived', ['search_token_backfill_state']),
+  // Built beside `search_tokens` only while a database that already had tokens is cut over to the compact table
+  // (`query_index` migration 20261208000000); absent on a fresh database and after the cut-over.
+  { module: 'query_index', table: 'search_tokens_v2', key: 'tenant', kind: 'derived', optional: true },
   // Created by `@open-mercato/search`'s pgvector driver on first use (`CREATE TABLE IF NOT EXISTS vector_search`), not
   // by a migration: a freshly migrated database has no such table, a running instance has it (QA on #677).
   { module: 'search', table: 'vector_search', key: 'tenant', kind: 'derived', optional: true },

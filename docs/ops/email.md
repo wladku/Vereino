@@ -70,7 +70,7 @@ accepts either setup.
   Every one that is set must be on `mail.vereino.org`, or the provider refuses the message or DMARC fails.
 - Since Open Mercato 0.11.0 (#1930) the Resend channel sends every message through the instance key from the operator
   sender and refuses a value that is not one bare address: `Vereino <noreply@mail.vereino.org>` makes every e-mail
-  fail. Set the bare address before deploying 0.11.0.
+  fail. Set the bare address before deploying 0.11.0; the app prints a `[vereino] Warning` at start while it is not.
 - The same platform change replaces the sender Vereino builds, so the display name "<club> via Vereino"
   ([`deploy.md` → *Club addresses*](deploy.md); many clubs spec REQ-M03) is not shown while the instance key sends;
   receivers see the bare operator address. Bringing the club name back is #1932 (follow-up of #1930). The address itself

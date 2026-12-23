@@ -11,8 +11,8 @@ type ScannedNode = { html: string; target: unknown[] }
 
 // Violations raised by platform-owned markup (`@open-mercato/ui` 0.9.0; kept for 0.10.1, #498), not by Vereino code: the schedule family
 // (`ScheduleView`, react-big-calendar) nests grid roles and labels its date-range trigger differently from its text;
-// `LookupSelect` points its search combobox at a listbox it has not rendered yet; `StepIndicator` puts
-// `aria-orientation` on its list.
+// `LookupSelect` points its search combobox at a listbox it has not rendered yet. `StepIndicator`'s `aria-orientation`
+// on its list is fixed in 0.11.0 (`data-orientation`; entry removed in #1930).
 // The AppShell sidebar's low-contrast group headings are fixed by a Vereino override in `globals.css` since #481.
 // `CrudForm` labels and select names (fixed in `@open-mercato/ui` 0.10.1, #498), table search boxes, the AppShell
 // breadcrumb and its brand and back links are no
@@ -37,13 +37,6 @@ const PLATFORM_BASELINE: {
   // calendar of `/backend/activities/occurrences`, #94).
   { rule: 'aria-required-children', owner: 'ScheduleView grid', matches: (node) => node.html.includes('class="rbc-') },
   { rule: 'aria-required-parent', owner: 'ScheduleView grid', matches: (node) => node.html.includes('class="rbc-') },
-  // `StepIndicator` renders its steps as an `<ol aria-orientation=…>`; `aria-orientation` is not allowed on the implicit
-  // `list` role (first scanned on the order campaign record, `/backend/payments/orders/[id]`, #293).
-  {
-    rule: 'aria-allowed-attr',
-    owner: 'StepIndicator list',
-    matches: (node) => node.html.includes('data-slot="step-indicator"'),
-  },
   // `LookupSelect`'s search input is a `role="combobox"` whose `aria-controls` names its listbox and whose
   // `aria-expanded` is true while it searches, but the listbox renders only once there are results or a typed query:
   // with no candidates and an empty query the reference points at nothing (first scanned on "Add section" with its
