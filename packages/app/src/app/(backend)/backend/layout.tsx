@@ -32,6 +32,7 @@ import { isStaffSessionForAuth } from '@/modules/foundation'
 import { bootstrap } from '@/bootstrap'
 import { redirect } from 'next/navigation'
 import { requestHost } from '@/modules/club_core/lib/club-host'
+import { sameOriginUrl } from '@/modules/club_core/lib/files'
 import { requestClub, sessionRedirectForHost } from '@/modules/club_core/services/request-club'
 
 type ClubChromeSettings = {
@@ -64,7 +65,16 @@ async function resolveClubChrome(
     if (!container.hasRegistration('clubCoreSettings')) return none
     const settings = container.resolve<ClubChromeSettings>('clubCoreSettings')
     const snapshot = await settings.get({ tenantId: auth.tenantId, organizationId: auth.orgId })
-    const src = snapshot.publicSettings.logoUrl
+    const logoUrl = snapshot.publicSettings.logoUrl
+    // Absolute on the request's origin, so the shell skips the `next/image` optimizer for this authenticated image (#1930).
+    const headerStore = await headers()
+    const src = logoUrl
+      ? sameOriginUrl(logoUrl, {
+          host: headerStore.get('host'),
+          forwardedProto: headerStore.get('x-forwarded-proto'),
+          appUrl: process.env.APP_URL,
+        })
+      : null
     return { logo: src ? { src, alt, preserveAspectRatio: true } : undefined, timeZone: snapshot.values.timezone }
   } catch {
     return none

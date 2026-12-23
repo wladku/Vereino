@@ -43,7 +43,10 @@ export const PLACE_FILE_ASSIGNMENT = 'club_core:place_file'
 /** Attachment owner and assignment of the club logo (the club settings row) and of a section's logo and materials. */
 export const CLUB_LOGO_FILE = { entityId: 'club_core:club_settings', assignment: 'club_core:club_logo' } as const
 export const SECTION_LOGO_FILE = { entityId: 'club_core:section', assignment: 'club_core:section_logo' } as const
-export const SECTION_MATERIAL_FILE = { entityId: 'club_core:section', assignment: 'club_core:section_material' } as const
+export const SECTION_MATERIAL_FILE = {
+  entityId: 'club_core:section',
+  assignment: 'club_core:section_material',
+} as const
 /** The private partition of the platform `attachments` module every club_core file is stored in. */
 export const CLUB_CORE_FILE_PARTITION = 'privateAttachments'
 export type PlaceFileKind = (typeof PLACE_FILE_KINDS)[number]
@@ -112,4 +115,23 @@ export function staffFileUrl(attachmentId: string): string {
 /** The authenticated URL of a logo or photo image, scaled to fit a `size` px square. */
 export function staffLogoUrl(attachmentId: string | null, size = 128): string | null {
   return attachmentId ? `${staffFileUrl(attachmentId)}?size=${String(size)}` : null
+}
+
+/**
+ * `url` made absolute on the request's own origin, for the platform `AppShell` logo: the shell renders a relative URL
+ * through the `next/image` optimizer (which throws on a query string and would cache an authenticated image for
+ * everyone) and passes only `http(s)://` and platform attachment URLs through unchanged (#1930). The browser then
+ * fetches it from the same origin with the staff session. The scheme is the proxy's `X-Forwarded-Proto`, else the
+ * scheme of `APP_URL`, else https. Returns `url` unchanged when it is not a root-relative path or the host is unknown.
+ */
+export function sameOriginUrl(
+  url: string,
+  request: { host?: string | null; forwardedProto?: string | null; appUrl?: string | null },
+): string {
+  const name = (request.host ?? '').trim()
+  if (!url.startsWith('/') || url.startsWith('//') || name === '' || /[\s/\\@?#]/.test(name)) return url
+  const forwarded = (request.forwardedProto ?? '').split(',')[0].trim().toLowerCase()
+  const configured = /^(https?):/i.exec((request.appUrl ?? '').trim())?.[1]?.toLowerCase()
+  const proto = forwarded === 'http' || forwarded === 'https' ? forwarded : (configured ?? 'https')
+  return `${proto}://${name}${url}`
 }

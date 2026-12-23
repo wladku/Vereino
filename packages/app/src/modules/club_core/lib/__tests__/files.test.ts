@@ -18,6 +18,7 @@ import {
   detectFileFormat,
   effectiveLogo,
   nameInitial,
+  sameOriginUrl,
   staffFileUrl,
   staffLogoUrl,
   storedFileName,
@@ -168,5 +169,34 @@ describe('effective logo', () => {
     expect(staffLogoUrl('abc')).toBe('/api/club_core/files/abc?size=128')
     expect(staffLogoUrl('abc', 64)).toBe('/api/club_core/files/abc?size=64')
     expect(staffLogoUrl(null)).toBeNull()
+  })
+})
+
+describe('same-origin logo URL for the shell (#1930)', () => {
+  const logo = '/api/club_core/files/a?size=128'
+  it('uses the forwarded scheme, then APP_URL, then https', () => {
+    expect(sameOriginUrl(logo, { host: 'club.vereino.org', forwardedProto: 'https, http' })).toBe(
+      'https://club.vereino.org/api/club_core/files/a?size=128',
+    )
+    expect(sameOriginUrl(logo, { host: '127.0.0.1:5001', forwardedProto: 'HTTP' })).toBe(
+      'http://127.0.0.1:5001/api/club_core/files/a?size=128',
+    )
+    expect(
+      sameOriginUrl(logo, { host: '127.0.0.1:5001', forwardedProto: 'gopher', appUrl: 'http://127.0.0.1:5001' }),
+    ).toBe('http://127.0.0.1:5001/api/club_core/files/a?size=128')
+    expect(sameOriginUrl(logo, { host: 'club.vereino.org', appUrl: 'ftp://x' })).toBe(
+      'https://club.vereino.org/api/club_core/files/a?size=128',
+    )
+    expect(sameOriginUrl(logo, { host: 'club.vereino.org', forwardedProto: null, appUrl: null })).toBe(
+      'https://club.vereino.org/api/club_core/files/a?size=128',
+    )
+  })
+  it('leaves other URLs and unusable hosts alone', () => {
+    expect(sameOriginUrl('https://cdn.example/x.png', { host: 'club.vereino.org' })).toBe('https://cdn.example/x.png')
+    expect(sameOriginUrl('//evil.example/x', { host: 'club.vereino.org' })).toBe('//evil.example/x')
+    expect(sameOriginUrl(logo, {})).toBe(logo)
+    expect(sameOriginUrl(logo, { host: '  ' })).toBe(logo)
+    expect(sameOriginUrl(logo, { host: 'evil.example/x' })).toBe(logo)
+    expect(sameOriginUrl(logo, { host: 'user@evil.example' })).toBe(logo)
   })
 })
