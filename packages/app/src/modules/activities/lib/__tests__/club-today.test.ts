@@ -26,23 +26,58 @@ function entry(
 const TODAY = '2026-11-02'
 const TOMORROW = '2026-11-03'
 
+function forPersons<T extends TodayEntry>(value: T, ...personIds: string[]) {
+  return { ...value, persons: personIds.map((personId) => ({ personId })) }
+}
+
 describe('splitTodaySessions', () => {
-  it('lists today and tomorrow in start order and names no next session', () => {
-    const later = entry(TOMORROW, '2026-11-03T15:00:00Z')
-    const first = entry(TODAY, '2026-11-02T16:00:00Z')
-    const outside = entry('2026-11-05', '2026-11-05T15:00:00Z')
-    expect(splitTodaySessions([later, outside, first], TODAY, TOMORROW)).toEqual({ soon: [first, later], next: null })
+  it('lists today and tomorrow in start order and names no next session for a person they serve', () => {
+    const later = forPersons(entry(TOMORROW, '2026-11-03T15:00:00Z'), 'ola')
+    const first = forPersons(entry(TODAY, '2026-11-02T16:00:00Z'), 'ola')
+    const outside = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'), 'ola')
+    expect(splitTodaySessions([later, outside, first], TODAY, TOMORROW)).toEqual({ soon: [first, later], next: [] })
   })
 
   it('names the first planned session after tomorrow when today and tomorrow are empty, skipping cancelled ones', () => {
-    const cancelled = entry('2026-11-04', '2026-11-04T15:00:00Z', { status: 'cancelled' })
-    const friday = entry('2026-11-06', '2026-11-06T15:00:00Z')
-    const thursday = entry('2026-11-05', '2026-11-05T15:00:00Z')
-    expect(splitTodaySessions([cancelled, friday, thursday], TODAY, TOMORROW)).toEqual({ soon: [], next: thursday })
+    const cancelled = forPersons(entry('2026-11-04', '2026-11-04T15:00:00Z', { status: 'cancelled' }), 'ola')
+    const friday = forPersons(entry('2026-11-06', '2026-11-06T15:00:00Z'), 'ola')
+    const thursday = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'), 'ola')
+    expect(splitTodaySessions([cancelled, friday, thursday], TODAY, TOMORROW)).toEqual({ soon: [], next: [thursday] })
   })
 
   it('names nothing when the read range holds no later session', () => {
-    expect(splitTodaySessions([], TODAY, TOMORROW)).toEqual({ soon: [], next: null })
+    expect(splitTodaySessions([], TODAY, TOMORROW)).toEqual({ soon: [], next: [] })
+  })
+
+  it("names each child's next session once, and a shared session once for both (#1901)", () => {
+    const olaNext = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'), 'ola')
+    const olaLater = forPersons(entry('2026-11-07', '2026-11-07T15:00:00Z'), 'ola')
+    const janekNext = forPersons(entry('2026-11-06', '2026-11-06T09:00:00Z'), 'janek')
+    expect(splitTodaySessions([olaLater, janekNext, olaNext], TODAY, TOMORROW)).toEqual({
+      soon: [],
+      next: [olaNext, janekNext],
+    })
+    const shared = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'), 'ola', 'janek')
+    expect(splitTodaySessions([janekNext, shared], TODAY, TOMORROW)).toEqual({ soon: [], next: [shared] })
+  })
+
+  it('names the next session of a child with nothing soon, even when a sibling has a session tomorrow', () => {
+    const olaTomorrow = forPersons(entry(TOMORROW, '2026-11-03T15:00:00Z'), 'ola')
+    const janekNext = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'), 'janek')
+    const olaNext = forPersons(entry('2026-11-05', '2026-11-05T17:00:00Z'), 'ola')
+    expect(splitTodaySessions([olaTomorrow, janekNext, olaNext], TODAY, TOMORROW)).toEqual({
+      soon: [olaTomorrow],
+      next: [janekNext],
+    })
+  })
+
+  it("names a next session for a child whose only session soon is cancelled, and treats a person-less entry as the member's own", () => {
+    const cancelled = forPersons(entry(TODAY, '2026-11-02T15:00:00Z', { status: 'cancelled' }), 'ola')
+    const olaNext = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'), 'ola')
+    expect(splitTodaySessions([cancelled, olaNext], TODAY, TOMORROW)).toEqual({ soon: [cancelled], next: [olaNext] })
+    const ownFirst = forPersons(entry('2026-11-05', '2026-11-05T15:00:00Z'))
+    const ownLater = forPersons(entry('2026-11-06', '2026-11-06T15:00:00Z'))
+    expect(splitTodaySessions([ownLater, ownFirst], TODAY, TOMORROW)).toEqual({ soon: [], next: [ownFirst] })
   })
 })
 

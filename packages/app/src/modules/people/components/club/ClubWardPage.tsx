@@ -20,10 +20,9 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSwitchField, StatusTag } from '@vereino/ui'
+import { MemberNotFound, MemberSwitchField, StatusTag } from '@vereino/ui'
 import { imageGrantNotCounting } from '../../lib/image-consent'
 import { ClubFrame } from './ClubFrame'
 import { ConsentEffect, EarlierWording, useConsentLabel, useConsentStatus } from './ConsentList'
@@ -168,12 +167,12 @@ function Ward({ profile, personId }: { profile: MemberProfile; personId: string 
   )
   if (!ward) {
     return (
-      <>
-        {back}
-        <Alert style="light" status="warning" data-testid="club-ward-missing">
-          <p className="max-w-prose">{t('people.club.ward.notYourWard')}</p>
-        </Alert>
-      </>
+      <MemberNotFound
+        back={back}
+        title={t('people.club.ward.notFoundTitle')}
+        message={t('people.club.ward.notYourWard')}
+        data-testid="club-ward-missing"
+      />
     )
   }
   const birthDate = formatCalendarDate(ward.birthDate, locale)

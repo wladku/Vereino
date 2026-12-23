@@ -213,6 +213,7 @@
   "people.club.ward.errors.save": "The consents could not be saved.",
   "people.club.ward.flash.saved": "The consents have been saved.",
   "people.club.ward.notYourWard": "This person is not one of your wards.",
+  "people.club.ward.notFoundTitle": "Ward not found",
   "people.club.ward.pageTitle": "Ward",
   "people.club.ward.primaryPayer": "You are the primary payer",
   "people.club.wards.birthDate": "Date of birth: {date}",
