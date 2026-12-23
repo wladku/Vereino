@@ -14,23 +14,39 @@
       "GET": [
         {
           "probe": "read",
-          "params": { "entityType": "people:person", "entityId": "$A:translatedPerson" }
+          "params": {
+            "entityType": "dictionaries:dictionary_entry",
+            "entityId": "$A:translatedEntry"
+          }
         },
         {
           "probe": "foreign-id",
-          "params": { "entityType": "people:person", "entityId": "$B:translatedPerson" }
+          "params": {
+            "entityType": "dictionaries:dictionary_entry",
+            "entityId": "$B:translatedEntry"
+          }
         }
       ],
       "PUT": {
-        "probe": "read",
-        "params": { "entityType": "people:person", "entityId": "$B:translatedPerson" },
-        "body": { "pl": { "note": "Sonda ISSUE-628" } },
-        "why": "The entity id is a key the caller chooses, not a record the route loads: a club B id answers 200 like any id and writes a row in club A's own tenant and organization. The answer must carry nothing of club B's translation, and the translations after-probe check proves club B's row kept its text (#1061)."
+        "probe": "foreign-id",
+        "params": {
+          "entityType": "dictionaries:dictionary_entry",
+          "entityId": "$B:translatedEntry"
+        },
+        "body": {
+          "pl": {
+            "label": "Sonda ISSUE-628"
+          }
+        },
+        "why": "Since Open Mercato 0.11.0 the route loads the target record in the caller's own tenant and organization (#1930): a club B id answers 404 like an unknown id, and the translations after-probe check proves club B's row kept its text."
       },
       "DELETE": {
-        "probe": "read",
-        "params": { "entityType": "people:person", "entityId": "$B:translatedPerson" },
-        "why": "The entity id is a key the caller chooses: a club B id answers 204 like any id and deletes only club A's own row for that key. The translations after-probe check proves club B's row still exists (#1061)."
+        "probe": "foreign-id",
+        "params": {
+          "entityType": "dictionaries:dictionary_entry",
+          "entityId": "$B:translatedEntry"
+        },
+        "why": "Since Open Mercato 0.11.0 the route loads the target record in the caller's own tenant and organization (#1930): a club B id answers 404 like an unknown id, and the translations after-probe check proves club B's row kept its text."
       }
     }
   }
