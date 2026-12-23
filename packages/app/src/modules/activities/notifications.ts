@@ -198,6 +198,32 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     category: 'activities',
     actions: [],
   },
+  // Match call-up spec REQ-SQ05, Q-SQ03 (#1928): the guardians of a child the coach added to a sent squad, and the
+  // player with an account, are told once per child and send; in the app and by push (`attendance`), never by e-mail.
+  // The link opens the session.
+  {
+    type: 'activities.called_up',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.calledUp.title',
+    bodyKey: 'activities.notifications.calledUp.body',
+    icon: 'user-check',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
+  // REQ-SQ05 (#1928): the same people when the child is taken out of a squad already sent.
+  {
+    type: 'activities.call_up_withdrawn',
+    module: 'activities',
+    channels: ['in_app'],
+    titleKey: 'activities.notifications.callUpWithdrawn.title',
+    bodyKey: 'activities.notifications.callUpWithdrawn.body',
+    icon: 'user-minus',
+    severity: 'info',
+    category: 'activities',
+    actions: [],
+  },
   // J-AN05, DD-AN10 (#1421): a coach (or the ward themself) reported the absence — the person's guardians are told, so
   // a wrong notice is noticed. In the app only; the category is not named.
   {

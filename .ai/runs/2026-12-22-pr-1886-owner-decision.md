@@ -1,7 +1,7 @@
 # Run: apply the owner decision of 2026-12-22 to PR #1886
 
 - **Goal and trigger:** cezar `vereino-pr` run (om-auto-fix-pr, docs only) asked to apply the owner decision recorded on PR #1886 in the comment "## Owner decision (2026-12-22)" (author `wladku`, OWNER).
-- **Spec / issue / branch:** `.ai/specs/2026-12-22-vereino-match-call-up.md`, issue #1878, PR #1886, branch `docs/issue-1878-coach-match-call-up-squad` (worked on a detached HEAD at its origin tip).
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`, issue #1878, PR #1886, branch `docs/issue-1878-coach-match-call-up-squad` (worked on a detached HEAD at its origin tip).
 
 ## Steps
 

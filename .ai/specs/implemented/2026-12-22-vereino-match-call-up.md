@@ -1,7 +1,7 @@
 # Vereino — The coach's match call-up (squad) (D-071, P18)
 
 **Date**: 2026-12-22
-**Status**: In progress — decision record D-071 approved in direction by the owner on 2026-12-22 (decision on #1859); Ask First items Q-SQ01 to Q-SQ03 approved and Q-SQ04 to Q-SQ12 resolved with the recommended answers by the owner on 2026-12-22 (owner decision on PR #1886); phase 1 is built after E53 and E54. Spec issue #1878.
+**Status**: Implemented — decision record D-071 approved in direction by the owner on 2026-12-22 (decision on #1859); Ask First items Q-SQ01 to Q-SQ03 approved and Q-SQ04 to Q-SQ12 resolved with the recommended answers by the owner on 2026-12-22 (owner decision on PR #1886); phase 1 is built after E53 and E54. Spec issue #1878.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 

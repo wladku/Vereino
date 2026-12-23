@@ -49,6 +49,7 @@ import {
 } from './services/squads'
 import { ACTIVITIES_CLUB_JOBS } from './lib/club-jobs'
 import { ACTIVITIES_CLUB_TABLES } from './lib/club-tables'
+import { SQUAD_PUSH_ENTRIES, squadPushToken } from './lib/squads'
 import {
   ACTIVITIES_ALL_CLUBS_CONTRIBUTOR,
   createActivitiesAllClubsContributor,
@@ -190,6 +191,10 @@ export function register(container: AppContainer) {
     // sent squad narrows to it; `lifts` reads the seam with `hasRegistration` and keeps the families who already hold a
     // lift or a request there (DD-SQ10). Read only.
     [LIFTS_CALLED_UP_TOKEN]: asFunction(() => createLiftsCalledUp(container)).scoped(),
+    // The push allow-list entries of the call-up notices (match call-up spec phase 2, REQ-SQ05, Q-SQ03; #1928): category
+    // `attendance`, the child's first name and the session's day and time. Plain values under `web_push`'s registration
+    // token (#1700), so `activities` imports nothing from `web_push`; `web_push` checks each entry before use.
+    ...Object.fromEntries(SQUAD_PUSH_ENTRIES.map((entry) => [squadPushToken(entry.type), asValue(entry)])),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.

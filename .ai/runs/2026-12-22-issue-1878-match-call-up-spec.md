@@ -1,7 +1,7 @@
 # Run — decision record and spec for the coach's match call-up (#1878)
 
 - **Goal and trigger:** cezar `vereino-issue` run on the `cezar` label of #1878 (gap analysis round 2, P18; owner decision on #1859, 2026-12-22): write a decision record and a spec with Open Questions and recommended answers, docs only.
-- **Issue / spec / branch:** #1878; `.ai/specs/2026-12-22-vereino-match-call-up.md`; `.ai/specs/research/decisions/D-071-coach-match-call-up.md`; branch `docs/issue-1878-coach-match-call-up-squad`.
+- **Issue / spec / branch:** #1878; `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`; `.ai/specs/research/decisions/D-071-coach-match-call-up.md`; branch `docs/issue-1878-coach-match-call-up-squad`.
 
 ## Steps
 
@@ -21,7 +21,7 @@
 ## Files changed
 
 - `.ai/specs/research/decisions/D-071-coach-match-call-up.md` (new)
-- `.ai/specs/2026-12-22-vereino-match-call-up.md` (new)
+- `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md` (new)
 - `.ai/specs/changelog/2026-12-22-vereino-match-call-up/2026-12-22-initial-draft.md` (new)
 - `.ai/specs/product-brief.md` (row D71)
 - this run log
