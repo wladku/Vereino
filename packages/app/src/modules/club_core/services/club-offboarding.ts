@@ -463,7 +463,14 @@ export async function deleteClub(
     for (const entry of deleteOrder) {
       const where = clubWhere(entry, scope)
       const keepTombstone = entry.table === 'club_core_club_settings'
-      const returning = entry.table === 'attachments' ? 'id, partition_code, storage_path, file_name' : 'id'
+      // Only the attachments and the schedules are read back; any other table is counted, so a table without an `id`
+      // column (Open Mercato 0.11.0's compact `search_tokens`, `search_token_backfill_state`; #1930) is deleted too.
+      const returning =
+        entry.table === 'attachments'
+          ? 'id, partition_code, storage_path, file_name'
+          : entry.table === 'scheduled_jobs'
+            ? 'id'
+            : '1 as id'
       const result = await tx.execute<AttachmentRow[]>(
         `delete from ${quoteIdent(entry.table)} where ${where.sql}${keepTombstone ? ' and id <> ?' : ''} returning ${returning}`,
         keepTombstone ? [...where.params, club.settingsId] : where.params,

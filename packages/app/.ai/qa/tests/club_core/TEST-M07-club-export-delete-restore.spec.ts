@@ -35,7 +35,7 @@ import { encryptionKeys, storedKey } from '../_fixtures/key-store'
 const VAULT_MODE = process.env.VEREINO_KEY_STORE === 'vault'
 test.describe.configure({ timeout: 900_000 })
 
-type Cli = { exitCode: number | null; output: Record<string, unknown> | null }
+type Cli = { exitCode: number | null; output: Record<string, unknown> | null; stderr: string }
 
 /** `yarn mercato club_core <args>` with an optional database: the exit code and the JSON line it printed. */
 function clubCli(args: string[], databaseUrl?: string): Cli {
@@ -64,7 +64,7 @@ function clubCli(args: string[], databaseUrl?: string): Cli {
     })
     .reverse()
     .find((entry) => entry !== null && typeof entry.status === 'string')
-  return { exitCode: run.status, output: output ?? null }
+  return { exitCode: run.status, output: output ?? null, stderr: String(run.stderr ?? '').slice(-4000) }
 }
 
 type Club = { slug: string; tenantId: string; organizationId: string; adminUserId: string }
@@ -351,7 +351,7 @@ test('TEST-M07 a club is exported, deleted after notice, restored, and round-tri
     expect(await tenantRows(clubA.tenantId)).toMatchObject({ people_persons: 2 })
     expect(await clubCacheEntry(clubA.tenantId)).toBe(true)
     const deleted = clubCli(['delete-club', '--slug', slugA, '--confirm', slugA])
-    expect(deleted.exitCode, JSON.stringify(deleted.output)).toBe(0)
+    expect(deleted.exitCode, JSON.stringify(deleted.output) + deleted.stderr).toBe(0)
     expect(deleted.output).toMatchObject({
       status: 'deleted',
       schedulesFailed: 0,
