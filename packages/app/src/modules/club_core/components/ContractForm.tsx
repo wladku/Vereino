@@ -3,7 +3,7 @@
 // contract with a person or an institution for a period. A coach contract is always with a person and carries the
 // rates of the club's current settlement model (entered in złoty, sent in grosz); a management agreement carries the
 // rental terms of the owner's places, "Warunki wynajmu" (facilities parity spec DD-R10, REQ-R07; #284). The party and
-// the kind are fixed once the contract exists.
+// the kind are fixed once the contract exists. Any contract carries free-text notes, as an institution does (#1879).
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -301,6 +301,11 @@ function periodPayload(values: ContractFormValues) {
   return { validFrom: textOrNull(values.validFrom), validTo: textOrNull(values.validTo) }
 }
 
+/** The free-text notes of any contract (#1879), shown like an institution's. */
+function notesField(t: Translate): CrudField {
+  return { id: 'notes', label: t('club_core.contracts.fields.notes'), type: 'textarea' }
+}
+
 function rentalTermValues(row: ContractRow | null): { paymentDeadlineDays: string; autoExpireUnpaid: boolean } {
   const terms = row?.kind === 'facility_management' ? (row.terms ?? {}) : {}
   const days = terms.paymentDeadlineDays
@@ -369,6 +374,7 @@ export function ContractCreateForm() {
         ),
       },
       ...periodFields(t),
+      notesField(t),
       ...(model.data ? rateFields(model.data, t) : []),
       ...rentalTermFields(t),
     ],
@@ -380,7 +386,7 @@ export function ContractCreateForm() {
         id: 'contract',
         title: t('club_core.contracts.groups.contract'),
         column: 1,
-        fields: ['kind', 'partyType', 'partyId', 'validFrom', 'validTo'],
+        fields: ['kind', 'partyType', 'partyId', 'validFrom', 'validTo', 'notes'],
       },
       ...(model.data ? [ratesGroup(model.data, t)] : []),
       rentalTermsGroup(t),
@@ -409,6 +415,7 @@ export function ContractCreateForm() {
         partyId: presetPartyId,
         validFrom: '',
         validTo: '',
+        notes: '',
         ...rateValues(null),
         ...rentalTermValues(null),
       }}
@@ -422,6 +429,7 @@ export function ContractCreateForm() {
           partyType: values.kind === 'coach' ? 'person' : values.partyType,
           partyId: textOrNull(values.partyId),
           ...periodPayload(values),
+          notes: textOrNull(values.notes),
           ...(terms ? { terms } : {}),
         })
       }}
@@ -469,6 +477,7 @@ export function ContractEditForm({ id }: { id: string }) {
         description: t('club_core.contracts.fields.party.fixed'),
       },
       ...periodFields(t),
+      notesField(t),
       ...(model.data ? rateFields(model.data, t) : []),
       ...rentalTermFields(t),
       {
@@ -486,7 +495,7 @@ export function ContractEditForm({ id }: { id: string }) {
         id: 'contract',
         title: t('club_core.contracts.groups.contract'),
         column: 1,
-        fields: ['kindLabel', 'partyLabel', 'validFrom', 'validTo', 'attachment'],
+        fields: ['kindLabel', 'partyLabel', 'validFrom', 'validTo', 'notes', 'attachment'],
       },
       ...(model.data ? [ratesGroup(model.data, t)] : []),
       rentalTermsGroup(t),
@@ -525,6 +534,7 @@ export function ContractEditForm({ id }: { id: string }) {
         partyLabel: row?.partyName ?? t('club_core.contracts.deletedParty'),
         validFrom: row?.validFrom ?? '',
         validTo: row?.validTo ?? '',
+        notes: row?.notes ?? '',
         ...rateValues(row),
         ...rentalTermValues(row),
         updatedAt: row?.updatedAt ?? null,
@@ -535,7 +545,12 @@ export function ContractEditForm({ id }: { id: string }) {
       onSubmit={async (values) => {
         if (!model.data) return
         const terms = termsPayload(values, row?.kind, model.data, t)
-        await updateCrud('club_core/contracts', { id, ...periodPayload(values), terms })
+        await updateCrud('club_core/contracts', {
+          id,
+          ...periodPayload(values),
+          terms,
+          notes: textOrNull(values.notes),
+        })
       }}
       onDelete={async () => {
         await deleteCrud('club_core/contracts', id)

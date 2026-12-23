@@ -133,6 +133,7 @@ export function contractListItem(row: Row) {
     validFrom: day(row.valid_from),
     validTo: day(row.valid_to),
     terms: terms ? parseContractTerms(text(row.kind), terms) : null,
+    notes: text(row.notes),
     hasAttachment: Boolean(row.attachment_id),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -269,6 +270,7 @@ export const contractListItemSchema = z.object({
     .describe(
       "A coach contract's rates in grosz (the club model's fields), or a management agreement's rental terms (`paymentDeadlineDays`, `autoExpireUnpaid`); null for the other kinds",
     ),
+  notes: z.string().nullable().describe("The club administrator's free-text notes (#1879); null when none"),
   hasAttachment: z
     .boolean()
     .describe('Whether the signed contract PDF is stored (`GET /api/club_core/contracts/{id}/attachment`)'),
