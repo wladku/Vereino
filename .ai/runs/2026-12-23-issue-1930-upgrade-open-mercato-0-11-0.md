@@ -190,3 +190,8 @@ Resolution:
 
 The run started at about 09:20 UTC on 2026-12-23 and ended at about 14:35 UTC the same day (agent time, including the
 stop for the owner decisions and the integration runs).
+
+## Pull request
+
+#1937 (`review`, `dependencies`, `needs-qa`, `priority-high`, `risk-high`). It waits for the owner's `guard-approved`
+(30 transitive lockfile packages of the bump) and QA; the run does not merge it.
