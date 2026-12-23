@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
-  "description": "Public CI fixture of the private Vereino Enterprise package (enterprise package spec DD-E11): one demo module, enterprise_demo, and the stubs equipment, grant_settlement, skills, pilot_register, staff_checks, host_venue, usage_statistics and operator_crm. Never shipped.",
+  "description": "Public CI fixture of the private Vereino Enterprise package (enterprise package spec DD-E11): one demo module, enterprise_demo, and the stubs equipment, grant_settlement, skills, pilot_register, staff_checks, host_venue, usage_statistics, operator_crm and municipality_view. Never shipped.",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
