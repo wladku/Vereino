@@ -9,7 +9,7 @@ import type { PublicFinderGroup } from '../../club_core/lib/public-finder'
  * without an age last, then by name and id. Groups of all sections mix, so a parent sees the youngest groups first
  * whichever section they belong to.
  */
-export function youngestFirstGroups(groups: readonly PublicFinderGroup[]): PublicFinderGroup[] {
+export function youngestFirstGroups<T extends PublicFinderGroup>(groups: readonly T[]): T[] {
   return sortYoungestFirst(groups, (group) => ({
     youngestAge: youngestAge(group.fitRule?.kind === 'birth_years' ? group.fitRule : null, {
       ageFrom: group.ageFrom,

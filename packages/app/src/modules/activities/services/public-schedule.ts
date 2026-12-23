@@ -9,7 +9,14 @@ import type { AwilixContainer } from 'awilix'
 import { calendarDateInZone } from '@vereino/core'
 import type { PublicBlockProvider, PublicSectionBlockContext } from '../../club_core/services/public-blocks'
 import { Activity, Occurrence } from '../data/entities'
-import { publicScheduleBlock, type PublicScheduleBlock, type PublicSessionRow } from '../lib/public-schedule'
+import {
+  groupSeriesPlaceIds,
+  publicScheduleBlock,
+  type PublicGroupPlaceIds,
+  type PublicScheduleBlock,
+  type PublicSeriesRow,
+  type PublicSessionRow,
+} from '../lib/public-schedule'
 import { storedVenue } from '../lib/venue'
 import { clubTimeZone, findPlaces, publicGroups, type ActivitiesScope } from './directory'
 
@@ -57,45 +64,81 @@ async function futureSessions(
   }))
 }
 
-export function createPublicSchedule(container: AwilixContainer): PublicBlockProvider {
+/**
+ * The provider of `activities.publicSchedule`: the section page's block, and (#1891) the club places of each public
+ * group's regular series by id, for `enrolment.publicFinder`'s read contract. `groupPlaceIds` has the block's own
+ * terms (the caller has checked the club publishes `description_schedule`); it returns ids only, published or not.
+ */
+export type PublicScheduleProvider = PublicBlockProvider & {
+  sectionBlock(ctx: PublicSectionBlockContext): Promise<PublicScheduleBlock | null>
+  groupPlaceIds(ctx: PublicSectionBlockContext): Promise<PublicGroupPlaceIds[]>
+}
+
+/** The active regular series of `groupIds` that have not ended before `today`, as the block reads them. */
+async function regularSeries(
+  em: EntityManager,
+  scope: ActivitiesScope,
+  groupIds: readonly string[],
+  today: string,
+): Promise<PublicSeriesRow[]> {
+  const rows = await em.find(
+    Activity,
+    {
+      ...scope,
+      groupId: { $in: [...groupIds] },
+      recurrenceRule: { $ne: null },
+      isActive: true,
+      deletedAt: null,
+      $or: [{ endsOn: null }, { endsOn: { $gte: today } }],
+    },
+    {
+      fields: [
+        'id',
+        'groupId',
+        'recurrenceRule',
+        'startsOn',
+        'endsOn',
+        'defaultStartTime',
+        'defaultEndTime',
+        'defaultPlaceId',
+      ],
+      orderBy: { defaultStartTime: 'asc', id: 'asc' },
+    },
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    groupId: row.groupId,
+    recurrenceRule: row.recurrenceRule ?? null,
+    startsOn: row.startsOn,
+    endsOn: row.endsOn ?? null,
+    defaultStartTime: row.defaultStartTime,
+    defaultEndTime: row.defaultEndTime,
+    defaultPlaceId: row.defaultPlaceId,
+  }))
+}
+
+export function createPublicSchedule(container: AwilixContainer): PublicScheduleProvider {
+  /** The section's public groups and their regular series; null without a public group. */
+  async function sectionSeries(ctx: PublicSectionBlockContext) {
+    const scope = { tenantId: ctx.tenantId, organizationId: ctx.organizationId }
+    const groups = await publicGroups(container, scope, [ctx.sectionId])
+    if (groups.length === 0) return null
+    const groupIds = groups.map((group) => group.id)
+    const em = container.resolve<EntityManager>('em').fork()
+    const timeZone = await clubTimeZone(container, scope)
+    const now = new Date()
+    const series = await regularSeries(em, scope, groupIds, calendarDateInZone(now, timeZone))
+    return { scope, groupIds, em, timeZone, now, series }
+  }
+
   return {
     block: 'description_schedule',
     key: PUBLIC_SCHEDULE_KEY,
 
     async sectionBlock(ctx: PublicSectionBlockContext): Promise<PublicScheduleBlock | null> {
-      const scope = { tenantId: ctx.tenantId, organizationId: ctx.organizationId }
-      const groups = await publicGroups(container, scope, [ctx.sectionId])
-      if (groups.length === 0) return null
-      const groupIds = groups.map((group) => group.id)
-      const em = container.resolve<EntityManager>('em').fork()
-      const timeZone = await clubTimeZone(container, scope)
-      const now = new Date()
-      const today = calendarDateInZone(now, timeZone)
-      const series = await em.find(
-        Activity,
-        {
-          ...scope,
-          groupId: { $in: groupIds },
-          recurrenceRule: { $ne: null },
-          isActive: true,
-          deletedAt: null,
-          $or: [{ endsOn: null }, { endsOn: { $gte: today } }],
-        },
-        {
-          fields: [
-            'id',
-            'groupId',
-            'recurrenceRule',
-            'startsOn',
-            'endsOn',
-            'defaultStartTime',
-            'defaultEndTime',
-            'defaultPlaceId',
-          ],
-          orderBy: { defaultStartTime: 'asc', id: 'asc' },
-        },
-      )
-      if (series.length === 0) return null
+      const found = await sectionSeries(ctx)
+      if (!found || found.series.length === 0) return null
+      const { scope, groupIds, em, timeZone, now, series } = found
       const sessions = await futureSessions(
         em,
         scope,
@@ -109,22 +152,12 @@ export function createPublicSchedule(container: AwilixContainer): PublicBlockPro
           (id): id is string => id !== null,
         ),
       )
-      return publicScheduleBlock(
-        groupIds,
-        series.map((row) => ({
-          id: row.id,
-          groupId: row.groupId,
-          recurrenceRule: row.recurrenceRule ?? null,
-          startsOn: row.startsOn,
-          endsOn: row.endsOn ?? null,
-          defaultStartTime: row.defaultStartTime,
-          defaultEndTime: row.defaultEndTime,
-          defaultPlaceId: row.defaultPlaceId,
-        })),
-        sessions,
-        places,
-        timeZone,
-      )
+      return publicScheduleBlock(groupIds, series, sessions, places, timeZone)
+    },
+
+    async groupPlaceIds(ctx: PublicSectionBlockContext): Promise<PublicGroupPlaceIds[]> {
+      const found = await sectionSeries(ctx)
+      return found ? groupSeriesPlaceIds(found.groupIds, found.series) : []
     },
   }
 }

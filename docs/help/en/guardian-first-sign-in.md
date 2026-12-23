@@ -1,0 +1,48 @@
+# The guardian's first sign-in
+
+Your child trains at a club that uses Vereino. In Vereino you see your child's sessions, tell the coach when your child
+will not come, and read the club's messages. This page takes five minutes.
+
+## 1. Set your password
+
+You get an invitation in one of two ways:
+
+- **An e-mail** from the club ("KS Victoria invites you to Vereino"). Choose **Set your password**. The link in the
+  first e-mail is valid for 48 hours; a link the club sends again, or the reminder, is valid for 7 days.
+- **A personal link or QR code** from the coach. Open it and choose **Set your password**.
+
+Set a password. You are signed in and see **Today**.
+
+"This invitation is no longer valid"? The link has been used, has expired or was replaced by a newer one. Ask the
+coach or the club office for a new link.
+
+## 2. Next time: sign in
+
+Open the club's address (the coach or the e-mail gives it) and sign in with your e-mail and password. On a phone, add
+the page to the home screen: Vereino then opens like an app. Forgot the password? Use **Forgot password?** on the
+sign-in page.
+
+## 3. See your child's sessions
+
+**Today** shows your child's sessions today and tomorrow, with time and place; **Calendar** shows all of them. With
+more than one child in the club, the switch **Showing** at the top chooses the child.
+
+If the club asks for a declaration before a session, answer **Attending** or **Not attending** on the session.
+
+## 4. Report an absence
+
+- One session: on the session choose **Report absence**, then **Report**.
+- Several days (illness, holiday): on **Today** tap your child's name; on the child's page, under **Absences**, choose
+  **Report an absence**. Choose **From – to** (or **Until further notice**), the dates and the **Reason**, then
+  **Report**. Every session in those days is covered.
+
+The coach sees the absence on the attendance list. Do not write medical details in the note. Plans changed? Open the
+notice on the child's page and choose **Withdraw the notice**.
+
+## 5. Other places in the menu
+
+- **Messages**: the club's announcements; **Write to the coach** sends a message to the staff you choose.
+- **Payments**: the club's fees and how to pay them, if the club collects fees through Vereino.
+- **Profile**: your details, the password and the calendar on your phone.
+
+[Back to the index](README.md) · [Polska wersja](../pl/guardian-first-sign-in.md)

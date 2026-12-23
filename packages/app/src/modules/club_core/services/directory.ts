@@ -135,6 +135,12 @@ export type ClubCoreDirectory = {
     ids: readonly string[],
     em?: EntityManager,
   ): Promise<Map<string, PlaceDirectoryEntry>>
+  /**
+   * The places among `ids` that are published (#1891): live, active, with a public calendar (`is_public_schedule`) and a
+   * public slug — the places `/p/{club}/places/{slug}` shows. The caller still checks that the club publishes its
+   * `places_calendar` block. Ids only.
+   */
+  publishedPlaceIds(scope: ClubDirectoryScope, ids: readonly string[], em?: EntityManager): Promise<Set<string>>
   /** A live place with its ancestors and descendants, or null for an unknown place. */
   placeFamily(scope: ClubDirectoryScope, placeId: string, em?: EntityManager): Promise<PlaceFamily | null>
   /** The live active places of the club for a selector, by name; a leaf takes sessions and bookings. */
@@ -333,6 +339,28 @@ export async function findPlaces(
   )
 }
 
+export async function publishedPlaceIds(
+  em: EntityManager,
+  scope: ClubDirectoryScope,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0) return new Set()
+  const rows = await em.find(
+    Place,
+    {
+      id: { $in: unique },
+      ...scope,
+      isActive: true,
+      isPublicSchedule: true,
+      publicSlug: { $ne: null },
+      deletedAt: null,
+    },
+    { fields: ['id'] },
+  )
+  return new Set(rows.map((row) => row.id))
+}
+
 export async function placeFamily(
   em: EntityManager,
   scope: ClubDirectoryScope,
@@ -427,6 +455,7 @@ export function createClubCoreDirectory(getEm: () => EntityManager): ClubCoreDir
     searchInstitutions: (scope, query, limit, em) => searchInstitutions(em ?? getEm().fork(), scope, query, limit),
     institutionOptions: (scope, search, em, type) => institutionOptions(em ?? getEm().fork(), scope, search, type),
     findPlaces: (scope, ids, em) => findPlaces(em ?? getEm().fork(), scope, ids),
+    publishedPlaceIds: (scope, ids, em) => publishedPlaceIds(em ?? getEm().fork(), scope, ids),
     placeFamily: (scope, placeId, em) => placeFamily(em ?? getEm().fork(), scope, placeId),
     placeOptions: (scope, em) => placeOptions(em ?? getEm().fork(), scope),
     placePayee: (scope, placeId, em) => placePayee(em ?? getEm().fork(), scope, placeId),

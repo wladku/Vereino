@@ -164,5 +164,8 @@ if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) 
   enabledModules.push({ id: 'usage_statistics', from: '@vereino/enterprise' })
   // The operator CRM, an Enterprise module (D-063, owner decision of 2026-12-18 on #1739; #1822).
   enabledModules.push({ id: 'operator_crm', from: '@vereino/enterprise' })
+  // The municipality view of activities and facilities in a municipality's area, an Enterprise module (D-070, epic #1840;
+  // #1892).
+  enabledModules.push({ id: 'municipality_view', from: '@vereino/enterprise' })
 }
 // enterprise-switch:end

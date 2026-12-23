@@ -31,7 +31,7 @@ import { ENROLMENT_PUBLIC_SIGN_UP, createPublicSignUp } from './services/public-
  * (erasure of the applications that became the person), both read by `people` with `hasRegistration`. #1447: the
  * contribution `enrolment.publicSignUp`, which `club_core` reads with `hasRegistration` for the club page's sign-up action.
  * The class finder of the public club page (`enrolment.publicFinder`, #1448), a public block provider `club_core` reads
- * the same way.
+ * the same way; its `read(ctx)` is a stable read contract for one club scope (#1891, `lib/finder-read.ts`).
  * #1471: `enrolment` itself reads the optional `enrolment.questions.<module>` contributors of other modules
  * (`services/questions.ts`); it registers none.
  */

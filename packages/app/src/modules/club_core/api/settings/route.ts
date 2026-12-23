@@ -11,7 +11,8 @@
 // colour: `accentColor` (`#rrggbb` or null) and, in the read, the computed `accentForeground`. Since #1020 (SZSP copy view
 // spec REQ-SZ01) the PZPN certification: `pzpnCertificationLevel` (green, bronze, silver, gold or null) and
 // `pzpnSchoolSectionIds`, the sections ticked "part of the certified school". Since #1740 (section vocabulary spec REQ-SV11)
-// `clubVocabulary`, the club-wide words for people (one of `VOCABULARY_IDS` or null for the derived rule).
+// `clubVocabulary`, the club-wide words for people (one of `VOCABULARY_IDS` or null for the derived rule). Since #1896
+// `organiserLegalForm`, the legal form of the club's organiser (one of `ORGANISER_LEGAL_FORMS` or null = not given).
 import { z } from 'zod'
 import { VOCABULARY_IDS, clubAccent, clubAddressBase } from '@vereino/core'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -28,6 +29,7 @@ import {
   COVER_CONFIRMATIONS,
   ONLINE_FEE_MODES,
   ORDER_SALES_DOCUMENTS,
+  ORGANISER_LEGAL_FORMS,
   OUTLINE_LIBRARY_LEVELS,
   PZPN_CERTIFICATION_LEVELS,
   declarationKindsPatchSchema,
@@ -206,6 +208,12 @@ const settingsResponseSchema = z.object({
     .describe(
       'The club-wide words for people (`sport`, `instruction`, `classes`; section vocabulary spec REQ-SV11); null = the vocabulary all live sections share, else `classes`',
     ),
+  organiserLegalForm: z
+    .enum(ORGANISER_LEGAL_FORMS)
+    .nullable()
+    .describe(
+      'The legal form of the club’s organiser (`association`, `foundation`, `company`, `sole_trader`, `public_body`, `other`; #1896); null = not given',
+    ),
   publicSlug: z.string().nullable().describe('Globally unique slug of `/p/{publicSlug}`'),
   publicDescription: z.string().nullable(),
   contactPhone: z.string().nullable(),
@@ -262,7 +270,7 @@ export const openApi: OpenApiRouteDoc = {
     PUT: {
       summary: 'Update the club settings',
       description:
-        'Partial update by the club administrator; `timezone` must be an IANA zone and `ownAccountMinAge` 13–18 and `formerParticipantRetentionMonths` 1–120 (422 with a field error otherwise); `outlineLibraryMaxVisibility` (`club`, `clubs` or `public`) caps the training outline library, and lowering it withdraws the club’s published outlines above it; `clubName` renames the platform organization of the club; `declarationKinds` may name a subset of the activity types, `shortName: null` clears the short name and `orderSalesDocument` accepts only `none` in 1.0. `publicSlug` (lower-case letters, digits and single hyphens, 3–60 characters; globally unique), `publicDescription`, `contactPhone`, `rulesUrl` and `privacyPolicyUrl` (absolute http(s) URLs of the footer links; blank or null clears them), `accentColor` (the club colour, a hex colour such as `#1b8f3a` or `#fd0`, stored as `#rrggbb`; blank or null restores the default) and a partial `publication` (`{ enabled?, blocks?: { <block>: boolean } }`, which also needs `club_core.publication.manage`) configure the public page. `pzpnCertificationLevel` (`green`, `bronze`, `silver`, `gold` or null; 400 `pzpn_level_invalid` otherwise) and `pzpnSchoolSectionIds` (the club’s sections that form the certified school, written in the same transaction; 404 `section_not_found` for any other id; without it, turning the level on in a club with one section ticks that section) set the PZPN certification. `clubVocabulary` (`sport`, `instruction`, `classes` or null for the derived rule; 422 `club_vocabulary_unknown` otherwise) sets the club-wide words for people. `consentTexts` (`{ <key>: string }`, at most 1000 characters each) sets the club consent texts; an empty string restores the built-in text, and a changed text keeps every consent given earlier valid (it reads "given to an earlier wording"). Send the lock token in the platform optimistic-lock header once the settings exist (the read returns `updatedAt`); without it the save answers 400 `lock_token_required` unless it is the first one.',
+        'Partial update by the club administrator; `timezone` must be an IANA zone and `ownAccountMinAge` 13–18 and `formerParticipantRetentionMonths` 1–120 (422 with a field error otherwise); `outlineLibraryMaxVisibility` (`club`, `clubs` or `public`) caps the training outline library, and lowering it withdraws the club’s published outlines above it; `clubName` renames the platform organization of the club; `declarationKinds` may name a subset of the activity types, `shortName: null` clears the short name and `orderSalesDocument` accepts only `none` in 1.0. `publicSlug` (lower-case letters, digits and single hyphens, 3–60 characters; globally unique), `publicDescription`, `contactPhone`, `rulesUrl` and `privacyPolicyUrl` (absolute http(s) URLs of the footer links; blank or null clears them), `accentColor` (the club colour, a hex colour such as `#1b8f3a` or `#fd0`, stored as `#rrggbb`; blank or null restores the default) and a partial `publication` (`{ enabled?, blocks?: { <block>: boolean } }`, which also needs `club_core.publication.manage`) configure the public page. `pzpnCertificationLevel` (`green`, `bronze`, `silver`, `gold` or null; 400 `pzpn_level_invalid` otherwise) and `pzpnSchoolSectionIds` (the club’s sections that form the certified school, written in the same transaction; 404 `section_not_found` for any other id; without it, turning the level on in a club with one section ticks that section) set the PZPN certification. `clubVocabulary` (`sport`, `instruction`, `classes` or null for the derived rule; 422 `club_vocabulary_unknown` otherwise) sets the club-wide words for people. `organiserLegalForm` (`association`, `foundation`, `company`, `sole_trader`, `public_body`, `other` or null for not given; 400 otherwise) sets the legal form of the club’s organiser. `consentTexts` (`{ <key>: string }`, at most 1000 characters each) sets the club consent texts; an empty string restores the built-in text, and a changed text keeps every consent given earlier valid (it reads "given to an earlier wording"). Send the lock token in the platform optimistic-lock header once the settings exist (the read returns `updatedAt`); without it the save answers 400 `lock_token_required` unless it is the first one.',
       requestBody: {
         contentType: 'application/json',
         schema: clubSettingsUpdateSchema.extend({ clubName: clubNameSchema.optional() }),

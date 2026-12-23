@@ -109,6 +109,7 @@ export function storedSettingsOf(row: ClubSettings): Record<ClubSettingKey, unkn
     invitationReminderDays: row.invitationReminderDays,
     applicationInformation: row.applicationInformation ?? null,
     clubVocabulary: row.clubVocabulary ?? null,
+    organiserLegalForm: row.organiserLegalForm ?? null,
   }
 }
 

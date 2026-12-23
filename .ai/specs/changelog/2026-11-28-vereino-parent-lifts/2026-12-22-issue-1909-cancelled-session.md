@@ -1,0 +1,1 @@
+| 2026-12-22 | #1909: M-P1 on a cancelled session renders nothing (the session page already says it is cancelled; the "cancelled" state and the no-consent invitation no longer show there). Owner decision in issue #1909. |
