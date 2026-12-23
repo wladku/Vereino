@@ -123,6 +123,10 @@ export const PLATFORM_CLUB_TABLES: readonly ClubTable[] = [
   ...platform('auth', 'data', ['consent_events']),
   ...platform('attachments', 'derived', ['attachment_privacy_cleanups']),
   ...platform('query_index', 'derived', ['search_token_backfill_state']),
+  // The scheduler's occurrence ledger and the outbox of system e-mails: work queues, deleted with the club and not
+  // exported (a restored club's schedules plan their occurrences again).
+  ...platform('scheduler', 'derived', ['scheduled_job_occurrences']),
+  ...platform('communication_channels', 'derived', ['system_email_deliveries']),
   // Built beside `search_tokens` only while a database that already had tokens is cut over to the compact table
   // (`query_index` migration 20261208000000); absent on a fresh database and after the cut-over.
   { module: 'query_index', table: 'search_tokens_v2', key: 'tenant', kind: 'derived', optional: true },

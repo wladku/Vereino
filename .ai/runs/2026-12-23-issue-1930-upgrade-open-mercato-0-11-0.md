@@ -113,7 +113,8 @@ Resolution:
 
 - Club export and deletion (`club_core/lib/club-offboarding.ts`) cover the 0.11.0 tables with a `tenant_id`:
   `consent_subjects` (data, tenant or user), `consent_events` (data), `attachment_privacy_cleanups` (derived),
-  `search_token_backfill_state` (derived) and `search_tokens_v2` (derived, optional: it exists only during the
+  `search_token_backfill_state` (derived), `scheduled_job_occurrences` and `system_email_deliveries` (derived work
+  queues; found by TEST-PR09) and `search_tokens_v2` (derived, optional: it exists only during the
   search-token cut-over of a database that already had tokens).
 - Axe baseline: the `StepIndicator` `aria-allowed-attr` entry removed (0.11.0 uses `data-orientation`).
 - Docs: `CONTRIBUTING.md` (versions, patch table), the engineering spec's stack baseline (changelog file
