@@ -8,7 +8,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
-import { accountStates, takenLogins } from '@/modules/foundation'
+import { accountStates, memberInvitationPreview, takenLogins, type MemberInvitationPreview } from '@/modules/foundation'
 import { Guardianship, Person } from '../data/entities'
 import {
   bulkInvitationPlan,
@@ -21,7 +21,7 @@ import {
 import { groupInReach, pendingListReads, shareActingRole, type ShareReach } from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
 import { clubSettings, type ClubScope } from './club-clock'
-import { personActive, shareSubjectOf } from './invitation-links'
+import { clubOfScope, personActive, shareSubjectOf } from './invitation-links'
 import { membershipContribution, type ParticipantGroup } from './membership-contribution'
 
 /** The live participant groups of the selection in the reach, each (person, group) once (also the joined counter). */
@@ -134,4 +134,18 @@ export function previewBulkInvitationPlan(
   selection: BulkSelection,
 ): Promise<PlannedGuardian[]> {
   return bulkInvitationPlanFor(container, container.resolve<EntityManager>('em').fork(), scope, reach, selection)
+}
+
+/**
+ * The invitation e-mail a bulk send delivers (#1899), as the preview before **Send**: `createAccount`'s member
+ * invitation in the club's language, from the same copy and sender. A guardian with another preferred language receives
+ * it in that language (`localeForPerson`). Reads the club's name and language only; creates no account, link or delivery.
+ */
+export async function bulkInvitationEmailPreview(
+  container: AwilixContainer,
+  scope: ClubScope,
+): Promise<MemberInvitationPreview> {
+  const em = container.resolve<EntityManager>('em').fork()
+  const [club, settings] = await Promise.all([clubOfScope(container, scope, em), clubSettings(container, scope, em)])
+  return memberInvitationPreview(club.name, settings.defaultLocale)
 }

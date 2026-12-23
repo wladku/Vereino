@@ -52,6 +52,8 @@ The smallest coherent outcome is phase 1: the administrator invites a whole grou
   - e-mail shared with another guardian;
   - already invited;
   - already joined.
+
+  Before **Send** the administrator can also open the invitation e-mail as a guardian receives it: the sender, the subject and the body in the club's language, with a fictional recipient and an inactive button (#1899). The preview answer of `GET /api/people/invitations/bulk` carries it (`email`), rendered from the same copy and sender as the real e-mail (`memberInvitationCopy`, `clubSenderName` in `foundation/lib/invitation-copy.ts`); reading it creates no account, link or delivery.
 - **REQ-FI02**: **Send** creates the account of every guardian in "will be invited", with the existing invitation e-mail, and reports how many were invited and how many failed. A second send of the same selection invites nobody again, and nobody outside the preview is ever invited.
 - **REQ-FI03**: A coordinator does the same on the phone for the families of the sections they coordinate, under the reach rule IL-D03. Q-FI01 approved this on 2026-12-21.
 - **REQ-FI04**: For each group in the caller's reach, a counter shows the families who have joined, who are invited, who were not invited yet and who have no e-mail. The administrator sees it on a panel dashboard widget. A coach or coordinator sees it on the phone above the pending list and on the group page.
