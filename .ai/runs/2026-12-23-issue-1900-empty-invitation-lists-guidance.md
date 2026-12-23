@@ -43,4 +43,15 @@ supports, with one next step, and say plainly when the reason is not known.
 
 ## Results
 
-See the PR for the gate and integration test evidence.
+- Unit: `invitation-empty-reasons.test.ts` 10 passed; `yarn test` coverage stays at 100 %.
+- `yarn verify`: all 28 steps passed (twice: before and after the TEST-FI06 fixes).
+- `yarn guard`: no blocking findings.
+- `yarn test:integration:vereino --filter TEST-FI06`: run 1 failed (`Expected: "no_participants" Received: "no_groups"`,
+  see Decisions); run 2 failed on `toHaveText` because the test's second ("en") pass still renders pl — the older
+  counter checks of TEST-FI06 already match either locale (`uiText`), so the new check does the same; run 3: 2 passed
+  (the activities and the people TEST-FI06).
+
+## Open problems
+
+- TEST-FI06's "en" pass renders pl after `POST /api/auth/locale` (the screenshot `fi06-coach-en-375.png` is Polish),
+  so the en texts are checked only by catalog key, not on screen. It predates this change; worth a separate look.
