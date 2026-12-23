@@ -57,7 +57,19 @@ test('TEST-FI06 the administrator, the coach and the coordinator see the joined 
     const adminPassword = await signInBrowser(page, request, club, club.adminUserId, club.tenant.email)
     // The browser sign-in ended the administrator's API token (lesson `sign-in-browser-ends-the-api-token`).
     club.adminToken = await getAuthToken(request, club.tenant.email, adminPassword)
+    // The first backend page after the browser sign-in has no organization switcher cookies, so the switcher's answer
+    // bumps the scope version and the platform dashboard reloads its layout, remounting every widget: a screenshot
+    // taken then holds a detached element (#1926; lesson `admin-lists-load-once-scope-seed`). Reload once the switcher
+    // has stored the scope: the seeded page loads the dashboard once.
+    const switcherAnswered = page.waitForResponse((response) =>
+      response.url().includes('/api/directory/organization-switcher'),
+    )
     await page.goto('/backend')
+    await switcherAnswered
+    await expect
+      .poll(async () => (await page.context().cookies()).some((cookie) => cookie.name === 'om_selected_org'))
+      .toBe(true)
+    await page.reload()
     const widget = page.getByTestId('families-joined-widget')
     await expect(widget.getByTestId('families-joined-total')).toHaveText(
       uiText('people.invitations.summary.joinedOf', { exact: true, params: { joined: 1, families: 6 } }),
