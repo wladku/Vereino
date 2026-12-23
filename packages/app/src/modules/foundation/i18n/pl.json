@@ -1,9 +1,4 @@
 {
-  "foundation.account.invitation.body": "Klub ponownie wysłał Ci zaproszenie. Kliknij poniższy link, aby ustawić hasło. Link wygaśnie za 60 minut.",
-  "foundation.account.invitation.cta": "Ustaw hasło",
-  "foundation.account.invitation.hint": "Jeśli nie spodziewasz się tego zaproszenia, możesz zignorować tę wiadomość.",
-  "foundation.account.invitation.preview": "Załóż swoje konto",
-  "foundation.account.invitation.subject": "Twoje zaproszenie — wysłane ponownie",
   "foundation.account.clubInvitation.subject": "Zaproszenie do klubu {club}",
   "foundation.account.clubInvitation.preview": "Załóż swoje konto",
   "foundation.account.clubInvitation.title": "Jesteś administratorem klubu {club}",
@@ -16,7 +11,6 @@
   "foundation.account.operatorInvitation.body": "Utworzyliśmy dla Ciebie konto operatora Vereino. Kliknij poniższy link, aby ustawić hasło. Link wygaśnie po 48 godzinach.",
   "foundation.account.operatorInvitation.cta": "Ustaw hasło",
   "foundation.account.operatorInvitation.hint": "Jeśli nie spodziewasz się tego zaproszenia, zignoruj tę wiadomość.",
-  "foundation.account.invitation.title": "Twoje zaproszenie — wysłane ponownie",
   "foundation.audit.identity.link": "Połączenie konta logowania",
   "foundation.audit.identity.unlink": "Odłączenie konta logowania",
   "foundation.email.action": "Otwórz w Vereino",

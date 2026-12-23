@@ -2220,5 +2220,11 @@
   "activities.club.squad.errorTitle": "Sprawdź powołanie",
   "activities.club.squad.error": "Nie udało się wysłać powołania. Spróbuj ponownie.",
   "activities.club.squad.calledUp": "Powołany",
-  "activities.club.squad.notCalledUp": "Niepowołany"
+  "activities.club.squad.notCalledUp": "Niepowołany",
+  "activities.errors.fixture_undo_blocked": "Tego importu nie można cofnąć: dodany mecz ma już deklaracje, obecność lub wynik albo przeniesiony mecz nie jest już zaplanowany. Nic nie zmieniono.",
+  "activities.fixtures.undo.action": "Cofnij ostatni import",
+  "activities.fixtures.undo.done": "Import został cofnięty.",
+  "activities.fixtures.undo.blocked": "Tego importu nie można już cofnąć: dodany mecz ma już deklaracje, obecność lub wynik albo przeniesiony mecz nie jest już zaplanowany. Nic nie zmieniono.",
+  "activities.fixtures.undo.failed": "Nie udało się cofnąć importu. Spróbuj ponownie.",
+  "activities.fixtures.history.line": "Twój ostatni import, {when}: dodane {created}, już wpisane {adopted}, przeniesione {moved}."
 }

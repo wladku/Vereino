@@ -6,10 +6,9 @@
 // `accountAgePolicy` first, throws its own codes and stores the returned `userId` on the person. `accountEmail` reads
 // the login e-mail of such an account for the person record's "Account" tab (#84).
 // People life-cycle spec phase L1 (REQ-L01, REQ-L02, DD-L02; #303): `accountView` reads the account state from the
-// platform user, never storing it; `resendInvitation` is the V-L01 fallback approved on 2026-11-16 — the platform's
-// `authService.requestPasswordReset` and its reset e-mail, a 60-minute link, rendered in the person's locale (AC-F11,
-// #584), still sent when an invited account's login e-mail changes; "Send the invitation again" sends the club's own
-// invitation with the caller's 7-day personal invitation link instead (`sendInvitationAgain`, #1872);
+// platform user, never storing it; "Send the invitation again" and an invited account's changed login e-mail send the
+// club's own invitation with the caller's 7-day personal invitation link (`sendInvitationAgain`, #1872, #1897; it
+// replaced the V-L01 fallback, the platform's 60-minute reset e-mail), rendered in the person's locale (AC-F11, #584);
 // `updateAccount` and `closeAccount` run the platform commands `auth.users.update` (`email`, `isConfirmed`)
 // and `auth.users.delete`.
 import { UniqueConstraintViolationException } from '@mikro-orm/core'
@@ -18,11 +17,9 @@ import type { AwilixContainer } from 'awilix'
 import { PasswordReset, Role, User, UserRole } from '@open-mercato/core/modules/auth/data/entities'
 import { computeEmailHash, emailHashLookupValues } from '@open-mercato/core/modules/auth/lib/emailHash'
 import InviteUserEmail from '@open-mercato/core/modules/auth/emails/InviteUserEmail'
-import ResetPasswordEmail from '@open-mercato/core/modules/auth/emails/ResetPasswordEmail'
 import { INVITE_TOKEN_TTL_MS } from '@open-mercato/core/modules/auth/lib/inviteToken'
 import { withTenantHintUrl } from '@open-mercato/core/modules/auth/lib/tenantHint'
 import { generateAuthToken, hashAuthToken } from '@open-mercato/core/modules/auth/lib/tokenHash'
-import type { AuthService } from '@open-mercato/core/modules/auth/services/authService'
 import type { CommandBus, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { emitCrudSideEffects } from '@open-mercato/shared/lib/commands/helpers'
 import type { CrudEventsConfig, CrudIndexerConfig } from '@open-mercato/shared/lib/crud/types'
@@ -447,69 +444,6 @@ export type ResendInvitationResult = {
   warning?: 'invite_email_failed'
 }
 
-/**
- * Sends the invitation again (REQ-L01) through the V-L01 fallback: a new password-reset link of the platform
- * (`authService.requestPasswordReset`, valid 60 minutes) in the platform's reset e-mail, with copy that says it is the
- * club's invitation and names the 60 minutes. Earlier unused links stay valid until they expire. The caller checks the
- * account state first; a user outside `scope` answers `scope_denied`. The platform looks the user up by e-mail across
- * tenants, so a link created for another user with the same address is never sent and the result is a warning.
- * Rendered in `locale` — the caller passes `localeForPerson(person, clubDefault)` (AC-F11, #584), not the locale of
- * the administrator's request. The link starts at `linkBase`, the club's address (many clubs spec REQ-M03; `APP_URL`
- * when the club has none; #1329); the request must come from `APP_URL`, an allowed origin or that address, else 403
- * `origin_rejected` before any link is made.
- */
-export async function resendInvitation(
-  ctx: CommandRuntimeContext,
-  scope: AccountScope,
-  userId: string,
-  locale: string | null,
-  linkBase?: string | null,
-): Promise<ResendInvitationResult> {
-  const user = await scopedUser(ctx.container, scope, userId)
-  if (!user) return foundationErrors.throw('scope_denied')
-  await assertLinkRequestOrigin(ctx.request, linkBase)
-  const base = linkBase?.trim().replace(/\/+$/, '') || getSecurityEmailBaseUrl(undefined)
-  const sentAt = new Date().toISOString()
-  const authService = ctx.container.resolve<AuthService>('authService')
-  const reset = await authService.requestPasswordReset(user.email)
-  if (!reset || reset.user.id !== user.id) {
-    logger.warn('The password reset did not resolve to the invited user; no e-mail sent', { userId: user.id })
-    return { sentAt, warning: 'invite_email_failed' }
-  }
-  const resetUrl = withTenantHintUrl(`${base}/reset/${reset.token}`, user.tenantId)
-  const { subject, copy } = await renderLocalized(locale, (translate) => ({
-    subject: translate('foundation.account.invitation.subject', 'Your invitation, sent again'),
-    copy: {
-      preview: translate('foundation.account.invitation.preview', 'Set up your account'),
-      title: translate('foundation.account.invitation.title', 'Your invitation, sent again'),
-      body: translate(
-        'foundation.account.invitation.body',
-        'Your club sent your invitation again. Click the link below to set your password. This link will expire in 60 minutes.',
-      ),
-      cta: translate('foundation.account.invitation.cta', 'Set up your password'),
-      hint: translate(
-        'foundation.account.invitation.hint',
-        'If you did not expect this invitation, you can safely ignore this e-mail.',
-      ),
-    },
-  }))
-  try {
-    await emailSender(ctx.container).send({
-      to: user.email,
-      subject,
-      // Called, not `createElement`-ed, as the platform reset route does: the e-mail capture of test mode and the
-      // link extraction read the expanded tree.
-      react: ResetPasswordEmail({ resetUrl, copy }),
-      tenantId: scope.tenantId,
-      organizationId: scope.organizationId,
-    })
-  } catch (error: unknown) {
-    logger.error('Failed to send the invitation again', { err: error, userId: user.id })
-    return { sentAt, warning: 'invite_email_failed' }
-  }
-  return { sentAt }
-}
-
 export type AccountInvitationResult = {
   /** When the link stops working (the platform's invitation lifetime, 48 hours). */
   expiresAt: string
@@ -615,8 +549,8 @@ export type InvitationAgainInput = {
 
 /**
  * Sends the club's invitation again (#1872) to the login e-mail of the invited user `userId`, with the link the
- * caller made (`people`' 7-day personal invitation link, as the E53 reminder, DD-FI10) instead of the platform's
- * 60-minute reset link of `resendInvitation`. Sent as "<club> via Vereino" in `input.locale`, with the member copy's
+ * caller made (`people`' 7-day personal invitation link, as the E53 reminder, DD-FI10), never the platform's
+ * 60-minute reset link. Sent as "<club> via Vereino" in `input.locale`, with the member copy's
  * tone ("sent again"). A user outside `scope` answers `scope_denied`. A failed e-mail is the `invite_email_failed`
  * warning; the link stays valid. The caller checks the account state and the request's origin
  * (`assertLinkRequestOrigin`) before it makes the link.

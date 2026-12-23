@@ -304,6 +304,9 @@ export const errorCodes = [
   },
   { code: 'squad_closed', status: 409, messageKey: 'activities.errors.squad_closed' },
   { code: 'squad_conflict', status: 409, messageKey: 'activities.errors.squad_conflict' },
+  // The undo of an import (fixture import spec phase 2, #1870; DD-FI13): a created match has a declaration, an
+  // attendance or a score, or a session it moved is no longer planned; `blockers` lists them, nothing changes.
+  { code: 'fixture_undo_blocked', status: 409, messageKey: 'activities.errors.fixture_undo_blocked' },
 ] as const satisfies ErrorCodeTable
 
 export type ActivitiesErrorCode = (typeof errorCodes)[number]['code']

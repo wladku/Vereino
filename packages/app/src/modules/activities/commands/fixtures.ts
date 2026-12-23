@@ -8,21 +8,32 @@
 // key on the hand-typed match; `updated`, `moved` and changed `adopted` rows move their session through `moveSession`
 // (a `moved` row also re-keys it). The opponents of new rows were created by the route before the lock; a missing one
 // means the preview is stale. A concurrent insert of the same key (the partial unique index) answers 409 stale too.
-// Not undoable in phase 1 (phase 2 adds the undo); the audit entry holds ids and times only, never the input.
+// Undoable from phase 2 (#1870; REQ-FI07, DD-FI13): the undo deletes the created matches and restores the sessions it
+// adopted, updated or moved, or answers 409 `fixture_undo_blocked` with the reasons and changes nothing. The audit
+// entry holds ids, times and keys only, never the input (`redoInput` of ids, no redo: an import is not replayed).
 import { randomUUID } from 'node:crypto'
-import { registerCommand, type CommandHandler } from '@open-mercato/shared/lib/commands'
+import type { EntityManager } from '@mikro-orm/postgresql'
+import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { normalizeTeamName } from '@vereino/core'
+import { z } from 'zod'
 import { authorizeScoped, trustedScopeOf } from '@/modules/foundation'
 import { activitiesErrors } from '../api/errors'
-import type { Occurrence } from '../data/entities'
+import { Activity, Attendance, Occurrence } from '../data/entities'
 import { lockSchedule } from '../data/queries'
 import { fixtureCommitSchema } from '../data/validators'
-import type { ClassifiedFixture, FixtureTarget } from '../lib/fixture-import'
-import type { SessionChange } from '../lib/session-change'
+import {
+  fixtureUndoBlockers,
+  type ClassifiedFixture,
+  type CreatedMatchState,
+  type FixtureTarget,
+  type TouchedSessionState,
+} from '../lib/fixture-import'
+import { sessionChangeOf, type SessionChange } from '../lib/session-change'
+import { supersedeCoverRequests } from '../services/substitution-writes'
 import { findExternalTeamsByNames } from '../services/directory'
 import { assertImportableTeam, classifyCommit, fixtureConflicts, fixtureTeam } from '../services/fixture-import'
-import { emitSessionUpdated, moveSession, type SessionMovePatch } from './move-session'
+import { assertSessionFits, emitSessionUpdated, moveSession, sessionFacts, type SessionMovePatch } from './move-session'
 import { writeOneOffEvent } from './one-off-event'
 import {
   PLAN_KINDS,
@@ -42,6 +53,11 @@ type SessionFields = {
   placeId: string | null
   venueName: string | null
   key: string | null
+  /** The fields a move also writes, restored by the undo (#1870); absent in an entry of phase 1. */
+  venueAddress?: string | null
+  isDetached?: boolean
+  needsReschedule?: boolean
+  confirmByMinutesBefore?: number | null
 }
 
 /** The audit snapshot: the created activities and, per touched session, its fields before and after. */
@@ -85,6 +101,10 @@ function sessionFields(row: Occurrence, key: string | null): SessionFields {
     placeId: row.placeId,
     venueName: row.venueName ?? null,
     key,
+    venueAddress: row.venueAddress ?? null,
+    isDetached: row.isDetached,
+    needsReschedule: row.needsReschedule,
+    confirmByMinutesBefore: row.confirmByMinutesBefore ?? null,
   }
 }
 
@@ -109,7 +129,8 @@ function movePatch(row: ClassifiedFixture, session: Occurrence): SessionMovePatc
 
 const importFixturesCommand: CommandHandler<Record<string, unknown>, FixtureImportResult> = {
   id: 'activities.fixtures.import',
-  isUndoable: false,
+  isUndoable: true,
+  atomicReplay: true,
   async execute(rawInput, ctx) {
     const now = new Date()
     const created: Array<{ activityId: string; occurrenceId: string }> = []
@@ -270,9 +291,188 @@ const importFixturesCommand: CommandHandler<Record<string, unknown>, FixtureImpo
       after: result.snapshot,
       context: { counts: result.counts },
     })),
-    // Not undoable in phase 1; the input (team names of up to 200 rows) never reaches the audit log.
-    replayable: false,
+    // The input (team names of up to 200 rows) stays out of the audit log: the undo reads the snapshot only. An undone
+    // import is redone by importing the file again; a platform redo of this entry answers 400 (no rows to write).
+    redoInput: { groupId: result.snapshot.groupId },
   }),
+  async authorizeReplay({ ctx, logEntry }) {
+    await authorizeImportReplay(ctx, importSnapshotOf(logEntry.snapshotAfter))
+  },
+  async undo({ ctx, logEntry }) {
+    const snapshot = importSnapshotOf(logEntry.snapshotAfter)
+    const { scope, actingRole, actorPersonId } = await authorizeImportReplay(ctx, snapshot)
+    const em = ctx.transactionalEm as EntityManager
+    await lockSchedule(em, scope.organizationId)
+    const plan = await undoPlan(em, scope, snapshot)
+    const blockers = fixtureUndoBlockers(plan.createdStates, plan.touchedStates)
+    if (blockers.length > 0) return activitiesErrors.throw('fixture_undo_blocked', { blockers })
+    const now = new Date()
+    // The created matches go first, so the restored sessions fit where they were and no key collides.
+    for (const activity of plan.createdActivities) {
+      activity.deletedAt = now
+      activity.updatedAt = now
+    }
+    for (const session of plan.createdSessions) {
+      session.deletedAt = now
+      session.updatedAt = now
+    }
+    await em.flush()
+    const restored: Array<{ row: Occurrence; change: SessionChange | null }> = []
+    for (const entry of snapshot.sessions) {
+      const session = plan.sessions.get(entry.occurrenceId) as Occurrence
+      const activity = plan.activities.get(entry.activityId)
+      const beforeFacts = sessionFacts(session)
+      restoreSession(session, entry.before)
+      if (activity) {
+        activity.externalFixtureId = entry.before.key
+        activity.updatedAt = now
+      }
+      session.updatedAt = now
+      await assertSessionFits(ctx, em, session)
+      if (
+        session.startAt.getTime() !== beforeFacts.startAt.getTime() ||
+        session.endAt.getTime() !== beforeFacts.endAt.getTime()
+      ) {
+        await supersedeCoverRequests(em, scope, [session.id])
+      }
+      restored.push({ row: session, change: sessionChangeOf(beforeFacts, sessionFacts(session), session.updatedAt) })
+    }
+    await em.flush()
+    for (const activity of plan.createdActivities) {
+      await emitAfterCommit('activities.activity.deleted', scope, { id: activity.id })
+    }
+    // A session moved back by the undo is a move and is announced again, as for the undo of a session edit.
+    for (const entry of restored) {
+      await emitSessionUpdated(entry.row, entry.change, {
+        userId: ctx.auth?.sub ?? null,
+        personId: actorPersonId,
+        actingRole,
+      })
+    }
+  },
+}
+
+function importSnapshotOf(value: unknown): FixtureImportSnapshot {
+  const snapshot = value as Partial<FixtureImportSnapshot> | null | undefined
+  if (!snapshot?.groupId || !Array.isArray(snapshot.createdActivityIds) || !Array.isArray(snapshot.sessions)) {
+    throw new Error('[internal] missing fixture import snapshot for undo')
+  }
+  return snapshot as FixtureImportSnapshot
+}
+
+/** The undo is authorized like the import: the coordinator of the team's section or the club administrator. */
+async function authorizeImportReplay(ctx: CommandRuntimeContext, snapshot: FixtureImportSnapshot) {
+  const em = ctx.transactionalEm
+  if (!em) throw new Error('[internal] fixture import replay needs the replay transaction')
+  const authorized = await authorizeScoped(
+    {
+      input: z.object({ groupId: z.uuid() }),
+      resourceKind: FIXTURE_IMPORT_RESOURCE_KIND,
+      allowedKinds: PLAN_KINDS,
+      loadTarget: async (parsed, txEm) => {
+        const trusted = trustedScopeOf(ctx)
+        return { group: trusted ? await fixtureTeam(ctx, txEm, trusted, parsed.groupId) : null }
+      },
+      lock: 'none',
+      resolveTarget: (parsed, holder, scope) => groupTarget(parsed.groupId, scope, holder?.group ?? null),
+    },
+    { groupId: snapshot.groupId },
+    ctx,
+    em,
+    { mode: 'replay' },
+  )
+  return {
+    scope: { tenantId: authorized.tenantId, organizationId: authorized.organizationId },
+    actingRole: authorized.actingRole,
+    actorPersonId: selfPersonId(authorized.scope),
+  }
+}
+
+type UndoPlan = {
+  createdActivities: Activity[]
+  createdSessions: Occurrence[]
+  createdStates: CreatedMatchState[]
+  activities: Map<string, Activity>
+  sessions: Map<string, Occurrence>
+  touchedStates: TouchedSessionState[]
+}
+
+/**
+ * The rows the undo touches, read in the club's scope: the created matches still alive (one deleted by hand is gone
+ * already) with their sessions and whether any has a declaration or an attendance, and the sessions the import touched.
+ */
+async function undoPlan(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  snapshot: FixtureImportSnapshot,
+): Promise<UndoPlan> {
+  const createdIds = snapshot.createdActivityIds
+  const touchedIds = snapshot.sessions.map((entry) => entry.occurrenceId)
+  const activityIds = [...new Set([...createdIds, ...snapshot.sessions.map((entry) => entry.activityId)])]
+  const activityRows =
+    activityIds.length > 0 ? await em.find(Activity, { ...scope, id: { $in: activityIds }, deletedAt: null }) : []
+  const activities = new Map(activityRows.map((row) => [row.id, row]))
+  const createdActivities = createdIds.flatMap((id) => {
+    const row = activities.get(id)
+    return row && row.groupId === snapshot.groupId ? [row] : []
+  })
+  const createdSessions =
+    createdActivities.length > 0
+      ? await em.find(Occurrence, {
+          ...scope,
+          activityId: { $in: createdActivities.map((row) => row.id) },
+          deletedAt: null,
+        })
+      : []
+  const used =
+    createdSessions.length > 0
+      ? await em.find(
+          Attendance,
+          {
+            ...scope,
+            occurrenceId: { $in: createdSessions.map((row) => row.id) },
+            deletedAt: null,
+            $or: [{ declared: { $ne: 'unknown' } }, { actual: { $ne: null } }],
+          },
+          { fields: ['id', 'occurrenceId'] },
+        )
+      : []
+  const usedIds = new Set(used.map((row) => row.occurrenceId))
+  const touchedRows =
+    touchedIds.length > 0 ? await em.find(Occurrence, { ...scope, id: { $in: touchedIds }, deletedAt: null }) : []
+  const sessions = new Map(touchedRows.map((row) => [row.id, row]))
+  return {
+    createdActivities,
+    createdSessions,
+    createdStates: createdSessions.map((row) => ({
+      activityId: row.activityId,
+      occurrenceId: row.id,
+      status: row.status,
+      scoreHome: row.scoreHome ?? null,
+      scoreAway: row.scoreAway ?? null,
+      hasAttendance: usedIds.has(row.id),
+    })),
+    activities,
+    sessions,
+    touchedStates: snapshot.sessions.map((entry) => ({
+      activityId: entry.activityId,
+      occurrenceId: entry.occurrenceId,
+      status: sessions.get(entry.occurrenceId)?.status ?? null,
+    })),
+  }
+}
+
+/** Puts a session back where it was before the import: its time, place or venue and what the move also wrote. */
+function restoreSession(row: Occurrence, before: SessionFields): void {
+  row.startAt = new Date(before.startAt)
+  row.endAt = new Date(before.endAt)
+  row.placeId = before.placeId
+  row.venueName = before.venueName
+  if (before.venueAddress !== undefined) row.venueAddress = before.venueAddress
+  else if (before.venueName === null) row.venueAddress = null
+  if (before.isDetached !== undefined) row.isDetached = before.isDetached
+  if (before.needsReschedule !== undefined) row.needsReschedule = before.needsReschedule
+  if (before.confirmByMinutesBefore !== undefined) row.confirmByMinutesBefore = before.confirmByMinutesBefore
 }
 
 registerCommand(importFixturesCommand)

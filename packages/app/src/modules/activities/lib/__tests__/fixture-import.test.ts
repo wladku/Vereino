@@ -6,6 +6,7 @@ import {
   fixtureColumns,
   fixtureKey,
   fixtureStampText,
+  fixtureUndoBlockers,
   isWritable,
   matchesNotInFile,
   parseFixtureDate,
@@ -495,5 +496,52 @@ describe('stamps and the preview digest', () => {
     expect(['new', 'adopted', 'updated', 'moved'].every((value) => isWritable(value as never))).toBe(true)
     expect(isWritable('unchanged')).toBe(false)
     expect(isWritable('conflict')).toBe(false)
+  })
+})
+
+describe('fixtureUndoBlockers (REQ-FI07, DD-FI13)', () => {
+  const created = (overrides: Partial<Parameters<typeof fixtureUndoBlockers>[0][number]> = {}) => ({
+    activityId: 'a1',
+    occurrenceId: 'o1',
+    status: 'planned',
+    scoreHome: null,
+    scoreAway: null,
+    hasAttendance: false,
+    ...overrides,
+  })
+
+  it('lets an unused import be undone', () => {
+    expect(fixtureUndoBlockers([created(), created({ status: 'cancelled' })], [])).toEqual([])
+    expect(fixtureUndoBlockers([], [{ activityId: 'a2', occurrenceId: 'o2', status: 'planned' }])).toEqual([])
+  })
+
+  it('names every created match with attendance, a score or a completed session', () => {
+    expect(fixtureUndoBlockers([created({ hasAttendance: true })], [])).toEqual([
+      { kind: 'attendance', activityId: 'a1', occurrenceId: 'o1' },
+    ])
+    expect(fixtureUndoBlockers([created({ scoreHome: 1 }), created({ occurrenceId: 'o3', scoreAway: 0 })], [])).toEqual(
+      [
+        { kind: 'score', activityId: 'a1', occurrenceId: 'o1' },
+        { kind: 'score', activityId: 'a1', occurrenceId: 'o3' },
+      ],
+    )
+    expect(fixtureUndoBlockers([created({ status: 'completed' })], [])).toEqual([
+      { kind: 'completed', activityId: 'a1', occurrenceId: 'o1' },
+    ])
+  })
+
+  it('refuses when a touched session is no longer planned or no longer exists', () => {
+    expect(
+      fixtureUndoBlockers(
+        [],
+        [
+          { activityId: 'a2', occurrenceId: 'o2', status: 'cancelled' },
+          { activityId: 'a3', occurrenceId: 'o3', status: null },
+        ],
+      ),
+    ).toEqual([
+      { kind: 'not_planned', activityId: 'a2', occurrenceId: 'o2' },
+      { kind: 'not_planned', activityId: 'a3', occurrenceId: 'o3' },
+    ])
   })
 })
