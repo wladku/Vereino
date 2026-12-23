@@ -11,7 +11,7 @@ const ref = {
 
 describe('readOwnedFile', () => {
   it('reads through readScopedForOwner, pinned to the owning record scope', async () => {
-    const readScopedForOwner = jest.fn(async (_input: unknown) => ({ buffer: Buffer.from('x') }))
+    const readScopedForOwner = jest.fn<Promise<{ buffer: Buffer }>, [unknown]>().mockResolvedValue({ buffer: Buffer.from('x') })
     await expect(readOwnedFile({ readScopedForOwner }, scope, ref)).resolves.toEqual({ buffer: Buffer.from('x') })
     expect(readScopedForOwner).toHaveBeenCalledWith({ ...ref, tenantId: 't-1', organizationId: 'o-1' })
   })

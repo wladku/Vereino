@@ -64,7 +64,7 @@ function clubCli(args: string[], databaseUrl?: string): Cli {
     })
     .reverse()
     .find((entry) => entry !== null && typeof entry.status === 'string')
-  return { exitCode: run.status, output: output ?? null, stderr: String(run.stderr ?? '').slice(-4000) }
+  return { exitCode: run.status, output: output ?? null, stderr: run.stderr.slice(-4000) }
 }
 
 type Club = { slug: string; tenantId: string; organizationId: string; adminUserId: string }
