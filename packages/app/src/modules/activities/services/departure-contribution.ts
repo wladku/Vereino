@@ -32,6 +32,7 @@ import {
   CompetitionResult,
   CoverRequest,
   Occurrence,
+  SquadMember,
   SubstitutionEntry,
 } from '../data/entities'
 import { handOverEntryKind, handOverNeeds, handOverTarget, restorable } from '../lib/departure-handover'
@@ -325,6 +326,8 @@ export function createDepartureContribution(container: AwilixContainer): Departu
       const noticesDeleted =
         noticeIds.length > 0 ? await em.nativeDelete(AbsenceNotice, { ...scope, id: { $in: noticeIds } }) : 0
       const resultsDeleted = await em.nativeDelete(CompetitionResult, { ...scope, personId: subject.personId })
+      // Match call-up spec *Data Models* (#1927): the person's call-ups are deleted with the person.
+      const callUpsDeleted = await em.nativeDelete(SquadMember, { ...scope, personId: subject.personId })
       // Coach substitutions spec *Data Models* (#1581): the person's notes on their cover requests are cleared.
       // Calendar subscription feed spec REQ-CF08 (#1827): the feeds of the person's account are deleted at once.
       const userId = (await findUserIds(container, scope, [subject.personId], em)).get(subject.personId)
@@ -343,6 +346,7 @@ export function createDepartureContribution(container: AwilixContainer): Departu
           { table: 'activities_competition_results', rows: resultsDeleted },
           { table: 'activities_cover_requests', rows: coverNotesCleared },
           { table: 'activities_calendar_feeds', rows: feedsDeleted },
+          { table: 'activities_squad_members', rows: callUpsDeleted },
         ],
         kept: [],
         erased: [
@@ -368,7 +372,9 @@ export function createDepartureContribution(container: AwilixContainer): Departu
         $or: [{ previousCoachPersonId: subject.personId }, { newCoachPersonId: subject.personId }],
       })
       if (entries > 0) return true
-      return (await em.count(Attendance, { ...scope, personId: subject.personId })) > 0
+      if ((await em.count(Attendance, { ...scope, personId: subject.personId })) > 0) return true
+      // Match call-up (#1927, DD-SQ11): a call-up is history too; the rows stay on a departure.
+      return (await em.count(SquadMember, { ...scope, personId: subject.personId })) > 0
     },
   }
 }

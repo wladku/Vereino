@@ -41,6 +41,12 @@ import { ACTIVITIES_SCHEDULE_DIRECTORY, createScheduleDirectory } from './servic
 import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
 import { activitiesUsageContributor } from './services/usage-contributor'
+import {
+  ACTIVITIES_SQUADS,
+  LIFTS_CALLED_UP_TOKEN,
+  createActivitiesSquads,
+  createLiftsCalledUp,
+} from './services/squads'
 import { ACTIVITIES_CLUB_JOBS } from './lib/club-jobs'
 import { ACTIVITIES_CLUB_TABLES } from './lib/club-tables'
 import {
@@ -177,6 +183,13 @@ export function register(container: AppContainer) {
     // `activitiesAttendanceStats` (E51, D-068; #1687): attendance statistics of a group (this month, last month, the
     // season, its children and the fading flag), computed on the fly in the caller's club scope. Read only.
     [ACTIVITIES_ATTENDANCE_STATS]: asFunction(() => createAttendanceStats(container)).scoped(),
+    // `activities.squads` (match call-up spec phase 1, #1927): who is called up on a session — the roster narrowed by a
+    // sent squad of a match, sparring or tournament, the whole roster otherwise (DD-SQ04). Read only.
+    [ACTIVITIES_SQUADS]: asFunction(() => createActivitiesSquads(container)).scoped(),
+    // `lifts.calledUp` (parent lifts spec LF-D05, match call-up spec REQ-SQ04): the lifts circle of a session with a
+    // sent squad narrows to it; `lifts` reads the seam with `hasRegistration` and keeps the families who already hold a
+    // lift or a request there (DD-SQ10). Read only.
+    [LIFTS_CALLED_UP_TOKEN]: asFunction(() => createLiftsCalledUp(container)).scoped(),
     // `people.imageUsage.activities` (event photos spec REQ-I06, #872): the public photos that show a person now,
     // counted with their events' public pages, for the guardian's image consent row. `people` reads it with
     // `hasRegistration`; read only, in the caller's scope.

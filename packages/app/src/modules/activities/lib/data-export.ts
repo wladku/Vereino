@@ -138,6 +138,14 @@ export type ExportCalendarFeed = {
   deletedAt?: Date | null
 }
 
+/** A call-up of the subject (match call-up spec REQ-SQ06, #1927): the session, when it was added and last sent. */
+export type ExportCallUp = {
+  id: string
+  occurrenceId: string
+  createdAt: Date
+  sentAt: Date | null
+}
+
 export type ActivitiesExportInput = {
   personId: string
   /** The pictures the subject is marked on (event photos spec REQ-I11); none when absent. */
@@ -148,6 +156,8 @@ export type ActivitiesExportInput = {
   tokens: readonly ExportDeclarationToken[]
   /** The calendar feeds of the subject's account (#1827); none when absent. */
   calendarFeeds?: readonly ExportCalendarFeed[]
+  /** The squads the subject is called up in (#1927); none when absent. */
+  callUps?: readonly ExportCallUp[]
   contactReads: readonly ExportContactRead[]
   substitutions: readonly ExportSubstitution[]
   /** The live sessions the rows above point at, by id (a deleted session is absent). */
@@ -307,6 +317,18 @@ export function activitiesExportPart(input: ActivitiesExportInput): DataExportPa
           expiresAt: iso(row.expiresAt),
           lastReadOn: row.lastReadOn ?? null,
           revokedAt: iso(row.deletedAt),
+        })),
+      },
+      {
+        ...section,
+        table: 'activities_squad_members',
+        activity: ACTIVITIES_EXPORT_ACTIVITY,
+        rows: (input.callUps ?? []).map((row) => ({
+          id: row.id,
+          occurrenceId: row.occurrenceId,
+          ...sessionColumns(input.sessions.get(row.occurrenceId)),
+          calledUpAt: iso(row.createdAt),
+          sentAt: iso(row.sentAt),
         })),
       },
       {
