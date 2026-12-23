@@ -211,7 +211,10 @@ async function runStep(step) {
       const command = commands.find((entry) => entry.command === step.args[0])
       if (!command) throw new Error(`[probe] no command ${step.module} ${step.args[0]}`)
       const lines = await captureStdout(() => command.run(step.args.slice(1)))
-      return { lines: lines.filter((line) => line.startsWith('{')).map((line) => JSON.parse(line)) }
+      // Open Mercato 0.11.0 writes its pino log records (`{"level":30,"time":…,"msg":…}`) to stdout too: keep the
+      // command's own JSON lines only.
+      const parsed = lines.filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
+      return { lines: parsed.filter((line) => !(typeof line.level === 'number' && 'msg' in line && 'time' in line)) }
     }
     case 'sql': {
       const container = await di.createRequestContainer()
