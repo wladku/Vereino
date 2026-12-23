@@ -59,7 +59,10 @@ test('TEST-FI08 a coordinator invites only the own sections’ families and a co
       expect(plan.body?.counts).toMatchObject({ toInvite: 1, noEmail: 1, noBirthDate: 1, sharedEmail: 1, joined: 1 })
       const listed = JSON.stringify(plan.body)
       for (const excluded of [anna, bogdan]) expect(listed).not.toContain(excluded.personId)
-      expect(listed).not.toContain('@')
+      // No address of a family; only `email.from` (the club's sender in the invitation e-mail preview, #1899) holds an `@`.
+      const { email: invitationEmail, ...guardians } = plan.body ?? {}
+      expect(JSON.stringify(guardians)).not.toContain('@')
+      expect(JSON.stringify({ ...invitationEmail, from: null })).not.toContain('@')
     }
     // The other section is outside the reach: an empty plan.
     const foreignSection = await previewBulk(request, coordinator.token, `sectionId=${swimming}`)
