@@ -2184,5 +2184,12 @@
   "activities.fixtures.commit": "Importuj mecze: {count}",
   "activities.fixtures.startOver": "Zacznij od nowa",
   "activities.fixtures.done.title": "Terminarz zaimportowany",
-  "activities.fixtures.done.summary": "Dodane mecze: {created}, już wpisane: {adopted}, przeniesione: {moved}, nowi przeciwnicy: {opponents}."
+  "activities.fixtures.done.summary": "Dodane mecze: {created}, już wpisane: {adopted}, przeniesione: {moved}, nowi przeciwnicy: {opponents}.",
+  "activities.errors.squad_not_allowed": "Powołanie wysyła się tylko na mecz, sparing lub turniej.",
+  "activities.errors.squad_empty": "Wybierz co najmniej jednego zawodnika.",
+  "activities.errors.squad_too_large": "Powołanie może mieć najwyżej 60 zawodników.",
+  "activities.errors.squad_person_not_candidate": "Niektórzy zawodnicy nie są już w grupie w tym dniu. Lista została odświeżona.",
+  "activities.errors.squad_closed": "Zajęcia już się zaczęły lub nie są zaplanowane, więc powołania nie można zmienić.",
+  "activities.errors.squad_conflict": "Ktoś inny zmienił w międzyczasie powołanie. Wczytano aktualne powołanie.",
+  "activities.audit.squad.set": "Wysłanie powołania"
 }

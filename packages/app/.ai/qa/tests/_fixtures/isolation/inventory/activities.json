@@ -807,6 +807,22 @@
         }
       ]
     },
+    "/api/activities/occurrences/[id]/squad": {
+      "GET": { "probe": "foreign-id", "params": { "id": "$B:matchOccurrence" } },
+      "PUT": [
+        {
+          "probe": "foreign-id",
+          "params": { "id": "$B:matchOccurrence" },
+          "body": { "personIds": ["$A:memberPerson"], "updatedAt": null }
+        },
+        {
+          "probe": "foreign-ref",
+          "params": { "id": "$A:matchOccurrence" },
+          "body": { "personIds": ["$B:memberPerson"], "updatedAt": "$A:matchSquadUpdatedAt" },
+          "expect": [422]
+        }
+      ]
+    },
     "/api/activities/occurrences/[id]/cancel": {
       "POST": {
         "probe": "foreign-id",

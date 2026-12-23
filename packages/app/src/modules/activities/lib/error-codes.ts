@@ -290,6 +290,20 @@ export const errorCodes = [
   { code: 'fixture_team_unknown', status: 422, messageKey: 'activities.errors.fixture_team_unknown' },
   { code: 'fixture_preview_stale', status: 409, messageKey: 'activities.errors.fixture_preview_stale' },
   { code: 'fixture_conflict', status: 409, messageKey: 'activities.errors.fixture_conflict' },
+  // The match call-up (match call-up spec *API, Command, and Error Contracts*, phase 1 #1927): a session that takes no
+  // squad (not a match, sparring or tournament); no person or more than 60; a person who is not a participant of the
+  // session's group on its date (`field: personIds`, with `personIds`); the session started, closed or cancelled; a stale
+  // squad version or a concurrent first send (with the current `squad`).
+  { code: 'squad_not_allowed', status: 422, messageKey: 'activities.errors.squad_not_allowed' },
+  { code: 'squad_empty', status: 422, messageKey: 'activities.errors.squad_empty' },
+  { code: 'squad_too_large', status: 422, messageKey: 'activities.errors.squad_too_large' },
+  {
+    code: 'squad_person_not_candidate',
+    status: 422,
+    messageKey: 'activities.errors.squad_person_not_candidate',
+  },
+  { code: 'squad_closed', status: 409, messageKey: 'activities.errors.squad_closed' },
+  { code: 'squad_conflict', status: 409, messageKey: 'activities.errors.squad_conflict' },
 ] as const satisfies ErrorCodeTable
 
 export type ActivitiesErrorCode = (typeof errorCodes)[number]['code']

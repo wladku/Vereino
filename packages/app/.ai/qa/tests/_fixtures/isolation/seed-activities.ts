@@ -1,6 +1,6 @@
 // Activities records of the cross-club isolation guard (#628): a weekly training series of Żaki with its sessions (one
 // moved so it has started, for the check-off), the member's absence declaration and absence notice, the coach's cover
-// request (#1581), a group
+// request (#1581), a match with a sent squad (#1927), a group
 // declaration policy, a club
 // event with a group part and a poster, an external team, and a personal declaration link of the guardian (the club's
 // public page comes from the club_core seed; without it this seed publishes one).
@@ -206,6 +206,32 @@ export const seedActivities: ModuleSeed = async ({ request, seeded, api, admin }
     )
     .toBe(true)
   refs.declarationToken = tokenFromEmail(mail as CapturedMessage)
+
+  // A one-off match of Żaki with a sent squad of the adult member (match call-up spec phase 1, #1927).
+  const match = await api<Created>('POST', '/api/activities/activities', {
+    data: {
+      groupId: refs.group,
+      name: 'Mecz Żaków',
+      type: 'match',
+      placeId: refs.place,
+      coachPersonId: refs.coachPerson,
+      startsOn: day,
+      startTime: '10:00',
+      endTime: '11:30',
+    },
+    status: 201,
+  })
+  const matchSessions = await api<{ items?: { id: string }[] }>(
+    'GET',
+    `/api/activities/occurrences?pageSize=5&activityId=${String(match.body?.id)}`,
+  )
+  refs.matchOccurrence = String(matchSessions.body?.items?.[0]?.id)
+  const squad = await api<{ squad?: { updatedAt?: string } }>(
+    'PUT',
+    `/api/activities/occurrences/${refs.matchOccurrence}/squad`,
+    { token: seeded.tokens.coach, data: { personIds: [refs.memberPerson], updatedAt: null }, status: 200 },
+  )
+  refs.matchSquadUpdatedAt = String(squad.body?.squad?.updatedAt)
 
   // The lock tokens of club A's records the mixed probes change (read last: nothing above changes them afterwards).
   const activity = await api<Created>('GET', `/api/activities/activities/${refs.activity}`)

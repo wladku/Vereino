@@ -945,3 +945,17 @@ export const fixtureCommitSchema = z
     previewHash: z.string().regex(/^[0-9a-f]{64}$/),
   })
   .strict()
+
+/**
+ * `PUT /api/activities/occurrences/{id}/squad` (match call-up spec, phase 1 #1927): the whole squad and the version of
+ * the squad it replaces (`null` for a first send). An empty list or one over 60 answers 422 (`squad_empty`,
+ * `squad_too_large`) from the command, not 400; the schema only bounds the body.
+ */
+export const squadSetBodySchema = z.object({
+  personIds: z.array(z.uuid()).max(500),
+  updatedAt: z.string().max(64).nullable().optional(),
+})
+
+export const squadSetSchema = squadSetBodySchema.extend({ id: z.uuid() })
+
+export type SquadSetInput = z.infer<typeof squadSetSchema>
