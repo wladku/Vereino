@@ -213,6 +213,7 @@
   "people.club.ward.errors.save": "Nie udało się zapisać zgód.",
   "people.club.ward.flash.saved": "Zgody zostały zapisane.",
   "people.club.ward.notYourWard": "Ta osoba nie jest Twoim podopiecznym.",
+  "people.club.ward.notFoundTitle": "Nie znaleziono podopiecznego",
   "people.club.ward.pageTitle": "Podopieczny",
   "people.club.ward.primaryPayer": "Jesteś głównym płatnikiem",
   "people.club.wards.birthDate": "Data urodzenia: {date}",

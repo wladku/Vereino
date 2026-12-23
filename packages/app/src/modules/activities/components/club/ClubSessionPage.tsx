@@ -35,6 +35,7 @@ import {
   formatClockTime,
   formatDayHeading,
   formatTimeRange,
+  MemberNotFound,
   MemberSkeleton,
   memberStaffScopes,
   Notice,
@@ -324,14 +325,14 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
   }
   if (view.kind === 'not_found' || view.kind === 'not_yours') {
     return (
-      <>
-        {back}
-        <Alert style="light" status="warning" data-testid="club-session-missing">
-          <p className="max-w-prose">
-            {t(view.kind === 'not_yours' ? 'activities.club.session.notYours' : 'activities.club.session.notFound')}
-          </p>
-        </Alert>
-      </>
+      <MemberNotFound
+        back={back}
+        title={t(
+          view.kind === 'not_yours' ? 'activities.club.session.notYoursTitle' : 'activities.club.session.notFoundTitle',
+        )}
+        message={t(view.kind === 'not_yours' ? 'activities.club.session.notYours' : 'activities.club.session.notFound')}
+        data-testid="club-session-missing"
+      />
     )
   }
   const memberEntry = query.data?.status === 'ok' ? query.data.entry : null

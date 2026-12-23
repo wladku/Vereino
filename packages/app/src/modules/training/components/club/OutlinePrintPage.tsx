@@ -11,13 +11,12 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useContentSecurityPolicyNonce } from '@open-mercato/ui/theme/ContentSecurityPolicyProvider'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { pickVocabularyKey } from '@vereino/core'
-import { MemberSkeleton, clubVocabularyOf, useVocabulary } from '@vereino/ui'
+import { MemberNotFound, MemberSkeleton, clubVocabularyOf, useVocabulary } from '@vereino/ui'
 import { outlineImageUrl } from '../../lib/images'
 import { OUTLINE_PARTS, type OutlineLanguage } from '../../lib/outline'
 import { outlineHref, useOutline, type Outline } from './club-client'
@@ -205,11 +204,13 @@ export function OutlinePrintPage({ id, labels }: { id: string; labels: PrintLabe
     )
   } else if (!outline) {
     body = (
-      <Alert style="light" status="warning" data-testid="training-outline-missing">
-        <p className="max-w-prose">
-          {t(query.data.status === 'forbidden' ? 'training.editor.forbidden' : 'training.editor.notFound')}
-        </p>
-      </Alert>
+      <MemberNotFound
+        title={t(
+          query.data.status === 'forbidden' ? 'training.editor.forbiddenTitle' : 'training.editor.notFoundTitle',
+        )}
+        message={t(query.data.status === 'forbidden' ? 'training.editor.forbidden' : 'training.editor.notFound')}
+        data-testid="training-outline-missing"
+      />
     )
   } else {
     body = <Sheet outline={outline} clubName={outline.clubName ?? ''} labels={labels[outline.language]} />

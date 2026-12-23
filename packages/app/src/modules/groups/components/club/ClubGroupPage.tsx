@@ -31,6 +31,7 @@ import {
   CLUB_GROUPS_HREF,
   CLUB_INVITATIONS_HREF,
   MedicalStatusTag,
+  MemberNotFound,
   MemberSkeleton,
   StatusTag,
   isMedicalNotValid,
@@ -640,12 +641,12 @@ function Group({ id }: { id: string }) {
           ? t('foundation.errors.scope_unlinked')
           : t('groups.club.forbidden')
     return (
-      <>
-        {back}
-        <p className="text-muted-foreground" data-testid={`club-group-${query.data.status}`}>
-          {message}
-        </p>
-      </>
+      <MemberNotFound
+        back={back}
+        title={t(query.data.status === 'not_found' ? 'groups.club.notFoundTitle' : 'groups.club.forbiddenTitle')}
+        message={message}
+        data-testid={`club-group-${query.data.status}`}
+      />
     )
   }
   return (
