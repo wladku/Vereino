@@ -10,6 +10,7 @@
 //   whether the route's container had the token, `calls` how often the throwing provider ran, `code` is the response's
 //   error code (null when it has none) and `body` the response for a 2xx, else null (an error body is reduced to its
 //   code, never a message or a stack).
+import '../app-boot-hooks.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asValue } from 'awilix'

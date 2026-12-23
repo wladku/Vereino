@@ -6,6 +6,8 @@
 // Usage (cwd = packages/app, a private QUEUE_BASE_DIR): node .ai/qa/tests/_fixtures/groups-usage-probe/probe.mjs '<json>'
 //   input: { tenantId, organizationId, userId, groupId, kind, lockToken } — the last stdout line is the JSON result
 //   `{ hidden, ok, kind, status, code }`.
+import '../app-boot-hooks.mjs'
+
 const input = JSON.parse(process.argv[2] ?? '{}')
 if (!process.env.QUEUE_BASE_DIR) throw new Error('[internal] the probe needs a private QUEUE_BASE_DIR')
 

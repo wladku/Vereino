@@ -8,6 +8,7 @@
 //   input: { tenantId, organizationId, steps: [{ op, ... }] } — the last stdout line is the JSON result.
 // Step outputs carry ids, states, counts and codes only. The raw tokens and their hashes appear once, in the result's
 // `secrets` field, so the test can prove that no other output, log line or event carries them.
+import '../app-boot-hooks.mjs'
 import { EntitySchema } from '@mikro-orm/core'
 import { scopedEntityColumns, tokenLinkColumns } from '@vereino/db'
 

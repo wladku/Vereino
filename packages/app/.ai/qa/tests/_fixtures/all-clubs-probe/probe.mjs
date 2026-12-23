@@ -10,6 +10,7 @@
 //   input: { token, host, module, failTenantId, calendarQuery }
 //   the last stdout line is `{ calls, actions: { status, body }, calendar: { status, body } }`: `calls` counts the
 //   wrapped contributor's throws.
+import '../app-boot-hooks.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asValue } from 'awilix'

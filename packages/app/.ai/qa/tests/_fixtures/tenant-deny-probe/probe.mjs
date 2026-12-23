@@ -17,6 +17,7 @@
 //     { op: 'cli', module, args }                           runs a CLI command here: `{ lines }` (its JSON stdout lines)
 //     { op: 'sql', sql, params }                            a read for the assertions: `{ rows }`
 //   the last stdout line is the JSON result `{ outputs }`.
+import '../app-boot-hooks.mjs'
 import fs from 'node:fs'
 import { createRequire, registerHooks } from 'node:module'
 import path from 'node:path'
