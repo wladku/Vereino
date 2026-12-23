@@ -7,8 +7,8 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 // process-local limiter, through the same code path production uses (the API dispatcher for each route's per-client
 // `metadata.rateLimit`, the foundation guard for the per-account and per-token layers).
 // - Sign-in: the 11th attempt for one account in 15 minutes (any client) is refused; the platform still answers the
-//   first ten (wrong password: 401). Since Open Mercato 0.11.0 the header also reaches the platform's own sign-in
-//   limit, which the runner raises (`RATE_LIMIT_LOGIN_POINTS`, `scripts/vereino-ephemeral.mjs`; #1930).
+//   first ten (wrong password: 401). Since Open Mercato 0.11.0 the runner keeps the platform limiter off with
+//   `RATE_LIMIT_ENABLED=false` (`scripts/vereino-ephemeral.mjs`; #1930).
 // - Password reset: the 4th request for one address in an hour is refused.
 // - Public club pages (`club_core`), public places (`facilities`), personal-link pages (`activities` declaration links
 //   and calendar feeds, `payments` order links) and the sign-in providers (`foundation`): over the per-client or per-token limit, 429.

@@ -123,8 +123,11 @@ Resolution:
 - API catch-all: the 0.11.0 template's `isCrossOriginSessionMutation` also refuses same-site requests and cookie requests
   with a bearer token, against the owner decision ENG-Q-11 (#744); it now refuses only what Vereino's
   `crossSiteApiVerdict` refuses too, so production keeps its current behaviour (found by ISSUE-744).
-- Integration harness: `RATE_LIMIT_LOGIN_POINTS=50` in the runner, because `x-om-test-rate-limit: on` now also reaches
-  the platform's 5-per-minute sign-in limit (production unchanged; ISSUE-738 tests Vereino's layer above it); the
+- Integration harness: `RATE_LIMIT_ENABLED=false` in the runner, because 0.11.0's `OM_INTEGRATION_TEST` switches the
+  platform limiter off only outside a production build and the runner starts one (ISSUE-628's 9,000 calls were
+  refused with 429, ISSUE-738's sign-in at the 6th attempt; production unchanged); the
+  `delete-club` deletion reads back only attachments and schedules, because the compact `search_tokens` and
+  `search_token_backfill_state` have no `id` column (TEST-M07); the
   tenant deny probe hands the catch-all a `NextRequest` (0.11.0 admission reads `nextUrl`, ISSUE-1744); the ISSUE-628
   translation probes use a club's dictionary entry, because 0.11.0 translates only registered entity types and
   answers 404 for a record outside the caller's scope (stricter than before); TEST-040, TEST-U08 and TEST-T08 assert
