@@ -207,6 +207,10 @@ export function buildAppEnv({
     OM_TEST_EMAIL_CAPTURE_PATH: path.join(stateDir, 'email-capture.jsonl'),
     NOTIFICATIONS_EMAIL_FROM: 'Vereino QA <no-reply@vereino.test>',
     OM_TEST_AUTH_RATE_LIMIT_MODE: 'opt-in',
+    // Since Open Mercato 0.11.0 a request with `x-om-test-rate-limit: on` also reaches the platform's own sign-in limit
+    // (5 attempts per account a minute, unchanged in production); ISSUE-738 tests Vereino's per-account layer above it
+    // (the 11th attempt in 15 minutes), so the platform layer gets room here (#1930).
+    RATE_LIMIT_LOGIN_POINTS: '50',
     OM_ENABLE_ENTERPRISE_MODULES: 'false',
     // The production password policy (docs/ops/deploy.md → *Password policy*, #747), so the password check of #779 and
     // the forms that state it are tested as production runs them.
