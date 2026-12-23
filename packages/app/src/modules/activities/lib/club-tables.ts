@@ -23,4 +23,7 @@ export const ACTIVITIES_CLUB_TABLES: readonly string[] = [
   'activities_coach_summary_runs',
   // Calendar subscription feed spec phase 1 (#1827).
   'activities_calendar_feeds',
+  // Match call-up spec phase 1 (#1927).
+  'activities_squads',
+  'activities_squad_members',
 ]

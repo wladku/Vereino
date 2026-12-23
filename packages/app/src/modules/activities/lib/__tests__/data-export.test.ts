@@ -105,6 +105,7 @@ describe('activitiesExportPart', () => {
       { table: 'activities_competition_results', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_declaration_tokens', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_calendar_feeds', activity: 'A24', portable: false, rows: [], reviewFields: undefined },
+      { table: 'activities_squad_members', activity: 'A3', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_contact_access_log', activity: 'A10', portable: false, rows: [], reviewFields: undefined },
       { table: 'activities_substitution_entries', activity: 'A3', portable: false, rows: [], reviewFields: ['reason'] },
       {
@@ -333,6 +334,26 @@ describe('activitiesExportPart', () => {
       expect.objectContaining({ id: 'feed-2', lastReadOn: null, revokedAt: null }),
     ])
     expect(Object.keys(section(part, 'activities_calendar_feeds').rows[0])).not.toContain('tokenHash')
+  })
+
+  it('shows a call-up with its session, when it was added and last sent (#1927)', () => {
+    const part = activitiesExportPart(
+      input({
+        callUps: [
+          { id: 'sm-1', occurrenceId: 'occ-1', createdAt: T0, sentAt: T1 },
+          { id: 'sm-2', occurrenceId: 'occ-gone', createdAt: T0, sentAt: null },
+        ],
+      }),
+    )
+    expect(section(part, 'activities_squad_members').rows).toEqual([
+      expect.objectContaining({
+        id: 'sm-1',
+        occurrenceId: 'occ-1',
+        calledUpAt: T0.toISOString(),
+        sentAt: T1.toISOString(),
+      }),
+      expect.objectContaining({ id: 'sm-2', activityId: null, sentAt: null }),
+    ])
   })
 
   it('shows a contact read with its date, purpose and session, and the reader as a role label only', () => {

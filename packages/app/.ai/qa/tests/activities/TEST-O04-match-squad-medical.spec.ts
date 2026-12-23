@@ -9,7 +9,9 @@ import { uiText } from '../_fixtures/ui-text'
 // Training outlines and medical expiry spec, phase 1 (#682; REQ-O05, M-O3, Q-O05, AC-O05): TEST-O04 — a match of Żaki
 // with a player whose certificate is valid and two without one: the coach's session page lists the squad with the
 // chips and warns about the two by name; nothing is blocked — the guardian still confirms the red player, and the coach
-// still reaches the attendance list. Phone width 375 px, light and dark (axe).
+// still reaches the attendance list. Since the match call-up (#1927) the block is the call-up picker: the chips show on
+// every participant and the warning names the ticked players without a valid certificate. Phone width 375 px, light and
+// dark (axe).
 test.describe.configure({ timeout: 420_000 })
 
 test('TEST-O04 a red player in a match squad gets a warning, not a block', async ({ page, request }, testInfo) => {
@@ -56,7 +58,7 @@ test('TEST-O04 a red player in a match squad gets a warning, not a block', async
     await page.goto(`/club/occurrences/${match.session.id}`)
     const squad = page.getByTestId('club-session-squad')
     await expect(squad).toBeVisible()
-    await expect(squad).toContainText(uiText('activities.club.medical.squad.title'))
+    await expect(squad).toContainText(uiText('activities.club.squad.title'))
     const player = (personId: string) =>
       squad.locator(`[data-testid="club-session-squad-player"][data-person-id="${personId}"]`)
     await expect(player(elder).getByTestId('club-session-squad-medical')).toHaveAttribute(
@@ -71,13 +73,21 @@ test('TEST-O04 a red player in a match squad gets a warning, not a block', async
       'data-medical-status',
       'red',
     )
+    // No warning before anyone is ticked; ticking all three names the two red players.
+    await expect(page.getByTestId('club-session-medical-warning')).toHaveCount(0)
+    for (const personId of [elder, younger, otherChild]) {
+      await player(personId).getByTestId('club-session-squad-check').click()
+      await expect(player(personId)).toHaveAttribute('data-selected', 'true')
+    }
     const warning = page.getByTestId('club-session-medical-warning')
     await expect(warning).toHaveAttribute('data-count', '2')
     await expect(warning).toContainText(family.younger.firstName)
     await expect(warning).toContainText(family.other.child.firstName)
     await expect(warning).not.toContainText(family.elder.firstName)
-    // Nothing is disabled: the attendance list is still one tap away.
+    // Nothing is disabled: the attendance list is still one tap away, and the red players can be sent.
     await expect(page.getByTestId('club-session-attendance')).toBeVisible()
+    await page.getByTestId('club-session-squad-send').click()
+    await expect(page.getByTestId('club-session-squad-status')).toHaveAttribute('data-sent', 'true')
     await expectNoPageOverflow(page, 375)
     const violations = await scanInColorSchemes(
       page,
