@@ -51,6 +51,16 @@ describe('bulkEmptyReason', () => {
   it('is null when somebody can be invited', () => {
     expect(bulkEmptyReason({ ...zero, toInvite: 1 }, 0)).toBeNull()
   })
+  it('is held by office when every guardian of the selection is left to the club office (#1934)', () => {
+    expect(bulkEmptyReason(zero, 2, 2)).toBe('held_by_office')
+    expect(bulkEmptyReason(zero, 0, 1)).toBe('held_by_office')
+    expect(bulkEmptyReason(zero, null, 1)).toBe('held_by_office')
+  })
+  it('names the other reason when the plan counts somebody besides the held families', () => {
+    expect(bulkEmptyReason({ ...zero, toInvite: 1 }, 3, 2)).toBeNull()
+    expect(bulkEmptyReason({ ...zero, joined: 1 }, 3, 2)).toBe('all_joined')
+    expect(bulkEmptyReason({ ...zero, noEmail: 1 }, 3, 2)).toBe('needs_office')
+  })
   it('is no participants when the selection counts no family', () => {
     expect(bulkEmptyReason({ ...zero, noEmail: 1 }, 0)).toBe('no_participants')
   })
@@ -68,5 +78,6 @@ describe('bulkEmptyReason', () => {
   it('is unknown when the plan counts nobody in a selection with families, or the rows are not known', () => {
     expect(bulkEmptyReason(zero, 3)).toBe('unknown')
     expect(bulkEmptyReason(zero, null)).toBe('unknown')
+    expect(bulkEmptyReason(zero, 3, 0)).toBe('unknown')
   })
 })

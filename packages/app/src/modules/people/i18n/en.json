@@ -1278,6 +1278,8 @@
   "people.invitations.bulk.phone.emptyReason.allJoinedNext": "Nothing to do now: a new family appears here once it is added.",
   "people.invitations.bulk.phone.emptyReason.allInvited": "Every family here is already invited.",
   "people.invitations.bulk.phone.emptyReason.allInvitedNext": "A parent who has not joined yet can get their personal link: tap their name in the list below.",
+  "people.invitations.bulk.phone.emptyReason.heldByOffice": "These families are invited by the club office.",
+  "people.invitations.bulk.phone.emptyReason.heldByOfficeNext": "Nothing to do on your phone: the club office invites them.",
   "people.invitations.bulk.phone.emptyReason.invitedOrJoined": "Every family here is invited or has joined.",
   "people.invitations.bulk.phone.emptyReason.unknown": "Nobody here can be invited from your phone, and the reason is not known here.",
   "people.invitations.bulk.phone.emptyReason.unknownNext": "Ask the club office to check these families.",

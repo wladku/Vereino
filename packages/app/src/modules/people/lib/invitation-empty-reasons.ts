@@ -34,7 +34,7 @@ export type BulkSelection = { groupId?: string; sectionId?: string }
 
 /** Why the coordinator's sheet has nobody to invite. */
 export type BulkEmptyReason =
-  'no_participants' | 'needs_office' | 'all_joined' | 'all_invited' | 'invited_or_joined' | 'unknown'
+  'held_by_office' | 'no_participants' | 'needs_office' | 'all_joined' | 'all_invited' | 'invited_or_joined' | 'unknown'
 
 /**
  * The families of the selection by the counter rows, or `null` while the rows are not known (loading or failed): then
@@ -55,14 +55,22 @@ export function familiesInSelection(
 }
 
 /**
- * The reason of an empty plan, or `null` when somebody can be invited. In order: no participant in the selection (by
+ * The reason of an empty plan, or `null` when somebody can be invited. In order: every guardian of the selection is
+ * left to the club office under IL-D03 (`heldForAdministrator` above 0 and every other count 0, #1934: the sheet's own
+ * line already names that number, so the reason is known); no participant in the selection (by
  * the counter rows); some guardians blocked by their data (no e-mail, no birth date, below the club's account age, a
  * shared address), which only the club office fixes; everyone joined (a blocked account counts as joined, as in the
  * sheet's grid); everyone invited; both. Anything else — a selection whose guardians the coordinator may not invite
- * (IL-D03), or rows not loaded — is `unknown`: the plan does not say why, so the text does not guess.
+ * (IL-D03) while the plan's held count is not known, or rows not loaded — is `unknown`: the plan does not say why, so
+ * the text does not guess.
  */
-export function bulkEmptyReason(counts: BulkPlanCounts, families: number | null): BulkEmptyReason | null {
+export function bulkEmptyReason(
+  counts: BulkPlanCounts,
+  families: number | null,
+  heldForAdministrator = 0,
+): BulkEmptyReason | null {
   if (counts.toInvite > 0) return null
+  if (heldForAdministrator > 0 && Object.values(counts).every((count) => count === 0)) return 'held_by_office'
   if (families === 0) return 'no_participants'
   if (counts.noEmail + counts.noBirthDate + counts.belowAge + counts.sharedEmail > 0) return 'needs_office'
   const joined = counts.joined + counts.blocked

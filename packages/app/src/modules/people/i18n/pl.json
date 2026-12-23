@@ -1278,6 +1278,8 @@
   "people.invitations.bulk.phone.emptyReason.allJoinedNext": "Na razie nic do zrobienia: nowa rodzina pojawi się tutaj, gdy zostanie dodana.",
   "people.invitations.bulk.phone.emptyReason.allInvited": "Wszystkie rodziny tutaj są już zaproszone.",
   "people.invitations.bulk.phone.emptyReason.allInvitedNext": "Rodzic, który jeszcze nie dołączył, może dostać swój osobisty link: dotknij jego nazwiska na liście poniżej.",
+  "people.invitations.bulk.phone.emptyReason.heldByOffice": "Te rodziny zaprasza biuro klubu.",
+  "people.invitations.bulk.phone.emptyReason.heldByOfficeNext": "Na telefonie nie trzeba nic robić: biuro klubu je zaprosi.",
   "people.invitations.bulk.phone.emptyReason.invitedOrJoined": "Wszystkie rodziny tutaj są zaproszone albo już dołączyły.",
   "people.invitations.bulk.phone.emptyReason.unknown": "Nikogo tutaj nie można zaprosić z Twojego telefonu, a przyczyna nie jest tu znana.",
   "people.invitations.bulk.phone.emptyReason.unknownNext": "Poproś biuro klubu o sprawdzenie tych rodzin.",
