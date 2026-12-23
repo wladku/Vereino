@@ -715,6 +715,7 @@
       "GET": { "probe": "read" }
     },
     "/api/activities/fixtures/commit": {
+      "GET": [{ "probe": "foreign-ref", "query": { "groupId": "$B:group" } }],
       "POST": [
         {
           "probe": "foreign-ref",
