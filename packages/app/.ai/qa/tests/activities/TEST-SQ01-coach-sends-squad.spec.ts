@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { declare, familyFor, oneOff, startNow } from '../_fixtures/attendance'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
-import { createClub } from '../_fixtures/club'
+import { calendarDate, createClub } from '../_fixtures/club'
 import { signInBrowser } from '../_fixtures/club-structure'
+import { endMembership, roster } from '../_fixtures/groups'
 import { getSquad, putSquad } from '../_fixtures/squads'
 import { uiText } from '../_fixtures/ui-text'
 
@@ -10,7 +11,8 @@ import { uiText } from '../_fixtures/ui-text'
 // ticks everyone who said yes plus one more and sends the call-up; the squad is stored with its version and sender. A
 // stale send and the loser of two racing first sends answer 409 `squad_conflict` with the current squad; a person
 // outside the group answers 422 naming them; a training refuses (422 `squad_not_allowed`); a coach of another group is
-// refused (403); after the start the picker is read-only and a send answers 409 `squad_closed`.
+// refused (403); a called-up player who leaves the group drops out of the squad at read and the coach's next update
+// goes through (#1933 QA); after the start the picker is read-only and a send answers 409 `squad_closed`.
 test.describe.configure({ timeout: 420_000 })
 
 test('TEST-SQ01 the coach sends a match squad; stale, racing, foreign, training and started sends are refused', async ({
@@ -156,6 +158,43 @@ test('TEST-SQ01 the coach sends a match squad; stale, racing, foreign, training 
     ])
     expect(racing.map((answer) => answer.status).sort(), JSON.stringify(racing.map((a) => a.body))).toEqual([200, 409])
     expect(racing.find((answer) => answer.status === 409)?.body?.code).toBe('squad_conflict')
+
+    // A called-up player who leaves the group before the match day is no longer in the squad at read (#1933 QA): the
+    // read and the 409 squad name only the members still on the roster, the counter matches the visible rows, and the
+    // coach's next update goes through (the hidden id is not sent back) and drops the former member.
+    const withElder = await putSquad(
+      request,
+      admin,
+      match.session.id,
+      [younger, otherChild, elder],
+      String(updated.body?.squad?.updatedAt),
+    )
+    expect(withElder.status, JSON.stringify(withElder.body)).toBe(200)
+    expect(withElder.body?.squad?.personIds).toEqual([younger, otherChild, elder].sort())
+    const zakiRoster = await roster(request, admin, family.zaki)
+    const elderMembership = zakiRoster.items.find((item) => item.personId === elder && item.role === 'participant')
+    if (!elderMembership) throw new Error(`[test] the elder's membership: ${JSON.stringify(zakiRoster.items)}`)
+    const left = await endMembership(request, admin, elderMembership.id, elderMembership.updatedAt, calendarDate())
+    expect(left.status, JSON.stringify(left.body)).toBe(200)
+    const afterLeave = await getSquad(request, admin, match.session.id)
+    expect(afterLeave.body?.squad?.personIds).toEqual([younger, otherChild].sort())
+    const staleAfterLeave = await putSquad(request, admin, match.session.id, [younger], null)
+    expect(staleAfterLeave.status, JSON.stringify(staleAfterLeave.body)).toBe(409)
+    expect(staleAfterLeave.body?.squad?.personIds).toEqual([younger, otherChild].sort())
+    await page.reload()
+    await expect(squad.getByTestId('club-session-squad-player')).toHaveCount(2)
+    await expect(row(younger)).toHaveAttribute('data-selected', 'true')
+    await expect(row(otherChild)).toHaveAttribute('data-selected', 'true')
+    await expect(page.getByTestId('club-session-squad-count')).toContainText('2')
+    await row(otherChild).getByText(family.other.child.firstName).click()
+    await expect(row(otherChild)).toHaveAttribute('data-selected', 'false')
+    await expect(page.getByTestId('club-session-squad-count')).toContainText('1')
+    await page.getByTestId('club-session-squad-send').click()
+    await expect(page.getByTestId('club-session-squad-send')).toBeDisabled()
+    await expect
+      .poll(async () => (await getSquad(request, admin, match.session.id)).body?.squad?.personIds)
+      .toEqual([younger])
+    await expect(page.getByTestId('club-session-squad-problems')).toHaveCount(0)
 
     // After the start: read-only, and a send answers 409 `squad_closed`.
     await startNow(request, club, match.session.id)

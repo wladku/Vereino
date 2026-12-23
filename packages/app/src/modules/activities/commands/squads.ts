@@ -58,13 +58,13 @@ function loadOccurrence(ctx: CommandRuntimeContext) {
  */
 async function throwConflict(
   ctx: CommandRuntimeContext,
-  occurrence: { id: string; tenantId: string; organizationId: string },
+  occurrence: Pick<Occurrence, 'id' | 'tenantId' | 'organizationId' | 'groupId' | 'occurrenceDate'>,
   txEm?: EntityManager,
 ): Promise<never> {
   const scope = { tenantId: occurrence.tenantId, organizationId: occurrence.organizationId }
   const em = txEm ?? ctx.container.resolve<EntityManager>('em').fork()
   const current = (await sentSquads(em, scope, [occurrence.id])).get(occurrence.id)
-  const squad: SquadView | null = await squadView(ctx.container, scope, current, em)
+  const squad: SquadView | null = await squadView(ctx.container, scope, occurrence, current, em)
   return activitiesErrors.throw('squad_conflict', { squad })
 }
 

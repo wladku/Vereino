@@ -5,6 +5,7 @@
 // caller's tenant and organization. This file imports no command file: `di.ts` loads it.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import type { CalendarDate } from '@vereino/core'
 import { Squad, SquadMember } from '../data/entities'
 import { calledUpAmong, calledUpStatus, isSquadActivityType } from '../lib/squads'
 import { findPersons, rosterOn, type ActivitiesScope } from './directory'
@@ -66,18 +67,30 @@ export type SquadView = {
   updatedAt: string
 }
 
+/** The session a squad view belongs to: its group and date name the roster the members are narrowed to. */
+export type SquadViewSession = { groupId: string; occurrenceDate: CalendarDate }
+
+/**
+ * A member who left the group before the session's date is not called up at read (spec *Proposed Solution* 5), so the
+ * view lists only the members still among the group's participants on that date: the coach's picker then sends back
+ * no hidden id, and the next send removes the former member (#1933 QA).
+ */
 export async function squadView(
   container: AwilixContainer,
   scope: ActivitiesScope,
+  session: SquadViewSession,
   squad: SentSquad | undefined,
   em?: EntityManager,
 ): Promise<SquadView | null> {
   if (!squad) return null
+  const roster = (await rosterOn(container, scope, session.groupId, session.occurrenceDate, em))
+    .filter((entry) => entry.role === 'participant')
+    .map((entry) => entry.personId)
   const sender = squad.sentByPersonId
     ? (await findPersons(container, scope, [squad.sentByPersonId], em)).get(squad.sentByPersonId)
     : undefined
   return {
-    personIds: [...squad.members].sort(),
+    personIds: [...new Set(calledUpAmong(roster, squad.members))].sort(),
     sentAt: squad.sentAt.toISOString(),
     sentBy: { name: sender ? `${sender.firstName} ${sender.lastName}`.trim() || null : null },
     updatedAt: squad.updatedAt.toISOString(),

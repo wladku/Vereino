@@ -26,7 +26,7 @@ export async function readSquad(
   const activity = await em.findOne(Activity, { ...scope, id: occurrence.activityId }, { fields: ['id', 'type'] })
   const squad = (await sentSquads(em, scope, [occurrence.id])).get(occurrence.id)
   return {
-    squad: await squadView(ctx.container, scope, squad, em),
+    squad: await squadView(ctx.container, scope, occurrence, squad, em),
     allowed: isSquadActivityType(activity?.type ?? null),
     closed: squadClosed(occurrence, now),
   }
