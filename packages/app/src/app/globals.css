@@ -851,7 +851,7 @@ input[type='radio'] {
   margin-block: -0.75rem -1rem;
 }
 
-.vereino-login-body form a[href="/reset"] {
+.vereino-login-body form a[href^="/reset"] {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -861,7 +861,7 @@ input[type='radio'] {
 /* Open Mercato 0.11.0 colours the forgot-password link `text-accent-indigo`: the light #6366f1 on the white card is
    4.46:1, below the 4.5:1 of normal text (WCAG 1.4.3; TEST-S04, #1930). Light mode takes indigo-600 there (6.29:1);
    the dark token already passes. */
-html:not(.dark) .vereino-login-body form a[href="/reset"] {
+html:not(.dark) .vereino-login-body form a[href^="/reset"] {
   --accent-indigo: #4f46e5;
 }
 
@@ -886,6 +886,24 @@ body:has(.vereino-login-body) footer nav > a {
 
 body:has(.vereino-login-body) footer [data-slot="select-trigger"] {
   min-height: 2.75rem;
+}
+
+/* Open Mercato 0.11.0 (#1930) moved the sign-in page's "Terms" and "Privacy" links into the page itself
+   (`nav[data-testid="login-legal-links"]`, 12 px text) and its language switcher into the card's top bar (the compact
+   `LanguageSwitcher`, a 32 px `SelectTrigger`); the forgot-password link carries the tenant hint (`/reset?tenant=…`),
+   hence the `^=` selectors above. The same 44 × 44 px hit areas, with negative margins that keep the layout. */
+.vereino-login-body [data-testid="login-legal-links"] > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin-block: -0.875rem;
+}
+
+.vereino-login-body [data-auth-login] > main [data-slot="select-trigger"] {
+  min-height: 2.75rem;
+  margin-block: -0.375rem;
 }
 
 /* The toast's "Dismiss" button (E20-S12, #491; R05.1): the platform's `FlashMessages` renders an `Alert` whose dismiss

@@ -161,15 +161,23 @@ export async function ageCategoryOptions(): Promise<CrudFieldOption[]> {
   return (data.items ?? []).map((item) => ({ value: item.id, label: item.label }))
 }
 
+const tolerantLoaders = new WeakMap<() => Promise<CrudFieldOption[]>, () => Promise<CrudFieldOption[]>>()
+
 /** An option loader that offers nothing instead of failing (a coach may not read the club's sections). */
+// Open Mercato 0.11.0 `CrudForm` keeps a field's loaded options only while its `loadOptions` is the function it loaded
+// them with, so the wrapper of one loader is made once and reused across renders (#1930).
 export function tolerant(load: () => Promise<CrudFieldOption[]>): () => Promise<CrudFieldOption[]> {
-  return async () => {
+  const known = tolerantLoaders.get(load)
+  if (known) return known
+  const wrapped = async () => {
     try {
       return await load()
     } catch {
       return []
     }
   }
+  tolerantLoaders.set(load, wrapped)
+  return wrapped
 }
 
 /** A trimmed text field value, or null when blank (explicit clearing, S6.3). */

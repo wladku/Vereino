@@ -1,7 +1,8 @@
 'use client'
 // The profile page of the backend (`/backend/auth/profile`, `/backend/profile/change-password`) as Vereino replaces it
 // (S8.5, ENG-Q-12; #737): the same form as the platform's, but a new login e-mail needs the current password and goes
-// to `PUT /api/foundation/profile/email`; a new password still goes to the platform's `PUT /api/auth/profile`.
+// to `PUT /api/foundation/profile/email` (with the new password, when both change); a new password alone still goes to
+// the platform's `PUT /api/auth/profile`. Either ends the user's sessions (0.11.0): the next navigation asks to sign in.
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { z } from 'zod'
@@ -110,27 +111,31 @@ export default function ProfileSettingsPage() {
       if (!plan.email && !plan.password) {
         throw createCrudFormError(t('auth.profile.form.errors.noChanges', 'No changes to save.'))
       }
-      let savedEmail = email
+      // Since Open Mercato 0.11.0 a changed e-mail or password ends every session of the user (#1930), so one call
+      // carries the whole change: the confirmed e-mail route takes the new password with a new e-mail, the platform
+      // profile route a password alone. The page keeps its success message; the next navigation asks to sign in again.
       if (plan.email) {
         const result = await readApiResultOrThrow<ProfileUpdateResponse>(
           '/api/foundation/profile/email',
           {
             method: 'PUT',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ email: plan.email, currentPassword: plan.currentPassword }),
+            body: JSON.stringify({
+              email: plan.email,
+              currentPassword: plan.currentPassword,
+              ...(plan.password ? { password: plan.password } : {}),
+            }),
           },
           { errorMessage: t('auth.profile.form.errors.save', 'Failed to update profile.') },
         )
-        savedEmail = typeof result.email === 'string' ? result.email : plan.email
-        setEmail(savedEmail)
-      }
-      if (plan.password) {
+        setEmail(typeof result.email === 'string' ? result.email : plan.email)
+      } else if (plan.password) {
         await readApiResultOrThrow<ProfileUpdateResponse>(
           '/api/auth/profile',
           {
             method: 'PUT',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ email: savedEmail, currentPassword: plan.currentPassword, password: plan.password }),
+            body: JSON.stringify({ currentPassword: plan.currentPassword, password: plan.password }),
           },
           { errorMessage: t('auth.profile.form.errors.save', 'Failed to update profile.') },
         )

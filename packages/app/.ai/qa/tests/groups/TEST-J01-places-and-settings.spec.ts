@@ -237,12 +237,14 @@ test('TEST-J01 group places and the switches, the application settings, "x / lim
     const limitInput = page.locator('[data-crud-field-id="placesLimit"] input')
     await expect(limitInput).toBeVisible()
     await limitInput.fill('0')
-    // The switcher answers now; the lookup loads again under the real scope and the typed value stays.
-    const scopedLookup = page.waitForResponse(
-      (response) => response.url().includes('/api/groups/age-categories?') && response.ok(),
+    // The switcher answers now; whatever the lookup does then (0.10 loaded it again under the real scope, 0.11.0 no
+    // longer bumps the scope version on the first answer; #1930), the typed value stays.
+    const switcherAnswer = page.waitForResponse((response) =>
+      response.url().includes('/api/directory/organization-switcher'),
     )
     releaseSwitcher()
-    await scopedLookup
+    await switcherAnswer
+    await page.waitForLoadState('networkidle')
     await expect(limitInput).toHaveValue('0')
     await page.unroute('**/api/directory/organization-switcher**')
     const saveGroup = page.getByRole('button', { name: uiText('groups.common.save', { exact: true }) }).first()

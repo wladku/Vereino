@@ -290,13 +290,23 @@ export async function personLabelOf(id: string): Promise<string> {
   return row?.label ?? id
 }
 
+type OptionLoader = (query?: string) => Promise<CrudFieldOption[]>
+
+const tolerantLoaders = new WeakMap<OptionLoader, OptionLoader>()
+
 /** An option loader that offers nothing instead of failing. */
-export function tolerant(load: (query?: string) => Promise<CrudFieldOption[]>) {
-  return async (query?: string): Promise<CrudFieldOption[]> => {
+// Open Mercato 0.11.0 `CrudForm` keeps a field's loaded options only while its `loadOptions` is the function it loaded
+// them with, so the wrapper of one loader is made once and reused across renders (#1930).
+export function tolerant(load: OptionLoader): OptionLoader {
+  const known = tolerantLoaders.get(load)
+  if (known) return known
+  const wrapped = async (query?: string): Promise<CrudFieldOption[]> => {
     try {
       return await load(query)
     } catch {
       return []
     }
   }
+  tolerantLoaders.set(load, wrapped)
+  return wrapped
 }
