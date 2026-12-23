@@ -2187,5 +2187,11 @@
   "activities.fixtures.commit": "Import {count} matches",
   "activities.fixtures.startOver": "Start over",
   "activities.fixtures.done.title": "Fixtures imported",
-  "activities.fixtures.done.summary": "{created} matches added, {adopted} already typed in, {moved} moved, {opponents} new opponents."
+  "activities.fixtures.done.summary": "{created} matches added, {adopted} already typed in, {moved} moved, {opponents} new opponents.",
+  "activities.errors.fixture_undo_blocked": "This import cannot be undone: a match it added already has declarations, attendance or a score, or a match it moved is no longer planned. Nothing was changed.",
+  "activities.fixtures.undo.action": "Undo last import",
+  "activities.fixtures.undo.done": "The import was undone.",
+  "activities.fixtures.undo.blocked": "This import cannot be undone any more: a match it added already has declarations, attendance or a score, or a match it moved is no longer planned. Nothing was changed.",
+  "activities.fixtures.undo.failed": "The import could not be undone. Try again.",
+  "activities.fixtures.history.line": "Your last import, {when}: {created} added, {adopted} already typed in, {moved} moved."
 }

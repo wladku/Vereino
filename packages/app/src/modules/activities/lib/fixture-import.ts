@@ -506,3 +506,50 @@ export function previewDigestText(
     .map((row) => `${String(row.rowNo)}:${String(row.stamp)}`)
     .join('\n')
 }
+
+/** What stops the undo of an import (REQ-FI07, DD-FI13): a created match that was used, or a touched session that moved on. */
+export type FixtureUndoBlocker =
+  | { kind: 'attendance' | 'score' | 'completed'; activityId: string; occurrenceId: string }
+  | { kind: 'not_planned'; activityId: string; occurrenceId: string }
+
+/** A live session of a match the import created, with what the undo must not erase. */
+export type CreatedMatchState = {
+  activityId: string
+  occurrenceId: string
+  status: string
+  scoreHome: number | null
+  scoreAway: number | null
+  /** A live attendance row with a declaration or an actual attendance. */
+  hasAttendance: boolean
+}
+
+/** A session the import adopted, updated or moved, as it is now (null when it no longer exists). */
+export type TouchedSessionState = {
+  activityId: string
+  occurrenceId: string
+  status: string | null
+}
+
+/**
+ * DD-FI13: the undo of an import deletes its created matches only while none has attendance or a declaration, a score
+ * or a completed session, and restores the sessions it touched only while each is still a live `planned` session.
+ * Returns every reason that blocks it; an empty list means the undo may run.
+ */
+export function fixtureUndoBlockers(
+  created: readonly CreatedMatchState[],
+  touched: readonly TouchedSessionState[],
+): FixtureUndoBlocker[] {
+  const blockers: FixtureUndoBlocker[] = []
+  for (const session of created) {
+    const ids = { activityId: session.activityId, occurrenceId: session.occurrenceId }
+    if (session.hasAttendance) blockers.push({ kind: 'attendance', ...ids })
+    if (session.scoreHome !== null || session.scoreAway !== null) blockers.push({ kind: 'score', ...ids })
+    if (session.status === 'completed') blockers.push({ kind: 'completed', ...ids })
+  }
+  for (const session of touched) {
+    if (session.status !== 'planned') {
+      blockers.push({ kind: 'not_planned', activityId: session.activityId, occurrenceId: session.occurrenceId })
+    }
+  }
+  return blockers
+}
