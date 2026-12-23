@@ -1,7 +1,7 @@
 # Personal calendar subscription feed: the club's sessions in the phone's own calendar
 
 **Date**: 2026-12-19
-**Status**: Ready for implementation — owner decision 2026-12-20 on PR #1804 (story #1772, epic #1771): the Ask First items Q-CF10, Q-CF11 and Q-CF12 approved; Q-CF01…Q-CF09 and Q-CF13 resolved with the recommended defaults; L-CF1…L-CF3 stay with the lawyer and gate only the production switch. Phase 1 may be built now; phase 2 follows phase 1.
+**Status**: In progress — owner decision 2026-12-20 on PR #1804 (story #1772, epic #1771): the Ask First items Q-CF10, Q-CF11 and Q-CF12 approved; Q-CF01…Q-CF09 and Q-CF13 resolved with the recommended defaults; L-CF1…L-CF3 stay with the lawyer and gate only the production switch. Phase 1 may be built now; phase 2 follows phase 1.
 
 > Epic E56 (#1771), story E56-S01 (#1772); gap analysis `.ai/analysis/2026-12-19-gap-analysis.md` section P6. Answers
 > Q-048 of the club spec (`.ai/specs/2026-10-20-vereino-club-management.md`): the feed is its own specification, separate
@@ -640,20 +640,20 @@ route always answers 404.
 ## Acceptance Criteria
 
 - [ ] **AC-CF01** — A KS Victoria guardian turns the feed on from `/club/profile` and subscribes on iOS and in Google
-  Calendar in at most three taps from the profile; the address is shown once.
-- [ ] **AC-CF02** — The feed lists exactly the sessions `/club/calendar` would show the guardian for `self` and their
-  wards in the window, and follows grant changes on the next read.
-- [ ] **AC-CF03** — A coach's feed with `coach` lists their coached and substituted sessions while they hold
-  `activities.coach`, and none after the feature is withdrawn.
-- [ ] **AC-CF04** — A cancelled session shows as cancelled, a moved one keeps its `UID` with new times, and a deleted one
-  disappears.
-- [ ] **AC-CF05** — With the default options, no event holds a person's name, contact data, place, declaration or staff
-  free text. The place and the wards' first names appear only when the member has turned them on.
-- [ ] **AC-CF06** — Revoke and reissue stop the old address at once, and the profile shows the last read date.
-- [ ] **AC-CF07** — Unknown, malformed, revoked, expired and foreign-host tokens answer the same 404; the limits answer
-  429; the cross-club tests pass; no log line holds a token.
-- [ ] **AC-CF08** — A blocked or deleted account, anonymisation, a restricted or deleted club, and the switch turned off
-  each end the feed.
+  Calendar in at most three taps from the profile; the address is shown once. — open: the address shown once is proven by TEST-CF01 and TEST-CF09; subscribing on real iOS and Google Calendar is the manual staging check TEST-CF08 (#1875)
+- [x] **AC-CF02** — The feed lists exactly the sessions `/club/calendar` would show the guardian for `self` and their
+  wards in the window, and follows grant changes on the next read. — #1827, PR #1829: `activities/TEST-CF01-calendar-feed-content-and-changes.spec.ts`, `activities/TEST-CF03-calendar-feed-follows-grants.spec.ts` (#1875)
+- [x] **AC-CF03** — A coach's feed with `coach` lists their coached and substituted sessions while they hold
+  `activities.coach`, and none after the feature is withdrawn. — #1852, PR #1855: `activities/TEST-CF10-calendar-feed-coach-groups.spec.ts`; the refusal of `coach` without the feature in `activities/TEST-CF04-calendar-feed-options-and-lifecycle.spec.ts` (#1875)
+- [x] **AC-CF04** — A cancelled session shows as cancelled, a moved one keeps its `UID` with new times, and a deleted one
+  disappears. — #1827, PR #1829: TEST-CF02 in `activities/TEST-CF01-calendar-feed-content-and-changes.spec.ts`, the ICS writer's unit tests in `activities/lib/__tests__/calendar-feed.test.ts` (#1875)
+- [x] **AC-CF05** — With the default options, no event holds a person's name, contact data, place, declaration or staff
+  free text. The place and the wards' first names appear only when the member has turned them on. — #1827, PR #1829: `activities/TEST-CF01-calendar-feed-content-and-changes.spec.ts`, `activities/TEST-CF04-calendar-feed-options-and-lifecycle.spec.ts`, the ICS writer's unit tests in `activities/lib/__tests__/calendar-feed.test.ts` (#1875)
+- [x] **AC-CF06** — Revoke and reissue stop the old address at once, and the profile shows the last read date. — #1827, PR #1829: `activities/TEST-CF04-calendar-feed-options-and-lifecycle.spec.ts`, `activities/TEST-CF09-calendar-feed-profile-ui.spec.ts` (#1875)
+- [x] **AC-CF07** — Unknown, malformed, revoked, expired and foreign-host tokens answer the same 404; the limits answer
+  429; the cross-club tests pass; no log line holds a token. — #1827, PR #1829: `activities/TEST-CF05-calendar-feed-refusals.spec.ts` (TEST-CF05, TEST-CF07), `activities/TEST-CF06-calendar-feed-cross-club.spec.ts`, the route family in `ISSUE-738-sessionless-rate-limits` (#1875)
+- [x] **AC-CF08** — A blocked or deleted account, anonymisation, a restricted or deleted club, and the switch turned off
+  each end the feed. — #1827, PR #1829: `activities/TEST-CF05-calendar-feed-refusals.spec.ts`, `activities/TEST-CF11-calendar-feeds-leave-with-the-account-and-the-club.spec.ts` (#1875)
 - [ ] The profile section matches its reference (`ProfilePushSection`) and uses the shared member components, semantic
   tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light and dark states.
 - [ ] Every affected API and UI path has self-contained integration coverage, and `yarn verify` passes.

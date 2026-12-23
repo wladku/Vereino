@@ -6,6 +6,7 @@ import {
   BULK_INVITATION_CHUNK,
   bulkInvitationLockKey,
   bulkInvitationPlan,
+  bulkReach,
   bulkPreview,
   bulkSendSplit,
   childrenOf,
@@ -211,5 +212,26 @@ describe('selectionKind', () => {
     expect(selectionKind({ groupId: 'g', sectionId: 's' })).toBe('group')
     expect(selectionKind({ sectionId: 's' })).toBe('section')
     expect(selectionKind({ groupId: null, sectionId: null })).toBe('club')
+  })
+})
+
+describe('bulkReach', () => {
+  it('reaches the whole club for the administrator, whatever else the scope holds', () => {
+    expect(bulkReach([{ kind: 'coordinator', ids: ['s1'] }, { kind: 'club_admin' }])).toEqual({ kind: 'club' })
+  })
+  it('reaches only the coordinated sections, never a coached group', () => {
+    expect(
+      bulkReach([
+        { kind: 'coach', ids: ['g1'] },
+        { kind: 'coordinator', ids: ['s2', 's1'] },
+        { kind: 'coordinator', ids: ['s1'] },
+        { kind: 'coordinator' },
+      ]),
+    ).toEqual({ kind: 'families', groupIds: [], sectionIds: ['s1', 's2'] })
+  })
+  it('reaches nobody for a coach, a member or a coordinator without a section', () => {
+    expect(bulkReach([{ kind: 'coach', ids: ['g1'] }])).toEqual({ kind: 'none' })
+    expect(bulkReach([{ kind: 'self_user' }])).toEqual({ kind: 'none' })
+    expect(bulkReach([{ kind: 'coordinator', ids: [] }])).toEqual({ kind: 'none' })
   })
 })

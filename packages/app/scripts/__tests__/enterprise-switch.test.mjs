@@ -157,3 +157,32 @@ test('the real modules.ts registers operator_crm in its switch block, and the CI
     [],
   )
 })
+
+test('the real modules.ts registers municipality_view once; a package without it follows the #1729 rules (#1892)', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '../../../..')
+  const source = fs.readFileSync(path.join(repoRoot, MODULES_FILE), 'utf8')
+  const ids = switchEntries(source)
+    .map((entry) => entry.id)
+    .filter(Boolean)
+  assert.ok(ids.includes('municipality_view'))
+  assert.equal(source.match(/id: 'municipality_view'/g)?.length, 1)
+  assert.ok(hasModule(path.join(repoRoot, 'packages/app/.ai/qa/fixtures/enterprise-overlay'), 'municipality_view'))
+
+  // A private package that does not have the module yet: the check names it, --skip-missing drops only its line.
+  const packageModules = ids.filter((id) => id !== 'municipality_view')
+  const { rootDir } = tree({ modules: source, packageModules })
+  const failed = run(['--root', rootDir])
+  assert.equal(failed.code, 1)
+  assert.match(failed.err, /no module municipality_view\b/)
+  assert.equal(fs.readFileSync(path.join(rootDir, MODULES_FILE), 'utf8'), source)
+  const skipped = run(['--root', rootDir, '--skip-missing'])
+  assert.equal(skipped.code, 0)
+  const after = fs.readFileSync(path.join(rootDir, MODULES_FILE), 'utf8')
+  assert.doesNotMatch(after, /municipality_view/)
+  assert.deepEqual(
+    switchEntries(after)
+      .map((entry) => entry.id)
+      .filter(Boolean),
+    packageModules,
+  )
+})

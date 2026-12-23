@@ -67,6 +67,40 @@ describe('readClubStartChecklist', () => {
     expect(result).toMatchObject({ requiredDone: 4, requiredTotal: 8, complete: false })
   })
 
+  it('shows ten lines with payments on and folds while the optional ones are open; eight without (#1845, AC-CS04)', async () => {
+    const required = {
+      'clubStartSteps.club_core': {
+        steps: () =>
+          Promise.resolve({ settings: { done: true }, structure: { done: true }, club_page: { done: true } }),
+      },
+      'clubStartSteps.groups': {
+        steps: () => Promise.resolve({ season: { done: true }, groups: { done: true } }),
+      },
+      'clubStartSteps.people': {
+        steps: () =>
+          Promise.resolve({ families: { done: true }, coaches: { done: true }, first_coach_sign_in: { done: true } }),
+      },
+    }
+    const withPayments = fakeContainer({
+      ...required,
+      'clubStartSteps.payments': {
+        steps: () => Promise.resolve({ fees: { done: false }, online_payment: { done: false } }),
+      },
+    })
+    const on = await readClubStartChecklist(withPayments.container, SCOPE)
+    expect(on.items.map((item) => item.key)).toEqual(CLUB_START_STEPS.map((step) => step.key))
+    expect(on.items.filter((item) => !item.required).map((item) => [item.key, item.state])).toEqual([
+      ['fees', 'open'],
+      ['online_payment', 'open'],
+    ])
+    expect(on).toMatchObject({ requiredDone: 8, requiredTotal: 8, complete: true })
+
+    const off = await readClubStartChecklist(fakeContainer(required).container, SCOPE)
+    expect(off.items).toHaveLength(8)
+    expect(off.items.some((item) => item.module === 'payments')).toBe(false)
+    expect(off).toMatchObject({ requiredDone: 8, requiredTotal: 8, complete: true })
+  })
+
   it('folds to complete when every registered required step is done, with a slow module timed out', async () => {
     const allDone = {
       steps: () => Promise.resolve({ settings: { done: true }, structure: { done: true }, club_page: { done: true } }),

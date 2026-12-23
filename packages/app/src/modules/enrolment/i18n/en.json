@@ -130,6 +130,7 @@
   "enrolment.club.nav.backend": "Admin panel",
   "enrolment.club.nav.calendar": "Calendar",
   "enrolment.club.nav.clubEvents": "Club events",
+  "enrolment.club.nav.fixtures": "Fixture import",
   "enrolment.club.nav.context": "Context",
   "enrolment.club.nav.contextCoach": "as coach",
   "enrolment.club.nav.contextCoach__instruction": "as instructor",

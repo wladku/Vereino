@@ -46,7 +46,11 @@ test('TEST-FI01 the administrator previews and invites every family of the club 
     expect(whole.body?.items?.toInvite[0]?.children).toEqual([{ firstName: 'Ala', groupName: 'Orliki' }])
     const text = JSON.stringify(whole.body)
     for (const email of families.emails) expect(text).not.toContain(email)
-    expect(text).not.toContain('@')
+    // No address of a family anywhere; the only `@` the answer may hold is the club's own sender address in `email.from`
+    // (the invitation e-mail preview, #1899).
+    const { email: invitationEmail, ...plan } = whole.body ?? {}
+    expect(JSON.stringify(plan)).not.toContain('@')
+    expect(JSON.stringify({ ...invitationEmail, from: null })).not.toContain('@')
 
     // The section reads the same families; one group only its own.
     const section = await previewBulk(request, admin, `sectionId=${families.section}`)

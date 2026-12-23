@@ -35,6 +35,7 @@
   "account_links.club.nav.backend": "Admin panel",
   "account_links.club.nav.calendar": "Calendar",
   "account_links.club.nav.clubEvents": "Club events",
+  "account_links.club.nav.fixtures": "Fixture import",
   "account_links.club.nav.context": "Context",
   "account_links.club.nav.contextCoach": "as coach",
   "account_links.club.nav.contextCoach__instruction": "as instructor",

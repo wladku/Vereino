@@ -148,6 +148,32 @@ export async function sectionNames(
   return new Map([...found.values()].map((section) => [section.id, section.name]))
 }
 
+/** The disciplines of the live sections among `ids`, by id (`enrolment.publicFinder.read`, #1891). */
+export async function sectionDisciplines(
+  container: AwilixContainer,
+  scope: EnrolmentScope,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map()
+  const found = await required(container, CLUB_CORE_DIRECTORY)
+    .resolve<ClubCoreDirectory>(CLUB_CORE_DIRECTORY)
+    .findSections(scope, ids)
+  return new Map(
+    [...found.values()].flatMap((section) => (section.discipline ? [[section.id, section.discipline] as const] : [])),
+  )
+}
+
+/** The published club places among `ids` (`club_core` decides; #1891). */
+export function publishedPlaceIds(
+  container: AwilixContainer,
+  scope: EnrolmentScope,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  return required(container, CLUB_CORE_DIRECTORY)
+    .resolve<ClubCoreDirectory>(CLUB_CORE_DIRECTORY)
+    .publishedPlaceIds(scope, ids)
+}
+
 /** A live group of the club with its section, or null (the group sign-up QR code, #869). */
 export async function findGroup(
   container: AwilixContainer,

@@ -15,6 +15,7 @@
   "training.club.nav.backend": "Admin panel",
   "training.club.nav.calendar": "Calendar",
   "training.club.nav.clubEvents": "Club events",
+  "training.club.nav.fixtures": "Fixture import",
   "training.club.nav.context": "Context",
   "training.club.nav.contextCoach": "as coach",
   "training.club.nav.contextCoach__instruction": "as instructor",

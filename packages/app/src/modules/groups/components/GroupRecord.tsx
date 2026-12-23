@@ -25,6 +25,7 @@ import {
   GROUPS_HREF,
   OWN_FORBIDDEN_STATE,
   groupActivitiesHref,
+  groupFixturesHref,
   kindLabel,
   type GroupDetail,
   type Translate,
@@ -78,14 +79,23 @@ function usePublicPreviewHref(group: GroupDetail): string | null {
 
 function RecordHeaderLinks({ group, t }: { group: GroupDetail; t: Translate }) {
   const canViewActivities = useHasFeature('activities.view')
+  // The fixture import of `activities` (fixture import spec phase 1, #1853): a team's league matches from a template.
+  const canImportFixtures = useHasFeature('activities.manage') && group.kind === 'team'
   const previewHref = usePublicPreviewHref(group)
-  if (!canViewActivities && !previewHref) return null
+  if (!canViewActivities && !canImportFixtures && !previewHref) return null
   return (
     <div className="flex flex-wrap gap-2">
       {canViewActivities ? (
         <Button asChild variant="outline" size="sm">
           <Link href={groupActivitiesHref(group.id)} data-testid="group-activities-link">
             {t('groups.groups.actions.activities')}
+          </Link>
+        </Button>
+      ) : null}
+      {canImportFixtures ? (
+        <Button asChild variant="outline" size="sm">
+          <Link href={groupFixturesHref(group.id)} data-testid="group-import-fixtures-link">
+            {t('groups.groups.actions.importFixtures')}
           </Link>
         </Button>
       ) : null}

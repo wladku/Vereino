@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  CLUB_HELP_BASE,
   CLUB_START_CONTRIBUTOR_TIMEOUT_MS,
+  clubHelpHref,
   START_STATE_BADGE,
   checklistResponse,
   setUpClubName,
@@ -113,5 +115,16 @@ describe('widget helpers', () => {
     expect(setUpClubName(' KS Victoria ')).toBe('KS Victoria')
     expect(setUpClubName('  ')).toBeNull()
     expect(setUpClubName(null)).toBeNull()
+  })
+
+  it('links the help index in Polish for a Polish locale and in English otherwise (#1877)', () => {
+    expect(CLUB_HELP_BASE).toBe('https://github.com/wladku/Vereino/blob/main/docs/help')
+    expect(clubHelpHref('pl')).toBe(`${CLUB_HELP_BASE}/pl/README.md`)
+    expect(clubHelpHref(' PL-pl ')).toBe(`${CLUB_HELP_BASE}/pl/README.md`)
+    expect(clubHelpHref('pl_PL')).toBe(`${CLUB_HELP_BASE}/pl/README.md`)
+    expect(clubHelpHref('en')).toBe(`${CLUB_HELP_BASE}/en/README.md`)
+    expect(clubHelpHref('plx')).toBe(`${CLUB_HELP_BASE}/en/README.md`)
+    expect(clubHelpHref('de')).toBe(`${CLUB_HELP_BASE}/en/README.md`)
+    expect(clubHelpHref(undefined)).toBe(`${CLUB_HELP_BASE}/en/README.md`)
   })
 })

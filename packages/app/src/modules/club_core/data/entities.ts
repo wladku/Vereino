@@ -76,6 +76,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'invitationReminderDays'
     | 'applicationInformation'
     | 'clubVocabulary'
+    | 'organiserLegalForm'
 
   @Property({ name: 'own_account_min_age', type: 'int', default: 16 })
   ownAccountMinAge: number = 16
@@ -188,6 +189,13 @@ export class ClubSettings extends ScopedEntityBase {
    */
   @Property({ name: 'club_vocabulary', type: 'text', nullable: true })
   clubVocabulary?: string | null
+
+  /**
+   * The legal form of the club's organiser (#1896): one of `ORGANISER_LEGAL_FORMS` of `lib/settings.ts`, checked by the
+   * settings library; null = not given. Stored and shown only.
+   */
+  @Property({ name: 'organiser_legal_form', type: 'text', nullable: true })
+  organiserLegalForm?: string | null
 
   /** Globally unique slug of the public pages `/p/{publicSlug}` (DD-23); null until the club chooses one. */
   @Property({ name: 'public_slug', type: 'text', nullable: true })
@@ -613,13 +621,14 @@ export class Institution extends ScopedEntityBase {
  * A contract of the club (club spec *Data Models* → `club_core_contracts`, DD-09; #96): a coach contract with the
  * rates of the club's settlement model (phase 2), later the management agreement (phase 5). `terms` is the encrypted
  * JSON text of the rates (`encryption.ts`); active contracts of one kind for one party never overlap (409
- * `contract_overlap`). The party is a person (`people`) or an institution, held as a scalar id.
+ * `contract_overlap`). The party is a person (`people`) or an institution, held as a scalar id. `notes` is the
+ * encrypted free text of the club administrator (#1879).
  */
 @Entity({ tableName: 'club_core_contracts' })
 @Index({ name: 'club_core_contracts_party_idx', properties: ['organizationId', 'partyType', 'partyId', 'kind'] })
 @Index({ name: 'club_core_contracts_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
 export class Contract extends ScopedEntityBase {
-  [OptionalProps]?: ScopedEntityOptionalProps | 'validTo' | 'terms' | 'attachmentId'
+  [OptionalProps]?: ScopedEntityOptionalProps | 'validTo' | 'terms' | 'notes' | 'attachmentId'
 
   /** `person` | `institution`. */
   @Property({ name: 'party_type', type: 'text' })
@@ -641,6 +650,10 @@ export class Contract extends ScopedEntityBase {
   /** Encrypted JSON text of the terms; a coach contract holds its rates in grosz (`lib/contracts.ts`). */
   @Property({ name: 'terms', type: 'text', nullable: true })
   terms?: string | null
+
+  /** Encrypted free-text notes of the club administrator, up to 4000 characters (P19 Q9; #1879), like an institution's. */
+  @Property({ name: 'notes', type: 'text', nullable: true })
+  notes?: string | null
 
   /**
    * The signed contract as one PDF in the private `attachments` partition (people life-cycle spec *Data Models*,

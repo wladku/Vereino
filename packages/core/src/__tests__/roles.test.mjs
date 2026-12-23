@@ -138,6 +138,10 @@ test('catalogueRoleFeatures returns copies keyed by auth role', () => {
   assert.ok(features.vereino_coordinator.includes('duties.manage'))
   assert.ok(features.vereino_coordinator.includes('duties.coordinate'))
   assert.ok(features.vereino_club_admin.includes('duties.*'))
+  // Bulk family invitation (Q-FI01, #1847): the coordinator sends for the own sections; a coach never does.
+  assert.ok(features.vereino_coordinator.includes('people.invitations.bulk'))
+  assert.ok(!features.vereino_coach.includes('people.invitations.bulk'))
+  assert.ok(!features.vereino_member.includes('people.invitations.bulk'))
   // Club documents (#1697): every member confirms for themself or the wards; only the administrator writes them.
   assert.ok(features.vereino_club_admin.includes('club_documents.*'))
   assert.ok(!features.vereino_coordinator.includes('club_documents.manage'))

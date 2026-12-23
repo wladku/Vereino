@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { sessionTitle } from '../session-title'
+import { sessionGroupLine, sessionTitle } from '../session-title'
 
 describe('sessionTitle', () => {
   it('adds the group when the activity name does not name it', () => {
@@ -33,5 +33,23 @@ describe('sessionTitle', () => {
     expect(sessionTitle('Trening', '  ')).toBe('Trening')
     expect(sessionTitle(undefined, undefined)).toBe('')
     expect(sessionTitle('', '')).toBe('')
+  })
+})
+
+describe('sessionGroupLine', () => {
+  it('shows the group when the activity name does not name it', () => {
+    expect(sessionGroupLine('Trening', ' Żaki ')).toBe('Żaki')
+  })
+
+  it('stays empty when the activity name already names the group (#1907)', () => {
+    const group = 'Żaki Starsze — rocznik 2018/2019 (grupa popołudniowa)'
+    expect(sessionGroupLine(`Trening: ${group}`, group)).toBe('')
+  })
+
+  it('stays empty without an activity name (the title is the group) or without a group', () => {
+    expect(sessionGroupLine(null, 'Żaki')).toBe('')
+    expect(sessionGroupLine('  ', 'Żaki')).toBe('')
+    expect(sessionGroupLine('Trening', null)).toBe('')
+    expect(sessionGroupLine(undefined, undefined)).toBe('')
   })
 })

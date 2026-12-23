@@ -98,10 +98,25 @@ the e-mail) into the club's onboarding issue.
 Send the administrator, in Polish and English as they prefer:
 
 - the club address and that the invitation link is valid 48 hours;
-- the first-steps list below;
+- that the panel dashboard (`/backend`) shows the widget **Start of the club** ("Start klubu"): the first steps below,
+  each with its state and a link to its page, ticked from the club's own data (club start checklist spec, #1845). The
+  administrator follows it; the list below stays the operator's reference and can go in the e-mail too;
+- the administrator's guide written for the club
+  ([`docs/help/en/administrator-first-evening.md`](../help/en/administrator-first-evening.md),
+  [`docs/help/pl/administrator-first-evening.md`](../help/pl/administrator-first-evening.md)); the guides for coaches
+  and guardians are in [`docs/help/`](../help/README.md), and the "Start of the club" widget links them (#1877);
 - how to reach the maintainers (support address) and the release window (`deploy.md`, *Release window*).
 
 ## 5. The club's first steps (the administrator, with the operator on call)
+
+The administrator sees these steps on the panel dashboard in the widget **Start of the club** (`club_core`, spec
+`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`), in this order: steps 2–10 as one line each, with its state
+(done, to do, could not check) and a link to its page. Nobody ticks anything: each line reads the club's data, so a
+step done elsewhere (an operator import, a group copied from last season) counts at once. Fees (step 6) and online
+payment (step 7) are marked optional; once every other line is done the widget folds to "<club> is set up", with
+"Show steps" to open the list again. A club with the `payments` module off has no fees or online payment line. When the
+administrator asks what is missing, ask which line reads "to do". The widget shows the minimum each step needs; the
+text below is the full reference.
 
 1. **Set the password** from the invitation link and sign in; the panel opens at `/backend`.
 2. **Club settings** (`/backend/club/settings`): short name, bank account (26 digits, shown to payers), contact

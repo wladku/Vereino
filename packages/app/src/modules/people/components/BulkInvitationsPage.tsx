@@ -3,7 +3,8 @@
 // DD-FI03, DD-FI09; #1846). The club administrator picks the whole club, a section or a group, sees who will be invited
 // and who cannot be (one tab per category, names and children only), and sends the invitations in chunks of 50 with a
 // progress bar. A failed chunk stops the loop with **Try again**, which previews again: the guardians already invited
-// are then under "Already invited", so nobody is invited twice.
+// are then under "Already invited", so nobody is invited twice. **Preview the e-mail** shows the invitation e-mail as a
+// guardian receives it before anything is sent (#1899).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -28,8 +29,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError, useClubVocabularyT, type StatusTagStatus } from '@vereino/ui'
-import { chunkIds } from '../lib/bulk-invitations'
+import { sendBulkInvitations, type BulkSendFailure } from './bulk-invitation-send'
 import type { TableColumns, Translate } from './client-helpers'
+import { InvitationEmailPreviewDialog, type InvitationEmail } from './InvitationEmailPreviewDialog'
 
 type Child = { firstName: string; groupName: string }
 type Item = { personId: string; displayName: string; children: Child[] }
@@ -47,11 +49,7 @@ type Preview = {
   selection: 'club' | 'section' | 'group'
   counts: Counts
   items: Record<Exclude<keyof Counts, 'blocked'>, Item[]>
-}
-type SendAnswer = {
-  invited: number
-  failed: { personId: string; code: string }[]
-  skipped: { personId: string; category: string }[]
+  email: InvitationEmail
 }
 type GroupOption = { id: string; name: string; sectionId: string | null; sectionName: string | null }
 
@@ -146,8 +144,8 @@ function columnsFor(t: Translate, tab: Tab): TableColumns<Row> {
 type SendState =
   | { phase: 'idle' }
   | { phase: 'sending'; done: number; total: number }
-  | { phase: 'done'; invited: number; failed: SendAnswer['failed']; skipped: number }
-  | { phase: 'stopped'; invited: number; failed: SendAnswer['failed']; message: string }
+  | { phase: 'done'; invited: number; failed: BulkSendFailure[]; skipped: number }
+  | { phase: 'stopped'; invited: number; failed: BulkSendFailure[]; message: string }
 
 export function BulkInvitationsPage() {
   const t = useClubVocabularyT(useT(), apiCall)
@@ -155,6 +153,7 @@ export function BulkInvitationsPage() {
   const [selection, setSelection] = React.useState(() => selectionFromParams(params))
   const [tab, setTab] = React.useState<Tab>('toInvite')
   const [send, setSend] = React.useState<SendState>({ phase: 'idle' })
+  const [emailOpen, setEmailOpen] = React.useState(false)
   const resultRef = React.useRef<HTMLDivElement>(null)
   // The names of the guardians of the running send: the preview read again afterwards no longer lists them.
   const [sentNames, setSentNames] = React.useState<ReadonlyMap<string, string>>(() => new Map())
@@ -207,46 +206,19 @@ export function BulkInvitationsPage() {
     })
     if (!confirmed) return
     setSentNames(new Map(toInvite.map((item) => [item.personId, item.displayName])))
-    const chunks = chunkIds(toInvite.map((item) => item.personId))
-    let invited = 0
-    let skipped = 0
-    const failed: SendAnswer['failed'] = []
-    setSend({ phase: 'sending', done: 0, total: toInvite.length })
-    let done = 0
-    for (const chunk of chunks) {
-      let message: string | null = null
-      try {
-        const call = await apiCall<SendAnswer & { code?: string; retryAfterSeconds?: number }>(
-          '/api/people/invitations/bulk',
-          {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ...query, personIds: chunk }),
-          },
-        )
-        if (call.ok && call.result) {
-          invited += call.result.invited
-          failed.push(...call.result.failed)
-          skipped += call.result.skipped.length
-        } else if (call.status === 429) {
-          const minutes = Math.max(1, Math.ceil((call.result?.retryAfterSeconds ?? 60) / 60))
-          message = t('people.invitations.bulk.errors.rateLimited', { minutes })
-        } else if (call.status === 423) {
-          message = t('people.invitations.bulk.errors.running')
-        } else {
-          message = t('people.invitations.bulk.errors.send')
-        }
-      } catch {
-        message = t('people.invitations.bulk.errors.send')
-      }
-      if (message) {
-        setSend({ phase: 'stopped', invited, failed, message })
-        return
-      }
-      done += chunk.length
-      setSend({ phase: 'sending', done, total: toInvite.length })
+    const outcome = await sendBulkInvitations({
+      selection: query,
+      personIds: toInvite.map((item) => item.personId),
+      t,
+      onProgress: (done, total) => {
+        setSend({ phase: 'sending', done, total })
+      },
+    })
+    if (outcome.kind === 'stopped') {
+      setSend({ phase: 'stopped', invited: outcome.invited, failed: outcome.failed, message: outcome.message })
+      return
     }
-    setSend({ phase: 'done', invited, failed, skipped })
+    setSend({ phase: 'done', invited: outcome.invited, failed: outcome.failed, skipped: outcome.skipped })
     void preview.refetch()
   }
 
@@ -379,15 +351,28 @@ export function BulkInvitationsPage() {
                 {t('people.invitations.bulk.willInvite', { count: data.counts.toInvite })}
               </p>
             )}
-            <Button
-              type="button"
-              disabled={busy || data.counts.toInvite === 0 || preview.isFetching}
-              data-testid="people-bulk-send"
-              onClick={() => void runSend()}
-            >
-              {t('people.invitations.bulk.send', { count: data.counts.toInvite })}
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="people-bulk-email-preview"
+                onClick={() => {
+                  setEmailOpen(true)
+                }}
+              >
+                {t('people.invitations.bulk.emailPreview.open')}
+              </Button>
+              <Button
+                type="button"
+                disabled={busy || data.counts.toInvite === 0 || preview.isFetching}
+                data-testid="people-bulk-send"
+                onClick={() => void runSend()}
+              >
+                {t('people.invitations.bulk.send', { count: data.counts.toInvite })}
+              </Button>
+            </div>
           </div>
+          <InvitationEmailPreviewDialog email={data.email} open={emailOpen} onOpenChange={setEmailOpen} t={t} />
           <Tabs
             value={tab}
             onValueChange={(value: string) => {

@@ -1,10 +1,11 @@
 // Bulk family invitation (family invitations after the import spec phase 1, TEST-FI01…TEST-FI04; #1846): the KS Victoria
-// fixture of TEST-FI01 — one section, two groups, six children — and the preview and send calls.
+// fixture of TEST-FI01 — one section, two groups, six children — and the preview and send calls; phase 2 (TEST-FI05,
+// TEST-FI06, TEST-FI08; #1847) adds the joined counter and the coach and coordinator of that section.
 import { expect, type APIRequestContext } from '@playwright/test'
 import { addDays } from './activities'
 import { birthDateTurning, calendarDate, call, createPerson, type Club } from './club'
 import { create as createStructure } from './club-structure'
-import { addMembership, createGroup } from './groups'
+import { addMembership, createGroup, signedInStaff } from './groups'
 import { memberAccount } from './attendance'
 import { uniqueAddress } from './messaging'
 import { updateClubSettings } from './members'
@@ -18,6 +19,8 @@ export type BulkPreview = {
     number
   >
   items?: Record<'toInvite' | 'invited' | 'joined' | 'noEmail' | 'noBirthDate' | 'belowAge' | 'sharedEmail', BulkItem[]>
+  /** The invitation e-mail preview (#1899); `from` is the club's sender address, the only `@` of the answer. */
+  email?: Record<string, string | null>
   code?: string
 }
 export type BulkSend = {
@@ -136,4 +139,50 @@ export async function bulkFamilies(request: APIRequestContext, club: Club, label
 /** The person ids of a category, sorted, for an order-free comparison. */
 export function idsOf(items: readonly BulkItem[] | undefined): string[] {
   return (items ?? []).map((item) => item.personId).sort()
+}
+
+export type SummaryRow = {
+  groupId: string
+  groupName: string
+  sectionId: string
+  sectionName: string | null
+  families: number
+  joined: number
+  invited: number
+  notInvited: number
+  noEmail: number
+}
+
+/** `GET /api/people/invitations/summary` as the token's user (#1847). */
+export function familiesSummary(request: APIRequestContext, token: string, query = '') {
+  return call<{ items?: SummaryRow[]; total?: number; page?: number; totalPages?: number; code?: string }>(
+    request,
+    'GET',
+    `/api/people/invitations/summary${query ? `?${query}` : ''}`,
+    token,
+  )
+}
+
+export type SignedInStaff = { personId: string; userId: string; email: string; token: string }
+
+/** The coach of Orliki and the coordinator of the section of `bulkFamilies`, signed in (#1847). */
+export async function bulkStaff(
+  request: APIRequestContext,
+  club: Club,
+  families: Pick<BulkFamilies, 'section' | 'orliki'>,
+): Promise<{ coach: SignedInStaff; coordinator: SignedInStaff }> {
+  const coach = await signedInStaff(request, club, { firstName: 'Tomasz', lastName: 'Trener', role: 'coach' })
+  await addMembership(request, club.adminToken, {
+    groupId: families.orliki,
+    personId: coach.personId,
+    role: 'coach',
+    validFrom: addDays(calendarDate(), -30),
+  })
+  const coordinator = await signedInStaff(request, club, {
+    firstName: 'Agnieszka',
+    lastName: 'Koordynator',
+    role: 'coordinator',
+    sectionId: families.section,
+  })
+  return { coach, coordinator }
 }

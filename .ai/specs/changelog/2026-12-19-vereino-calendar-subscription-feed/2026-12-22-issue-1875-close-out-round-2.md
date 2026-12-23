@@ -1,0 +1,1 @@
+| 2026-12-22 | Close-out round 2 (#1875): `Status: In progress` (phase 1 merged in PR #1829, phase 2 in PR #1855); AC-CF02 … AC-CF08 ticked with their integration tests; AC-CF01 stays open for the manual staging check TEST-CF08, and the two generic criteria stay open with the exit gate. |
