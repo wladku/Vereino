@@ -19,6 +19,8 @@ export type BulkPreview = {
     number
   >
   items?: Record<'toInvite' | 'invited' | 'joined' | 'noEmail' | 'noBirthDate' | 'belowAge' | 'sharedEmail', BulkItem[]>
+  /** Guardians IL-D03 leaves to the administrator, without an account yet (#1902). */
+  heldForAdministrator?: number
   code?: string
 }
 export type BulkSend = {

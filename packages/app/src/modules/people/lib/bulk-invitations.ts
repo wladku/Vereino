@@ -230,3 +230,13 @@ export function bulkReach(scope: Scope): ShareReach {
   ].sort()
   return sectionIds.length === 0 ? { kind: 'none' } : { kind: 'families', groupIds: [], sectionIds }
 }
+
+/**
+ * How many guardians of a coordinator's selection IL-D03 left to the club administrator and still wait for an
+ * invitation (#1902, finding M6 of the E53/E54 walkthrough): those without an account (`userId` null), each once. A
+ * number only — the coordinator never learns who or why. IL-D03 itself is unchanged: the caller passes exactly the
+ * guardians `shareActingRole` refused.
+ */
+export function heldForAdministratorCount(heldBack: readonly { id: string; userId?: string | null }[]): number {
+  return new Set(heldBack.filter((guardian) => !guardian.userId).map((guardian) => guardian.id)).size
+}

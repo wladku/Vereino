@@ -124,6 +124,8 @@ test('TEST-FI06 the administrator, the coach and the coordinator see the joined 
     const names = sheet.getByTestId('club-invitations-bulk-names')
     for (const guardian of [anna, ewa]) await expect(names).toContainText(`${guardian.firstName} ${guardian.lastName}`)
     await expect(names).not.toContainText(bogdan.lastName)
+    // Every family of the section is in the coordinator's reach: no line about the club office (hidden at zero, #1902).
+    await expect(sheet.getByTestId('club-invitations-bulk-held')).toHaveCount(0)
     await expectNoPageOverflow(page, 375)
     await page.screenshot({ path: testInfo.outputPath('fi06-coordinator-sheet-375.png'), fullPage: true })
     await sheet.getByTestId('club-invitations-bulk-send').click()

@@ -1259,6 +1259,7 @@
   "people.invitations.bulk.phone.description": "Każdy opiekun z listy dostanie e-mail z zaproszeniem od klubu. Opiekuna, którego dziecko jest też w innej sekcji albo który pełni funkcję w klubie, zaprasza biuro klubu.",
   "people.invitations.bulk.phone.section": "Sekcja",
   "people.invitations.bulk.phone.allSections": "Wszystkie moje sekcje",
+  "people.invitations.bulk.phone.heldForAdministrator": "Rodziny, które zaprasza biuro klubu: {count}",
   "people.invitations.bulk.phone.empty": "W tej sekcji nie ma kogo zaprosić.",
   "people.invitations.bulk.phone.close": "Zamknij",
   "people.invitations.summary.title": "Dołączone rodziny",

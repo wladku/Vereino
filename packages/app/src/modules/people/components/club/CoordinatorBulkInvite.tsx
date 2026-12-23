@@ -5,7 +5,8 @@
 // under IL-D03, as the server plans them (`GET /api/people/invitations/bulk`) — and **Send**, which sends them in chunks
 // (`sendBulkInvitations`). Shown only after the feature check grants `people.invitations.bulk`, so a coach or a member
 // never reads the plan (no 403 reaches react-query). Full-height sheet at 375 px; Send is the last focusable; Escape
-// closes; the progress is announced politely and the result takes the focus.
+// closes; the progress is announced politely and the result takes the focus. Below the counts one line names how many
+// families of the selection IL-D03 leaves to the club office (a number only, hidden at zero; #1902).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -34,6 +35,8 @@ type Preview = {
     sharedEmail: number
   }
   items: { toInvite: Item[] }
+  /** Guardians IL-D03 leaves to the administrator, without an account yet (#1902); absent from an older server. */
+  heldForAdministrator?: number
 }
 
 type SendState =
@@ -120,6 +123,7 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
   }
 
   const counts = preview.data?.counts
+  const held = preview.data?.heldForAdministrator ?? 0
   const countRows = counts
     ? [
         { key: 'toInvite', label: t('people.invitations.bulk.tabs.toInvite'), value: counts.toInvite },
@@ -212,6 +216,11 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
                     </div>
                   ))}
                 </dl>
+                {held > 0 ? (
+                  <p className="text-muted-foreground text-sm" data-testid="club-invitations-bulk-held">
+                    {t('people.invitations.bulk.phone.heldForAdministrator', { count: held })}
+                  </p>
+                ) : null}
                 {toInvite.length === 0 ? (
                   <p className="text-muted-foreground text-sm" data-testid="club-invitations-bulk-empty">
                     {t('people.invitations.bulk.phone.empty')}

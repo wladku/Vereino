@@ -12,6 +12,7 @@ import {
   childrenOf,
   chunkIds,
   compareGuardians,
+  heldForAdministratorCount,
   normalizedLogin,
   selectionKind,
   type BulkGuardian,
@@ -233,5 +234,16 @@ describe('bulkReach', () => {
     expect(bulkReach([{ kind: 'coach', ids: ['g1'] }])).toEqual({ kind: 'none' })
     expect(bulkReach([{ kind: 'self_user' }])).toEqual({ kind: 'none' })
     expect(bulkReach([{ kind: 'coordinator', ids: [] }])).toEqual({ kind: 'none' })
+  })
+})
+
+describe('heldForAdministratorCount', () => {
+  it('counts each held-back guardian without an account once (#1902)', () => {
+    expect(
+      heldForAdministratorCount([{ id: 'a' }, { id: 'b', userId: null }, { id: 'a' }, { id: 'c', userId: 'user-c' }]),
+    ).toBe(2)
+  })
+  it('is zero when nobody was held back', () => {
+    expect(heldForAdministratorCount([])).toBe(0)
   })
 })
