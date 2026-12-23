@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   UPCOMING_SESSIONS,
+  groupSeriesPlaceIds,
   publicScheduleBlock,
   publicSession,
   seriesDailySpan,
@@ -170,5 +171,29 @@ describe('publicScheduleBlock', () => {
     expect(block?.groups.map((item) => item.groupId)).toEqual(['g1'])
     expect(block?.groups[0].series).toEqual([])
     expect(publicScheduleBlock(['g2'], [series({})], [], places, ZONE)).toBeNull()
+  })
+})
+
+describe('groupSeriesPlaceIds (#1891)', () => {
+  it("lists each group's series places once, in page order, leaving out groups without a place", () => {
+    const rows = [
+      series({ id: 'a1', groupId: 'g2', defaultPlaceId: 'hall' }),
+      series({ id: 'a2', groupId: 'g1', defaultPlaceId: 'pool' }),
+      series({ id: 'a3', groupId: 'g1', defaultPlaceId: 'hall' }),
+      series({ id: 'a4', groupId: 'g1', defaultPlaceId: 'pool' }),
+      series({ id: 'a5', groupId: 'g3', defaultPlaceId: null }),
+    ]
+    expect(groupSeriesPlaceIds(['g1', 'g2', 'g3', 'g4'], rows)).toEqual([
+      { groupId: 'g1', placeIds: ['pool', 'hall'] },
+      { groupId: 'g2', placeIds: ['hall'] },
+    ])
+  })
+
+  it('skips a series the schedule block does not list (no weekdays)', () => {
+    const rows = [
+      series({ id: 'a1', recurrenceRule: null, defaultPlaceId: 'pool' }),
+      series({ id: 'a2', recurrenceRule: 'not a rule', defaultPlaceId: 'hall' }),
+    ]
+    expect(groupSeriesPlaceIds(['g1'], rows)).toEqual([])
   })
 })
