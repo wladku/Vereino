@@ -125,7 +125,7 @@ function PersonDeclaration({
           <span className="font-semibold">{fullName(person)}</span>
           {/* Match call-up (#1927, REQ-SQ02): the own child's status once a squad was sent; none while cancelled. */}
           {!cancelled && typeof person.calledUp === 'boolean' ? (
-            <span data-testid="club-session-called-up" data-called-up={person.calledUp ? 'true' : 'false'}>
+            <span data-testid="club-session-call-up-status" data-called-up={person.calledUp ? 'true' : 'false'}>
               <StatusTag status={person.calledUp ? 'success' : 'neutral'}>
                 {t(person.calledUp ? 'activities.club.squad.calledUp' : 'activities.club.squad.notCalledUp')}
               </StatusTag>
