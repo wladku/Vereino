@@ -5,7 +5,9 @@
 // under IL-D03, as the server plans them (`GET /api/people/invitations/bulk`) — and **Send**, which sends them in chunks
 // (`sendBulkInvitations`). Shown only after the feature check grants `people.invitations.bulk`, so a coach or a member
 // never reads the plan (no 403 reaches react-query). Full-height sheet at 375 px; Send is the last focusable; Escape
-// closes; the progress is announced politely and the result takes the focus.
+// closes; the progress is announced politely and the result takes the focus. With nobody to invite, the sheet names the
+// reason its plan and the counter rows support (no participants, the club office's families, joined, invited) with one
+// next step, or says that the reason is not known (#1900).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -18,23 +20,47 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useClubVocabularyT, useGrantedFeatures } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import type { FamiliesJoinedRow } from '../../lib/families-joined'
+import {
+  bulkEmptyReason,
+  familiesInSelection,
+  type BulkEmptyReason,
+  type BulkPlanCounts,
+} from '../../lib/invitation-empty-reasons'
 import { sendBulkInvitations, type BulkSendFailure } from '../bulk-invitation-send'
 import { FAMILIES_SUMMARY_QUERY_KEY } from './FamiliesJoinedCard'
 
 type Item = { personId: string; displayName: string; children: { firstName: string; groupName: string }[] }
 type Preview = {
-  counts: {
-    toInvite: number
-    invited: number
-    joined: number
-    blocked: number
-    noEmail: number
-    noBirthDate: number
-    belowAge: number
-    sharedEmail: number
-  }
+  counts: BulkPlanCounts
   items: { toInvite: Item[] }
 }
+
+const EMPTY_TEXTS = {
+  no_participants: {
+    title: 'people.invitations.bulk.phone.emptyReason.noParticipants',
+    next: 'people.invitations.bulk.phone.emptyReason.noParticipantsNext',
+  },
+  needs_office: {
+    title: 'people.invitations.bulk.phone.emptyReason.needsOffice',
+    next: 'people.invitations.bulk.phone.emptyReason.needsOfficeNext',
+  },
+  all_joined: {
+    title: 'people.invitations.bulk.phone.emptyReason.allJoined',
+    next: 'people.invitations.bulk.phone.emptyReason.allJoinedNext',
+  },
+  all_invited: {
+    title: 'people.invitations.bulk.phone.emptyReason.allInvited',
+    next: 'people.invitations.bulk.phone.emptyReason.allInvitedNext',
+  },
+  invited_or_joined: {
+    title: 'people.invitations.bulk.phone.emptyReason.invitedOrJoined',
+    next: 'people.invitations.bulk.phone.emptyReason.allInvitedNext',
+  },
+  unknown: {
+    title: 'people.invitations.bulk.phone.emptyReason.unknown',
+    next: 'people.invitations.bulk.phone.emptyReason.unknownNext',
+  },
+} as const satisfies Record<BulkEmptyReason, { title: string; next: string }>
 
 type SendState =
   | { phase: 'idle' }
@@ -62,14 +88,14 @@ export function CoordinatorBulkInvite({
   rows,
 }: {
   groupId: string | null
-  rows: readonly FamiliesJoinedRow[]
+  rows: readonly FamiliesJoinedRow[] | null
 }) {
   const grants = useGrantedFeatures(BULK_FEATURES, apiCall)
   if (!grants['people.invitations.bulk']) return null
   return <BulkInvite groupId={groupId} rows={rows} />
 }
 
-function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly FamiliesJoinedRow[] }) {
+function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly FamiliesJoinedRow[] | null }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const queryClient = useQueryClient()
   const [open, setOpen] = React.useState(false)
@@ -77,7 +103,7 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
   const [send, setSend] = React.useState<SendState>({ phase: 'idle' })
   const resultRef = React.useRef<HTMLDivElement>(null)
   const selection = selectionOf(groupId, sectionId)
-  const sections = sectionsOf(rows)
+  const sections = sectionsOf(rows ?? [])
 
   const preview = useQuery({
     queryKey: ['people-invitations-bulk-phone', selection],
@@ -120,6 +146,7 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
   }
 
   const counts = preview.data?.counts
+  const emptyReason = counts ? bulkEmptyReason(counts, familiesInSelection(rows, selection)) : null
   const countRows = counts
     ? [
         { key: 'toInvite', label: t('people.invitations.bulk.tabs.toInvite'), value: counts.toInvite },
@@ -212,10 +239,15 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
                     </div>
                   ))}
                 </dl>
-                {toInvite.length === 0 ? (
-                  <p className="text-muted-foreground text-sm" data-testid="club-invitations-bulk-empty">
-                    {t('people.invitations.bulk.phone.empty')}
-                  </p>
+                {emptyReason ? (
+                  <div
+                    className="flex flex-col gap-1 text-sm"
+                    data-testid="club-invitations-bulk-empty"
+                    data-reason={emptyReason}
+                  >
+                    <p className="font-medium">{t(EMPTY_TEXTS[emptyReason].title)}</p>
+                    <p className="text-muted-foreground">{t(EMPTY_TEXTS[emptyReason].next)}</p>
+                  </div>
                 ) : (
                   <ul className="flex flex-col gap-1 text-sm" data-testid="club-invitations-bulk-names">
                     {toInvite.map((item) => (
