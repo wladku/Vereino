@@ -383,13 +383,17 @@ test('every key-store rule names its problem', () => {
 test('the operator sender must be a bare address while the instance Resend key sends (#1930)', () => {
   const resend = { RESEND_API_KEY: 're_secret_key' }
   assert.equal(operatorSenderProblem({}), null)
-  assert.equal(operatorSenderProblem({ NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.vereino.org>' }), null)
-  assert.equal(operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' noreply@mail.vereino.org ' }), null)
-  assert.equal(operatorSenderProblem({ ...resend, ADMIN_EMAIL: 'ops@vereino.org' }), null)
-  const named = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.vereino.org>' })
+  assert.equal(operatorSenderProblem({ NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.example.org>' }), null)
+  assert.equal(operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' noreply@mail.example.org ' }), null)
+  assert.equal(operatorSenderProblem({ ...resend, ADMIN_EMAIL: 'ops@example.org' }), null)
+  const named = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.example.org>' })
   assert.match(String(named), /^NOTIFICATIONS_EMAIL_FROM is not a bare e-mail address/)
   assert.doesNotMatch(String(named), /noreply@|re_secret_key/)
-  const fallback = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' ', EMAIL_FROM: 'Vereino <x@y.org>' })
+  const fallback = operatorSenderProblem({
+    ...resend,
+    NOTIFICATIONS_EMAIL_FROM: ' ',
+    EMAIL_FROM: 'Vereino <x@example.org>',
+  })
   assert.match(String(fallback), /^EMAIL_FROM is not a bare e-mail address/)
   assert.match(
     String(operatorSenderProblem(resend)),

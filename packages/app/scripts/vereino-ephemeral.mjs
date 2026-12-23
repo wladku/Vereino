@@ -40,7 +40,7 @@ export const PORT_RANGE_SIZE = 999
 export const RESERVED_PORTS = new Set([5060, 5061])
 // Accounts seeded by `yarn initialize` for tests; the passwords are pinned below (test-only). Since Open Mercato 0.11.0
 // `initialize` checks a pinned password against the password policy (12 characters here, see below; #1930).
-export const SEEDED_ADMIN = { email: 'admin@acme.com', password: 'qa-admin-secret' }
+export const SEEDED_ADMIN = { email: 'admin@acme.com', password: 'qa-placeholder-admin' }
 export const POSTGRES_INIT_SQL = [
   'CREATE EXTENSION IF NOT EXISTS vector;',
   'CREATE EXTENSION IF NOT EXISTS pgcrypto;',

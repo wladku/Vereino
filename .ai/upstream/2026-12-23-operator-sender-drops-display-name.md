@@ -32,7 +32,7 @@ follow-up #1932 or with this change upstream.
 **Is your feature request related to a problem?**
 Since 0.11.0 an instance-key Resend send always uses the operator sender and drops the caller's `from`. Multi-tenant
 apps that send for several organizations from one operator address put the organization's name in the display name
-(`"Club A via App" <noreply@mail.app.org>`); that name is now lost, and a display name in `NOTIFICATIONS_EMAIL_FROM`
+(`"Club A via App" <noreply@mail.example.org>`); that name is now lost, and a display name in `NOTIFICATIONS_EMAIL_FROM`
 itself fails validation.
 
 **Describe the solution you'd like**

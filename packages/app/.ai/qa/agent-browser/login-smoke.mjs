@@ -15,7 +15,7 @@ import path from 'node:path'
 const baseUrl = process.env.BASE_URL ?? 'http://127.0.0.1:5001'
 const bin = process.env.AGENT_BROWSER_BIN ?? 'agent-browser'
 const email = process.env.SMOKE_EMAIL ?? 'admin@acme.com'
-const password = process.env.SMOKE_PASSWORD ?? 'qa-admin-secret'
+const password = process.env.SMOKE_PASSWORD ?? 'qa-placeholder-admin'
 const screenshotDir = path.resolve(process.env.SCREENSHOT_DIR ?? '.ai/qa/test-results/agent-browser')
 const session = `qa-login-smoke-${String(process.pid)}`
 // agent-browser's own default (25 000 ms) is too short for the first sign-in after a cold start of a production

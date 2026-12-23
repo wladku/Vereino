@@ -56,7 +56,7 @@
   0.11.0 `auth` module adds its own `ConsentEvent`; entity ids and the query index resolve classes by bare name, so
   `yarn initialize` failed with `Ambiguous query-index entity metadata: auth:consent_event`. The deploy's
   `foundation encryption-keys sync-maps` adds the renamed map to every tenant; no migration.
-- Integration harness: the seeded admin password is now `qa-admin-secret` (0.11.0 `initialize` checks a pinned
+- Integration harness: the seeded admin password is now `qa-placeholder-admin` (0.11.0 `initialize` checks a pinned
   password against the policy, minimum 12 here); `login-smoke.mjs` default follows.
 - `@vereino/ui` `PlatformA11yRepairs`: dropped the search box name, breadcrumb page role and `LookupSelect` selection
   repairs (fixed upstream: `SearchInput` names itself, `BreadcrumbPage` carries sr-only text, the selection button is
@@ -151,7 +151,7 @@ Resolution:
 
 ## Operator steps for the deploy
 
-1. Set `NOTIFICATIONS_EMAIL_FROM` to the bare `noreply@mail.vereino.org` before the deploy (every e-mail fails
+1. Set `NOTIFICATIONS_EMAIL_FROM` to the bare operator address of `docs/ops/email.md` step 3 before the deploy (every e-mail fails
    otherwise; the app warns at start).
 2. The predeploy runs the 0.11.0 platform migrations (`auth` consent ledger and anonymization, `attachments` privacy
    clean-up, `audit_logs` stripped-at, `query_index` compact search tokens) and `foundation encryption-keys sync-maps`,
