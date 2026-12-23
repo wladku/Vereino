@@ -43,3 +43,15 @@
 
 - Merge only after #1921. Once it is on `main`, the PR's base moves to `main`; merge `main` into the branch if GitHub
   shows a conflict (squash of #1921), and rerun TEST-FI08.
+
+## Main merge after #1921 (2026-12-23, om-auto-fix-pr)
+
+- Trigger: #1921 was squash-merged into `main` and the PR was retargeted to `main`; GitHub showed a conflict.
+- Merged `origin/main` (cbb486147) into the branch on a detached head of the PR branch; no rebase or force-push.
+- Conflicts: `CoordinatorBulkInvite.tsx` (header comment, `bulkEmptyReason` call) and `TEST-FI08…spec.ts` (header
+  comment, the "Trampkarze" setup and the phone check). Each hunk was main's squashed #1921 text against this PR's
+  additions on top of it; resolved as main plus this PR's `held_by_office` changes. `git diff origin/main` afterwards
+  shows exactly the PR's own eight files.
+- `yarn test:integration:vereino --filter TEST-FI08` — 1 passed (1.7 min).
+- `yarn verify` — all 28 steps passed.
+- PR body: the stacked note now says the PR targets `main` after #1921's squash merge.
