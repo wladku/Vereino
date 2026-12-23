@@ -2,8 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { bulkFamilies, bulkStaff, previewBulk, sendBulk } from '../_fixtures/bulk-invitations'
-import { createClub } from '../_fixtures/club'
+import { calendarDate, createClub } from '../_fixtures/club'
 import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
+import { addMembership, createGroup } from '../_fixtures/groups'
 import { uiText } from '../_fixtures/ui-text'
 
 // Family invitations after the import spec phase 2 (#1847; REQ-FI03, REQ-FI04, J-FI02, J-FI03, AC-FI04, AC-FI05):
@@ -13,7 +14,9 @@ import { uiText } from '../_fixtures/ui-text'
 // the counter card (Joined 1, Invited 1, Not invited 0, No e-mail 1) on `/club/invitations`, in pl and en, light and
 // dark, without the coordinator's button. The coordinator of the section opens **Invite families (2)**, sees Anna and
 // Ewa in the bottom sheet and sends: "Invited: 2". No 403/404 reaches the browser on these pages, nor on Today for a
-// guardian (ISSUE-483 rule), and the console stays clean.
+// guardian (ISSUE-483 rule), and the console stays clean. #1900: an empty list names its reason with one next step and
+// no name or number — the coach's new group "Skrzaty" without participants ("no families", pl and en), and the
+// coordinator's sheet after sending, where only the club office's families are left ("needs office").
 test.describe.configure({ timeout: 420_000 })
 
 async function setLocale(page: Page, locale: 'en' | 'pl') {
@@ -69,6 +72,19 @@ test('TEST-FI06 the administrator, the coach and the coordinator see the joined 
     await page.waitForURL(new RegExp(`/backend/people/invitations\\?groupId=${families.orliki}`))
     await expect(page.getByTestId('people-bulk-count-toInvite')).toHaveText('1')
 
+    // #1900: the coach also coaches "Skrzaty", a group of the section without participants yet.
+    const skrzaty = await createGroup(request, club.adminToken, {
+      sectionId: families.section,
+      name: 'Skrzaty',
+      kind: 'team',
+    })
+    await addMembership(request, club.adminToken, {
+      groupId: skrzaty,
+      personId: coach.personId,
+      role: 'coach',
+      validFrom: calendarDate(),
+    })
+
     // The coach of Orliki on the phone: the group page's subtitle and the counter card, pl and en.
     await switchBrowserUser(page, request, club, coach.userId, coach.email)
     await page.setViewportSize({ width: 375, height: 812 })
@@ -97,7 +113,19 @@ test('TEST-FI06 the administrator, the coach and the coordinator see the joined 
       await expect(page.getByTestId('club-invitations-family').filter({ hasText: 'Bielski' })).toBeVisible()
       await expect(page.getByTestId('club-invitations-bulk-open')).toHaveCount(0)
       await page.screenshot({ path: testInfo.outputPath(`fi06-coach-${locale}-375.png`), fullPage: true })
+
+      // #1900: Skrzaty's counter says why it is empty and what happens next, nothing else.
+      await page.goto(`/club/invitations?groupId=${skrzaty}`)
+      const empty = page.getByTestId('club-invitations-summary-empty')
+      await expect(empty).toHaveAttribute('data-reason', 'no_families')
+      // Like the counter checks above, the texts match either locale: the second pass may still render pl.
+      const [reason, next] = [empty.locator('p').first(), empty.locator('p').last()]
+      await expect(reason).toHaveText(uiText('people.invitations.summary.emptyReason.noFamilies', { exact: true }))
+      await expect(next).toHaveText(uiText('people.invitations.summary.emptyReason.noFamiliesNext', { exact: true }))
+      await expectNoPageOverflow(page, 375)
+      await page.screenshot({ path: testInfo.outputPath(`fi06-coach-empty-${locale}-375.png`), fullPage: true })
     }
+    await page.goto(`/club/invitations?groupId=${families.orliki}`)
     await prepareForAccessibilityScan(page)
     const violations = await scanInColorSchemes(
       page,
@@ -130,7 +158,14 @@ test('TEST-FI06 the administrator, the coach and the coordinator see the joined 
     const result = sheet.getByTestId('club-invitations-bulk-result')
     await expect(result).toContainText(uiText('people.invitations.bulk.result', { params: { invited: 2, failed: 0 } }))
     await expect(result).toBeFocused()
-    await expect(sheet.getByTestId('club-invitations-bulk-empty')).toBeVisible()
+    // #1900: Cezary (no e-mail), Dorota (no birth date) and Zenon (shared e-mail) are left: the club office's families.
+    const sheetEmpty = sheet.getByTestId('club-invitations-bulk-empty')
+    await expect(sheetEmpty).toHaveAttribute('data-reason', 'needs_office')
+    await expect(sheetEmpty).toContainText(uiText('people.invitations.bulk.phone.emptyReason.needsOffice'))
+    for (const guardian of [families.noEmail, families.sharedEmail]) {
+      await expect(sheetEmpty).not.toContainText(guardian.lastName)
+    }
+    await page.screenshot({ path: testInfo.outputPath('fi06-coordinator-sheet-empty-375.png'), fullPage: true })
     await page.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
     // Bartek's and Ela's families are now invited (Ala's has joined through Jan already).
