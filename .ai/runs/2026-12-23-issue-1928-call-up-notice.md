@@ -15,6 +15,8 @@
 
 ## Decisions
 
+- No lesson: the module-boundary rule (no value import of another module, tests included) is already enforced by lint and documented.
+
 - Push entries registered with `asValue` (the seam's documented alternative) rather than `registerPushAllowListEntry`: `web_push` already reads `activities`, and no business module imports `web_push`; the unit test keeps the boot-time validity check.
 - Guardians are those active on the session's date (the read rule of the squad status), not today.
 - The acting coach is not excluded (REQ-SQ05 names guardians and the player); a coach who is also a guardian gets their child's notice.
@@ -22,7 +24,13 @@
 
 ## Results
 
-See the PR body for the commands and their results.
+- `npx jest src/modules/activities/lib/__tests__/squads.test.ts` → 21 passed.
+- `yarn test:integration:vereino --filter TEST-SQ06` → `1 passed (2.2m)`; rerun on the final commit, passed.
+- `yarn verify` → first run failed at `lint`:
+  `squads.test.ts 2:60 error Dependencies with kind "value" to elements of type "vereino-module" … moduleId="web_push" are not allowed … boundaries/dependencies` and two `@typescript-eslint/no-unnecessary-type-assertion` in `lib/squads.ts`.
+  Fixed: the entries are checked at compile time with `satisfies readonly RegisteredAllowListEntry[]` (a type import), and the test checks the invariants itself (category, catalogue key, placeholders ⊆ params, no personal params, token form). The resumed run failed at `build`:
+  `src/modules/activities/lib/squads.ts(114,3): error TS2322: Type '{ personId: string; type: string; }[]' is not assignable to type 'SquadNotice[]'` (removing the casts widened the literal); fixed with typed map callbacks. Full `yarn verify` → all 28 steps passed.
+- `yarn guard` → no blocking findings.
 
 ## Open problems / next steps
 
