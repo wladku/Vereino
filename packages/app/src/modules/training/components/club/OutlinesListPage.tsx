@@ -11,6 +11,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
+import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primitives/segmented-control'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import { OUTLINE_PARTS, type OutlinePart } from '../../lib/outline'
@@ -170,23 +171,23 @@ function Outlines() {
           </Button>
         </div>
       </div>
-      <div role="group" aria-label={t('training.list.views')} className="flex flex-wrap gap-2">
+      {/* A segmented control, not filled buttons: "New outline" stays the only filled button on the page (#1911). */}
+      <SegmentedControl
+        value={filters.view}
+        onValueChange={(value: string) => {
+          const view = VIEWS.find((entry) => entry === value)
+          if (view) setFilters((current) => ({ ...current, view }))
+        }}
+        aria-label={t('training.list.views')}
+        className="h-auto max-w-full"
+        data-testid="training-views"
+      >
         {VIEWS.map((view) => (
-          <Button
-            key={view}
-            type="button"
-            className="min-h-11"
-            variant={filters.view === view ? 'default' : 'outline'}
-            aria-pressed={filters.view === view}
-            onClick={() => {
-              setFilters((current) => ({ ...current, view }))
-            }}
-            data-testid={`training-view-${view}`}
-          >
+          <SegmentedControlItem key={view} value={view} className="h-11 px-4" data-testid={`training-view-${view}`}>
             {t(`training.list.view.${view}`)}
-          </Button>
+          </SegmentedControlItem>
         ))}
-      </div>
+      </SegmentedControl>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-search`}>{t('training.list.search')}</Label>
