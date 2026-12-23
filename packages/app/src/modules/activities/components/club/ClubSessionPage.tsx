@@ -117,14 +117,20 @@ function PersonDeclaration({
   const t = useVocabularyT(useT())
   const state = declarationState(entry.declarationKind, person.declaration)
   const pending = person.declaration?.declarationStatus === 'pending_guardian'
+  // #1909: nobody is "Expected" at a session that will not take place; each person carries a neutral "Cancelled".
+  const cancelled = entry.occurrence.status === 'cancelled'
   return (
     <li className="bg-card flex flex-col gap-3 rounded-lg border p-4" data-testid="club-session-person">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{fullName(person)}</span>
-        <span data-testid="club-session-declaration">
-          <StatusTag status={badgeVariant(state.tone)}>
-            {declarationLabel(t, entry.declarationKind, person.declaration)}
-          </StatusTag>
+        <span data-testid="club-session-declaration" data-cancelled={cancelled ? 'true' : undefined}>
+          {cancelled ? (
+            <StatusTag status="neutral">{t('activities.occurrences.status.cancelled')}</StatusTag>
+          ) : (
+            <StatusTag status={badgeVariant(state.tone)}>
+              {declarationLabel(t, entry.declarationKind, person.declaration)}
+            </StatusTag>
+          )}
         </span>
       </div>
       {person.guardianOnly ? (
@@ -460,7 +466,12 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
         />
         <div className="flex flex-wrap gap-2">
-          <StatusTag status="neutral">{t(`activities.club.kind.${entry.declarationKind}`)}</StatusTag>
+          {/* #1909: how to declare means nothing once the session is cancelled. */}
+          {occurrence.status !== 'cancelled' ? (
+            <span data-testid="club-session-kind">
+              <StatusTag status="neutral">{t(`activities.club.kind.${entry.declarationKind}`)}</StatusTag>
+            </span>
+          ) : null}
           {occurrence.status !== 'planned' ? (
             <StatusTag status={occurrence.status === 'cancelled' ? 'canceled' : 'success'}>
               {t(`activities.occurrences.status.${occurrence.status}`)}

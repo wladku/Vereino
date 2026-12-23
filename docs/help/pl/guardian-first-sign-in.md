@@ -1,0 +1,48 @@
+# Pierwsze logowanie opiekuna
+
+Twoje dziecko trenuje w klubie, który korzysta z Vereino. W Vereino widzisz terminy zajęć dziecka, dajesz trenerowi
+znać, gdy dziecko nie przyjdzie, i czytasz wiadomości klubu. Ta strona zajmie Ci pięć minut.
+
+## 1. Ustaw hasło
+
+Zaproszenie dostajesz na jeden z dwóch sposobów:
+
+- **E-mail** od klubu („KS Victoria zaprasza Cię do Vereino”). Wybierz **Ustaw hasło**. Link w pierwszym e-mailu jest
+  ważny 48 godzin; link wysłany przez klub ponownie albo w przypomnieniu jest ważny 7 dni.
+- **Osobisty link albo kod QR** od trenera. Otwórz go i wybierz **Ustaw hasło**.
+
+Ustaw hasło. Jesteś zalogowany i widzisz stronę **Dziś**.
+
+„To zaproszenie jest już nieważne”? Link został już użyty, wygasł albo zastąpił go nowszy. Poproś trenera lub biuro
+klubu o nowy link.
+
+## 2. Następnym razem: zaloguj się
+
+Otwórz adres klubu (poda go trener albo e-mail) i zaloguj się e-mailem i hasłem. W telefonie dodaj stronę do ekranu
+głównego: Vereino otwiera się wtedy jak aplikacja. Nie pamiętasz hasła? Użyj **Nie pamiętasz hasła?** na stronie
+logowania.
+
+## 3. Zobacz terminy dziecka
+
+**Dziś** pokazuje terminy dziecka dziś i jutro, z godziną i miejscem; **Kalendarz** pokazuje wszystkie. Gdy w klubie
+masz więcej niż jedno dziecko, przełącznik **Pokaż:** u góry wybiera dziecko.
+
+Jeśli klub prosi o deklarację przed terminem, odpowiedz w terminie **Będzie** albo **Nie będzie**.
+
+## 4. Zgłoś nieobecność
+
+- Jeden termin: w terminie wybierz **Zgłoś nieobecność**, potem **Zgłoś**.
+- Kilka dni (choroba, wyjazd): na stronie **Dziś** dotknij imienia dziecka; na stronie dziecka, w części
+  **Nieobecności**, wybierz **Zgłoś nieobecność**. Wybierz **Od – do** (albo **Do odwołania**), daty i **Przyczynę**,
+  potem **Zgłoś**. Zgłoszenie obejmuje każdy termin w tych dniach.
+
+Trener widzi nieobecność na liście obecności. Nie wpisuj w notatce szczegółów medycznych. Plany się zmieniły? Otwórz
+zgłoszenie na stronie dziecka i wybierz **Wycofaj zgłoszenie**.
+
+## 5. Inne miejsca w menu
+
+- **Wiadomości**: komunikaty klubu; **Napisz do trenera** wysyła wiadomość do wybranych osób z kadry.
+- **Płatności**: składki klubu i sposób ich opłacenia, jeśli klub pobiera składki przez Vereino.
+- **Profil**: Twoje dane, hasło i kalendarz w telefonie.
+
+[Powrót do spisu](README.md) · [English version](../en/guardian-first-sign-in.md)

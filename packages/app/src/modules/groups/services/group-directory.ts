@@ -4,7 +4,7 @@
 // tournament's invited teams; #31), and a group's level name and age category with its upper age bound (#1632, #1648). Callers have
 // already authorized the records that carry these ids.
 import type { EntityManager } from '@mikro-orm/postgresql'
-import type { CalendarDate } from '@vereino/core'
+import { normalizeTeamName, type CalendarDate } from '@vereino/core'
 import { AgeCategoryRange, ExternalTeam, Group, GroupMembership, Season } from '../data/entities'
 import {
   GROUP_DIRECTORY_FIELDS,
@@ -23,6 +23,8 @@ export type RosterEntry = { personId: string; role: MembershipRole }
 
 /** An external team: its name and the club it plays for (club events spec REQ-T04: the visiting teams of a part). */
 export type ExternalTeamDirectoryEntry = { id: string; name: string; clubName?: string | null }
+/** An external team found by name: its id, its name as stored and that name's normalized form. */
+export type ExternalTeamNameMatch = { id: string; name: string; normalizedName: string }
 
 /** A membership of one person as the member calendar reads it (#32): the group, the role and the period. */
 export type MembershipPeriod = {
@@ -110,6 +112,16 @@ export type GroupDirectory = {
     ids: readonly string[],
     em?: EntityManager,
   ): Promise<Map<string, ExternalTeamDirectoryEntry>>
+  /**
+   * The club's live external teams whose name matches one of `names` in `normalizeTeamName` form (letter case,
+   * diacritics, punctuation and spacing ignored; fixture import spec REQ-FI04, #1853), by normalized name. Several
+   * teams with one normalized name give the oldest (`created_at`, then `id`). Ids and names only.
+   */
+  findExternalTeamsByNames(
+    scope: GroupsScope,
+    names: readonly string[],
+    em?: EntityManager,
+  ): Promise<Map<string, ExternalTeamNameMatch>>
   /**
    * The club's age categories among `entryIds` (a group's `ageCategoryEntryId`), by entry id (#1632): each entry's name
    * and the upper bound of its "U" range (`maxAge`, null for an open range or none). An entry of another club or a
@@ -323,6 +335,30 @@ export async function findExternalTeams(
   return new Map(rows.map((row) => [row.id, { id: row.id, name: row.name, clubName: row.clubName ?? null }]))
 }
 
+export async function findExternalTeamsByNames(
+  em: EntityManager,
+  scope: GroupsScope,
+  names: readonly string[],
+): Promise<Map<string, ExternalTeamNameMatch>> {
+  const wanted = new Set(names.map(normalizeTeamName).filter(Boolean))
+  if (wanted.size === 0) return new Map()
+  // The name is not encrypted, but its normalized form has no column: the club's teams are read and matched here
+  // (a club keeps tens of opponents, not thousands).
+  const rows = await em.find(
+    ExternalTeam,
+    { ...scope, deletedAt: null },
+    { fields: ['id', 'name', 'createdAt'], orderBy: { createdAt: 'asc', id: 'asc' } },
+  )
+  const found = new Map<string, ExternalTeamNameMatch>()
+  for (const row of rows) {
+    const normalizedName = normalizeTeamName(row.name)
+    if (wanted.has(normalizedName) && !found.has(normalizedName)) {
+      found.set(normalizedName, { id: row.id, name: row.name, normalizedName })
+    }
+  }
+  return found
+}
+
 export async function ageCategories(
   em: EntityManager,
   scope: GroupsScope,
@@ -350,6 +386,7 @@ export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory
     participantIdsOn: (scope, date, em) => participantIdsOn(em ?? getEm().fork(), scope, date),
     publicGroups: (scope, sectionIds, em) => publicGroups(em ?? getEm().fork(), scope, sectionIds),
     findExternalTeams: (scope, ids, em) => findExternalTeams(em ?? getEm().fork(), scope, ids),
+    findExternalTeamsByNames: (scope, names, em) => findExternalTeamsByNames(em ?? getEm().fork(), scope, names),
     ageCategories: (scope, entryIds, em) => ageCategories(em ?? getEm().fork(), scope, entryIds),
   }
 }

@@ -30,6 +30,15 @@ describe('sessionLiftsTarget', () => {
     expect(sessionLiftsTarget({ occurrence, memberSession: true })).toBe(null)
   })
 
+  it('makes no call on a cancelled session (#1909)', () => {
+    const cancelled = { id: 'occ-1', status: 'cancelled' }
+    expect(sessionLiftsTarget({ occurrence: cancelled, liftsEnabled: true, memberSession: true })).toBe(null)
+    expect(sessionLiftsTarget({ occurrence: cancelled, liftsEnabled: true, staffAs: 'coach' })).toBe(null)
+    expect(
+      sessionLiftsTarget({ occurrence: { id: 'occ-1', status: 'scheduled' }, liftsEnabled: true, memberSession: true }),
+    ).toBe('occ-1')
+  })
+
   it('makes no call without a session', () => {
     expect(sessionLiftsTarget({ liftsEnabled: true, memberSession: true })).toBe(null)
     expect(sessionLiftsTarget({ occurrence: null, liftsEnabled: true, memberSession: true })).toBe(null)

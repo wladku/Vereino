@@ -47,6 +47,7 @@ import {
 import {
   applyClubSettingsPatch,
   clubSettingsRuleProblem,
+  isOrganiserLegalForm,
   isPzpnCertificationLevel,
   type ClubSettingKey,
   type ClubSettingsValues,
@@ -179,6 +180,7 @@ function writeValues(row: ClubSettings, values: ClubSettingsValues): void {
   row.invitationReminderDays = values.invitationReminderDays
   row.applicationInformation = values.applicationInformation
   row.clubVocabulary = values.clubVocabulary
+  row.organiserLegalForm = values.organiserLegalForm
   row.updatedAt = new Date()
 }
 
@@ -223,6 +225,9 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
   }
   if (before.clubVocabulary !== undefined) {
     row.clubVocabulary = isVocabularyId(before.clubVocabulary) ? before.clubVocabulary : null
+  }
+  if (before.organiserLegalForm !== undefined) {
+    row.organiserLegalForm = isOrganiserLegalForm(before.organiserLegalForm) ? before.organiserLegalForm : null
   }
   if (before.publicSlug !== undefined) row.publicSlug = before.publicSlug
   if (before.publicDescription !== undefined) row.publicDescription = before.publicDescription

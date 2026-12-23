@@ -1,7 +1,7 @@
 # Run: E54-S02 — phase 1 of the club start checklist ("Start of the club" widget)
 
 - **Trigger:** cezar `vereino-issue` run, 2026-12-21, cezar task `0776983f-0ec7-4c50-9ecb-7cacf1551cdc` (issue labelled `cezar`).
-- **Issue / spec:** #1843 (epic E54 #1757); spec `.ai/specs/2026-12-19-vereino-club-start-checklist.md`, phase 1.
+- **Issue / spec:** #1843 (epic E54 #1757); spec `.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`, phase 1.
 - **Branch:** `feat/issue-1843-start-of-club-widget` (from `main` `8cf811e24`).
 - **Goal:** the club administrator's `/backend` shows "Start of the club" with the settings, structure, season, groups and club page steps, each with its state and its page link; the route, catalogue and contributors of phase 1 as the spec lists them.
 - **Approval:** Q-CS10 (Ask First: route, widget, `@vereino/core` export, DI tokens) approved by the owner on #1757 (2026-12-21); no migration, table, module, job, event or dependency.

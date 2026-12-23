@@ -714,6 +714,42 @@
     "/api/activities/events/options": {
       "GET": { "probe": "read" }
     },
+    "/api/activities/fixtures/commit": {
+      "POST": [
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "groupId": "$B:group",
+            "ourTeam": "Probe",
+            "matchMinutes": 120,
+            "fixtures": [],
+            "keep": [],
+            "previewHash": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "body": {
+            "groupId": "$A:group",
+            "ourTeam": "Probe",
+            "homePlaceId": "$B:place",
+            "matchMinutes": 120,
+            "fixtures": [],
+            "keep": [],
+            "previewHash": "0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      ]
+    },
+    "/api/activities/fixtures/preview": {
+      "POST": [
+        { "probe": "foreign-ref", "body": { "$multipart": { "groupId": "$B:group", "file": { "$file": "csv" } } } },
+        {
+          "probe": "foreign-ref",
+          "body": { "$multipart": { "groupId": "$A:group", "homePlaceId": "$B:place", "file": { "$file": "csv" } } }
+        }
+      ]
+    },
     "/api/activities/occurrences": {
       "GET": [
         { "probe": "read" },

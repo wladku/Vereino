@@ -966,6 +966,7 @@
   "people.notifications.accountAgeReachedAdmin.titleWithClub": "{club}: Dziecko może dostać konto",
   "people.notifications.accountAgeReachedAdmin.body": "Dziecko osiągnęło klubowy wiek konta i nie ma konta. Otwórz listę.",
   "people.club.nav.clubEvents": "Imprezy klubowe",
+  "people.club.nav.fixtures": "Import terminarza",
   "people.club.nav.outlines": "Konspekty treningów",
   "people.club.nav.invitations": "Zaproszenia",
   "people.club.nav.declarationShare": "Deklaracje obecności w aplikacji",

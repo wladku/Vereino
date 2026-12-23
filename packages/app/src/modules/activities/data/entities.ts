@@ -37,8 +37,10 @@ decorateAppendOnlyEntityBase({ PrimaryKey, Property })
  * `group_id`, `default_place_id`, `default_coach_person_id` and the external teams are scalar ids of `groups`,
  * `club_core` and `people` (no cross-module relation). `generated_until` is the last day the generator filled.
  * `is_away` marks an away trip (club spec glossary *Coach settlement*, #96): the coach units report counts it and the
- * declaration policy of `away_trip` governs it. Fixture and public-schedule fields arrive with their stories (REQ-039,
- * step 9).
+ * declaration policy of `away_trip` governs it. `external_fixture_id` is the fixture key of an imported league match
+ * (fixture import spec DD-FI03, phase 1 #1853): `v1|<date>|<H or A>|<opponent>`, set by `activities.fixtures.import`
+ * for a new or adopted match, replaced when a postponed match is moved, kept when the session is moved by hand, never
+ * set by the event form; unique among the group's live activities (partial unique index).
  */
 @Entity({ tableName: 'activities_activities' })
 @Check({
@@ -52,6 +54,11 @@ decorateAppendOnlyEntityBase({ PrimaryKey, Property })
 @Check({
   name: 'activities_activities_club_event_one_off',
   expression: 'club_event_id IS NULL OR recurrence_rule IS NULL',
+})
+@Index({
+  name: 'activities_activities_fixture_key_unique',
+  expression:
+    'create unique index "activities_activities_fixture_key_unique" on "activities_activities" ("organization_id", "group_id", "external_fixture_id") where external_fixture_id is not null and deleted_at is null',
 })
 @Index({ name: 'activities_activities_org_club_event_idx', properties: ['organizationId', 'clubEventId'] })
 @Index({ name: 'activities_activities_org_group_active_idx', properties: ['organizationId', 'groupId', 'isActive'] })
@@ -76,6 +83,7 @@ export class Activity extends ScopedEntityBase {
     | 'venueAddress'
     | 'szspEventType'
     | 'szspEventSubtype'
+    | 'externalFixtureId'
 
   @Property({ name: 'section_id', type: 'uuid' })
   sectionId!: string
@@ -184,6 +192,10 @@ export class Activity extends ScopedEntityBase {
 
   @Property({ name: 'szsp_event_subtype', type: 'text', nullable: true })
   szspEventSubtype?: string | null
+
+  /** The fixture key of an imported league match (DD-FI03, #1853); null for every other activity. At most 250 characters. */
+  @Property({ name: 'external_fixture_id', type: 'text', nullable: true })
+  externalFixtureId?: string | null
 }
 
 /**

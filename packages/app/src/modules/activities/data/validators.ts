@@ -36,6 +36,15 @@ import {
   POLICY_SCOPES,
   TIMEOUT_DEFAULTS,
 } from '../lib/policy'
+import {
+  FIXTURE_MAX_ROWS,
+  FIXTURE_ROUND_MAX,
+  FIXTURE_TEAM_MAX,
+  FIXTURE_VENUE_MAX,
+  MATCH_MINUTES_DEFAULT,
+  MATCH_MINUTES_MAX,
+  MATCH_MINUTES_MIN,
+} from '../lib/fixture-import'
 import { PUBLIC_NOTES_INPUT_MAX } from '../lib/public-notes'
 import { RESULT_NOTE_MAX, SCORE_MAX } from '../lib/score'
 import { SZSP_CODE_PATTERN, SZSP_EVENT_KINDS } from '../lib/szsp-dictionary'
@@ -896,3 +905,43 @@ export const calendarFeedUpdateSchema = z
   .strict()
 
 export const calendarFeedVersionSchema = z.object({ updatedAt: z.string().min(1) }).strict()
+
+// --- Fixture import (fixture import spec phase 1, #1853; *API, Command, and Error Contracts*) ---
+
+const fixtureTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, { error: 'Expected a HH:MM wall time' })
+
+/** One readable fixture as the preview returned it (the commit classifies it again). */
+export const fixtureRowSchema = z
+  .object({
+    rowNo: z.number().int().min(1).max(1_000_000),
+    date: calendarDateSchema,
+    time: fixtureTimeSchema,
+    home: z.string().trim().min(1).max(FIXTURE_TEAM_MAX),
+    away: z.string().trim().min(1).max(FIXTURE_TEAM_MAX),
+    venue: z.string().trim().max(FIXTURE_VENUE_MAX).nullable().optional(),
+    round: z.string().trim().max(FIXTURE_ROUND_MAX).nullable().optional(),
+  })
+  .strict()
+
+const matchMinutesSchema = z.coerce.number().int().min(MATCH_MINUTES_MIN).max(MATCH_MINUTES_MAX)
+
+/** The form fields of a preview (multipart text fields; empty ones count as not given). */
+export const fixturePreviewFormSchema = z.object({
+  groupId: z.uuid(),
+  ourTeam: z.string().trim().min(1).max(FIXTURE_TEAM_MAX).optional(),
+  homePlaceId: z.uuid().optional(),
+  matchMinutes: matchMinutesSchema.default(MATCH_MINUTES_DEFAULT),
+})
+
+export const fixtureCommitSchema = z
+  .object({
+    groupId: z.uuid(),
+    /** Required by the command: missing answers 422 `fixture_team_unknown`. */
+    ourTeam: z.string().trim().min(1).max(FIXTURE_TEAM_MAX).optional(),
+    homePlaceId: z.uuid().nullable().optional(),
+    matchMinutes: matchMinutesSchema.default(MATCH_MINUTES_DEFAULT),
+    fixtures: z.array(fixtureRowSchema).max(FIXTURE_MAX_ROWS),
+    keep: z.array(z.number().int()).max(FIXTURE_MAX_ROWS),
+    previewHash: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict()

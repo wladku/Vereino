@@ -620,6 +620,23 @@
           "enumItems": [],
           "mappedType": "date"
         },
+        "external_fixture_id": {
+          "name": "external_fixture_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "gathering_minutes_before": {
           "name": "gathering_minutes_before",
           "type": "int",
@@ -979,6 +996,15 @@
         }
       },
       "indexes": [
+        {
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "keyName": "activities_activities_fixture_key_unique",
+          "primary": false,
+          "unique": false,
+          "expression": "create unique index \"activities_activities_fixture_key_unique\" on \"activities_activities\" (\"organization_id\", \"group_id\", \"external_fixture_id\") where external_fixture_id is not null and deleted_at is null"
+        },
         {
           "columnNames": [
             "organization_id",

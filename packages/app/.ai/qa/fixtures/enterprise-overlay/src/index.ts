@@ -12,4 +12,5 @@ export const ENTERPRISE_MODULE_IDS = [
   'host_venue',
   'usage_statistics',
   'operator_crm',
+  'municipality_view',
 ] as const

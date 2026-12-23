@@ -1458,6 +1458,7 @@
   "facilities.reports.owner.partiallyPaid": "{count} partly paid, not in the sum",
   "facilities.nav.badge.waiting": "{count} waiting",
   "facilities.places.nav.clubEvents": "Club events",
+  "facilities.places.nav.fixtures": "Fixture import",
   "facilities.places.nav.outlines": "Training outlines",
   "facilities.places.nav.invitations": "Invitations",
   "facilities.places.nav.declarationShare": "Declarations in Vereino",
