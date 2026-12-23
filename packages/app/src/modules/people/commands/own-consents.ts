@@ -18,7 +18,7 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { ActingRole, GrantKind } from '@vereino/core'
 import { authorizeScoped, trustedScopeOf, type AuthorizeScopedSpec, type TargetLock } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
-import { Person, type ConsentEvent } from '../data/entities'
+import { Person, type PersonConsentEvent } from '../data/entities'
 import { ownConsentsSchema } from '../data/validators'
 import { consentDecisionRole, imageChangeProblem, ownerImageGrantBase } from '../lib/image-consent'
 import {
@@ -66,7 +66,7 @@ export type OwnConsentsResult = {
   /** The `medical` consent was withdrawn and the medical certificate date cleared with it (BR-O1, #682). */
   medicalCleared?: boolean
   /** The consent decisions appended (DD-I07, #871); emitted after the commit. */
-  consentEvents?: ConsentEvent[]
+  consentEvents?: PersonConsentEvent[]
 }
 
 function recordOwnDecisions(
@@ -76,7 +76,7 @@ function recordOwnDecisions(
   decisions: readonly ConsentDecision[],
   actor: string | null,
   note?: string | null,
-): Promise<ConsentEvent[]> {
+): Promise<PersonConsentEvent[]> {
   return recordConsentEvents(em, ctx.container, {
     scope: { tenantId: person.tenantId, organizationId: person.organizationId },
     subjectPersonId: person.id,

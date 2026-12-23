@@ -1,37 +1,29 @@
-// E20-S18 (#497): the accessibility repairs of platform markup name table search boxes by their placeholders, give the
-// breadcrumb's icon page a role and start AppShell link names with their text — and change nothing on a second pass.
-// (The CrudForm label repair went with Open Mercato 0.10.1, #498.)
+// E20-S18 (#497): the accessibility repair of platform markup starts AppShell link names with their text — and changes
+// nothing on a second pass. (The CrudForm label repair went with Open Mercato 0.10.1, #498; the search box, breadcrumb
+// page and LookupSelect selection repairs with 0.11.0, #1930.)
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  BREADCRUMB_PAGE_SELECTOR,
-  LOOKUP_SELECTION_SELECTOR,
-  SEARCH_INPUT_SELECTOR,
   SHELL_LINK_SELECTOR,
   WATCHED_ATTRIBUTES,
   browserObserver,
   browserRepairRoot,
-  labelSearchInput,
   matchLinkName,
-  nameSelectionByContent,
   platformA11yEffect,
   repairPlatformA11y,
-  roleBreadcrumbPage,
   watchPlatformA11y,
 } from '../admin/platform-a11y.ts'
 import { PlatformA11yRepairs } from '../admin/platform-a11y-repairs.tsx'
 
-// A minimal element: attributes, children for `textContent`, and `closest('label')` over the parent chain.
+// A minimal element: attributes and children for `textContent`.
 class FakeElement {
   constructor(tagName, { attributes = {}, text = '', children = [] } = {}) {
     this.tagName = tagName.toUpperCase()
     this.attributes = new Map(Object.entries(attributes))
     this.text = text
     this.children = children
-    this.parent = null
-    for (const child of children) child.parent = this
   }
   get textContent() {
     return [this.text, ...this.children.map((child) => child.textContent)].join('')
@@ -42,39 +34,10 @@ class FakeElement {
   setAttribute(name, value) {
     this.attributes.set(name, value)
   }
-  removeAttribute(name) {
-    this.attributes.delete(name)
-  }
-  closest(selector) {
-    assert.equal(selector, 'label')
-    for (let node = this; node; node = node.parent) if (node.tagName === 'LABEL') return node
-    return null
-  }
 }
 const el = (tagName, options) => new FakeElement(tagName, options)
 const root = (bySelector) => ({ querySelectorAll: (selector) => bySelector[selector] ?? [] })
-const searchBox = () => el('input', { attributes: { placeholder: 'Search' } })
-
-test('a search box is named by its placeholder unless it has a name or no placeholder', () => {
-  const search = el('input', { attributes: { placeholder: ' Search  people ' } })
-  assert.equal(labelSearchInput(search), true)
-  assert.equal(search.getAttribute('aria-label'), 'Search people')
-  assert.equal(labelSearchInput(search), false)
-  assert.equal(labelSearchInput(el('input')), false)
-  const labelled = el('input', { attributes: { placeholder: 'Search', 'aria-labelledby': 'x' } })
-  assert.equal(labelSearchInput(labelled), false)
-  const inLabel = el('input', { attributes: { placeholder: 'Search' } })
-  el('label', { text: 'Find', children: [inLabel] })
-  assert.equal(labelSearchInput(inLabel), false)
-})
-
-test('the breadcrumb icon page gets the img role only when it has a label and no role', () => {
-  const page = el('span', { attributes: { 'aria-label': 'Dashboard' } })
-  assert.equal(roleBreadcrumbPage(page), true)
-  assert.equal(page.getAttribute('role'), 'img')
-  assert.equal(roleBreadcrumbPage(page), false)
-  assert.equal(roleBreadcrumbPage(el('span', { attributes: { 'aria-label': ' ' } })), false)
-})
+const shellLink = () => el('a', { attributes: { 'aria-label': 'Go to dashboard' }, text: 'Vereino' })
 
 test('a shell link name starts with its visible text when the label leaves it out', () => {
   const brand = el('a', {
@@ -89,36 +52,15 @@ test('a shell link name starts with its visible text when the label leaves it ou
   assert.equal(matchLinkName(el('a', { attributes: { 'aria-label': 'Open SETTINGS' }, text: 'Settings' })), false)
 })
 
-test('a LookupSelect selection button is named by its content: the Change label goes, the title stays', () => {
-  const button = el('button', {
-    attributes: { 'aria-label': 'Change', title: 'Change' },
-    children: [el('span', { text: 'Żaki' }), el('span', { text: 'Akademia' })],
-  })
-  assert.equal(nameSelectionByContent(button), true)
-  assert.equal(button.getAttribute('aria-label'), null)
-  assert.equal(button.getAttribute('title'), 'Change')
-  assert.equal(nameSelectionByContent(button), false)
-  // React writes the label again (another locale): the next pass drops it again.
-  button.setAttribute('aria-label', 'Zmień')
-  assert.equal(nameSelectionByContent(button), true)
-  assert.equal(button.getAttribute('aria-label'), null)
-  // A button that shows no text keeps its label.
-  const empty = el('button', { attributes: { 'aria-label': 'Change' } })
-  assert.equal(nameSelectionByContent(empty), false)
-  assert.equal(empty.getAttribute('aria-label'), 'Change')
-})
-
-test('a full pass repairs each kind and counts the changes; the second pass changes nothing', () => {
+test('a full pass repairs and counts the changes; the second pass changes nothing', () => {
   const page = root({
-    [SEARCH_INPUT_SELECTOR]: [
-      searchBox(),
-      el('input', { attributes: { placeholder: 'Search', 'aria-label': 'Find' } }),
+    [SHELL_LINK_SELECTOR]: [
+      el('a', { attributes: { 'aria-label': 'Back to Main' }, text: 'Settings' }),
+      el('a', { attributes: { 'aria-label': 'Vereino – Go to dashboard' }, text: 'Vereino' }),
+      shellLink(),
     ],
-    [BREADCRUMB_PAGE_SELECTOR]: [el('span', { attributes: { 'aria-label': 'Dashboard' } })],
-    [SHELL_LINK_SELECTOR]: [el('a', { attributes: { 'aria-label': 'Back to Main' }, text: 'Settings' })],
-    [LOOKUP_SELECTION_SELECTOR]: [el('button', { attributes: { 'aria-label': 'Change' }, text: 'Żaki' })],
   })
-  assert.equal(repairPlatformA11y(page), 4)
+  assert.equal(repairPlatformA11y(page), 2)
   assert.equal(repairPlatformA11y(page), 0)
 })
 
@@ -139,8 +81,8 @@ const fakeObserver = () => {
 }
 
 test('the watcher repairs at once, then once per batch of changes, and stops on cleanup', () => {
-  const boxes = []
-  const page = root({ [SEARCH_INPUT_SELECTOR]: boxes })
+  const links = []
+  const page = root({ [SHELL_LINK_SELECTOR]: links })
   const queued = []
   const { state, create } = fakeObserver()
   const stop = watchPlatformA11y(page, create, (run) => queued.push(run))
@@ -151,31 +93,31 @@ test('the watcher repairs at once, then once per batch of changes, and stops on 
     attributeFilter: WATCHED_ATTRIBUTES,
   })
   assert.equal(state.observed.target, page)
-  const box = searchBox()
-  boxes.push(box)
+  const link = shellLink()
+  links.push(link)
   state.callback()
   state.callback()
   assert.equal(queued.length, 1)
   queued.shift()()
-  assert.equal(box.getAttribute('aria-label'), 'Search')
-  const late = searchBox()
-  boxes.push(late)
+  assert.equal(link.getAttribute('aria-label'), 'Vereino – Go to dashboard')
+  const late = shellLink()
+  links.push(late)
   state.callback()
   stop()
   queued.shift()()
-  assert.equal(late.getAttribute('aria-label'), null)
+  assert.equal(late.getAttribute('aria-label'), 'Go to dashboard')
   assert.equal(state.disconnected, true)
 })
 
 test('the watcher batches on a microtask by default', async () => {
-  const boxes = []
+  const links = []
   const { state, create } = fakeObserver()
-  watchPlatformA11y(root({ [SEARCH_INPUT_SELECTOR]: boxes }), create)
-  const box = searchBox()
-  boxes.push(box)
+  watchPlatformA11y(root({ [SHELL_LINK_SELECTOR]: links }), create)
+  const link = shellLink()
+  links.push(link)
   state.callback()
   await Promise.resolve()
-  assert.equal(box.getAttribute('aria-label'), 'Search')
+  assert.equal(link.getAttribute('aria-label'), 'Vereino – Go to dashboard')
 })
 
 afterEach(() => {

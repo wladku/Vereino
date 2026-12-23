@@ -38,8 +38,9 @@ export const DEFAULT_PORT = 5001
 export const PORT_RANGE_SIZE = 999
 /** Ports of that range Next.js refuses to start on (`KNOWN_RESERVED_PORTS` in `next/dist/lib/helpers/get-reserved-port.js`: SIP). */
 export const RESERVED_PORTS = new Set([5060, 5061])
-// Accounts seeded by `yarn initialize` for tests; the passwords are pinned below (test-only).
-export const SEEDED_ADMIN = { email: 'admin@acme.com', password: 'secret' }
+// Accounts seeded by `yarn initialize` for tests; the passwords are pinned below (test-only). Since Open Mercato 0.11.0
+// `initialize` checks a pinned password against the password policy (12 characters here, see below; #1930).
+export const SEEDED_ADMIN = { email: 'admin@acme.com', password: 'qa-admin-secret' }
 export const POSTGRES_INIT_SQL = [
   'CREATE EXTENSION IF NOT EXISTS vector;',
   'CREATE EXTENSION IF NOT EXISTS pgcrypto;',
