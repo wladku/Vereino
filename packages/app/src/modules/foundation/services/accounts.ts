@@ -36,6 +36,12 @@ import { AppOriginRejectedError, assertAllowedAppOrigin, getSecurityEmailBaseUrl
 import { accountState, senderWithDisplayName, type AccountState } from '@vereino/core'
 import { foundationErrors } from '../api/errors'
 import { originCheckEnv } from '../lib/email-link-origin'
+import {
+  clubSenderName,
+  memberInvitationCopy,
+  type InvitationCopy,
+  type InvitationParams,
+} from '../lib/invitation-copy'
 import { emailSender } from './email-sender'
 import { renderLocalized } from './localized'
 
@@ -513,11 +519,39 @@ export type AccountInvitationResult = {
 
 export type AccountInvitationVariant = 'club' | 'member' | 'operator'
 
-type InvitationCopy = {
+/** The club's member invitation as its recipient reads it, without the link (#1899). */
+export type MemberInvitationPreview = InvitationCopy['copy'] & {
+  /** The locale it is rendered in (an unknown one falls back to `en`). */
+  locale: string
+  /** The sender's display name ("<club> via Vereino"). */
+  senderName: string
+  /** The whole `From` header, or `null` when the instance has no sender address. */
+  from: string | null
   subject: string
-  copy: { preview: string; title: string; body: string; cta: string; hint: string }
 }
-type InvitationParams = { club: string }
+
+/**
+ * The club's member invitation of `createAccount` rendered in `locale`, from the same copy and sender as the e-mail
+ * (`memberInvitationCopy`, `clubSenderName`), for the preview before a bulk invitation (#1899). Reads and writes
+ * nothing: no user, no link, no delivery.
+ */
+export async function memberInvitationPreview(
+  clubName: string,
+  locale: string | null,
+): Promise<MemberInvitationPreview> {
+  const params = { club: clubName }
+  return renderLocalized(locale, (translate, resolved) => {
+    const { subject, copy } = memberInvitationCopy(translate, params)
+    const senderName = clubSenderName(translate, params)
+    return {
+      locale: resolved,
+      senderName,
+      from: senderWithDisplayName(senderName, resolveDefaultEmailFromAddress()),
+      subject,
+      ...copy,
+    }
+  })
+}
 
 /** The invitation of a club's first administrator. */
 function clubInvitationCopy(translate: TranslateWithFallbackFn, params: InvitationParams): InvitationCopy {
@@ -535,28 +569,6 @@ function clubInvitationCopy(translate: TranslateWithFallbackFn, params: Invitati
       hint: translate(
         'foundation.account.clubInvitation.hint',
         'If you did not expect this invitation, you can safely ignore this e-mail.',
-        params,
-      ),
-    },
-  }
-}
-
-/** The invitation of a club's member, guardian or staff (#1798): "Create account" on a person, or an accepted application. */
-function memberInvitationCopy(translate: TranslateWithFallbackFn, params: InvitationParams): InvitationCopy {
-  return {
-    subject: translate('foundation.account.memberInvitation.subject', '{club} invites you to Vereino', params),
-    copy: {
-      preview: translate('foundation.account.memberInvitation.preview', 'Set your password to join {club}', params),
-      title: translate('foundation.account.memberInvitation.title', 'Invitation from {club}', params),
-      body: translate(
-        'foundation.account.memberInvitation.body',
-        '{club} created an account for you in Vereino, the app in which the club shares training sessions, attendance and news with its members and their families. Set your password to sign in. The link is valid for 48 hours.',
-        params,
-      ),
-      cta: translate('foundation.account.memberInvitation.cta', 'Set your password', params),
-      hint: translate(
-        'foundation.account.memberInvitation.hint',
-        'If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive.',
         params,
       ),
     },
@@ -621,10 +633,7 @@ export async function sendInvitationAgain(
   const params = { club: input.clubName, days: input.validDays }
   const { subject, copy, from } = await renderLocalized(input.locale, (translate) => ({
     ...memberInvitationAgainCopy(translate, params),
-    from: senderWithDisplayName(
-      translate('foundation.email.senderName', '{club} via Vereino', params),
-      resolveDefaultEmailFromAddress(),
-    ),
+    from: senderWithDisplayName(clubSenderName(translate, params), resolveDefaultEmailFromAddress()),
   }))
   try {
     await emailSender(container).send({
@@ -713,10 +722,7 @@ export async function sendAccountInvitation(
       ? { ...operatorInvitationCopy(translate, params), from: null }
       : {
           ...(variant === 'member' ? memberInvitationCopy : clubInvitationCopy)(translate, params),
-          from: senderWithDisplayName(
-            translate('foundation.email.senderName', '{club} via Vereino', params),
-            resolveDefaultEmailFromAddress(),
-          ),
+          from: senderWithDisplayName(clubSenderName(translate, params), resolveDefaultEmailFromAddress()),
         },
   )
   try {
