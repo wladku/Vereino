@@ -116,7 +116,7 @@ function Counter() {
   return (
     <>
       <FamiliesJoinedCard groupId={groupId} />
-      <CoordinatorBulkInvite groupId={groupId} rows={summary.data ?? []} />
+      <CoordinatorBulkInvite groupId={groupId} rows={summary.data ?? null} />
     </>
   )
 }
