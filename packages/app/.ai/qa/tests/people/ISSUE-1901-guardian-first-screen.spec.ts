@@ -146,7 +146,10 @@ test('ISSUE-1901 after setting the password a guardian lands on Today with each 
       await expect(rows.nth(0)).toContainText('Pływalnia miejska')
       await expect(rows.nth(1)).toContainText(dayPattern(pitchDay))
       await expect(rows.nth(1)).toContainText('17:00')
-      await expect(rows.nth(1)).toContainText(`${family.elder.firstName} · Trening Żaków`)
+      // The training concerns both children, so the row names both; the calendar read fixes no order between them.
+      await expect(rows.nth(1)).toContainText(family.elder.firstName)
+      await expect(rows.nth(1)).toContainText(family.younger.firstName)
+      await expect(rows.nth(1)).toContainText(' · Trening Żaków')
       await expect(rows.nth(1)).toContainText('Boisko A')
       await expect(rows.nth(0)).toHaveAttribute('href', /\/club\/occurrences\/[0-9a-f-]+\?as=guardian/)
       for (const colorScheme of ['light', 'dark'] as const) {

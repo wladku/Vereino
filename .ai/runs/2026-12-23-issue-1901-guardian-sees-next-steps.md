@@ -42,3 +42,12 @@ Read from the code, then walked by the new integration test `ISSUE-1901` in a re
 ## Open problems / next steps
 
 - The real check from the walkthrough report stays: a moderated first sign-in with three guardians of the first club on staging.
+
+## Follow-up run (2026-12-23, om-auto-fix-pr on PR #1918)
+
+Trigger: the PR conflicted with `main` after #1907 (#1916) changed the same Today card. Worked on a detached HEAD at `origin/feat/issue-1901-guardian-sees-next-steps`, merged `main` in, no history rewrite.
+
+- Merge conflict in `club-today/widget.client.tsx`: kept this PR's wrapped session list and took #1907's `sessionGroupLine` for the card's grey line.
+- Semantic follow-on: the new next-session row used the old `group · section` line, which repeats the group when the activity name names it (#1907's rule). It now uses `sessionGroupLine` for the group and keeps the section (that row has no `SessionCardFacts` dot).
+- `ISSUE-1901` failed once locally and passed on retry: the shared Żaki session concerns both children and the row lists them in the calendar read's order, which is not fixed ("Kuba, Hania" or "Hania, Kuba"); the assertion `Kuba · Trening Żaków` held only for one order. It now checks both names and the title on that row, whatever the order.
+- Results: `yarn typecheck` pass; eslint on the changed files clean; `jest club-today.test.ts session-title.test.ts` 24 passed; `yarn test:integration:vereino --filter E06-S16` 1 passed (2.0m); `--filter ISSUE-1901` 1 flaky before the test fix (`expect(locator).toContainText` on "Kuba, Hania · Trening Żaków"), after the fix 1 passed (1.8m) on the first attempt.
