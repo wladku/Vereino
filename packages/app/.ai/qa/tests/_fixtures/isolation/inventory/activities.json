@@ -819,7 +819,8 @@
           "probe": "foreign-ref",
           "params": { "id": "$A:matchOccurrence" },
           "body": { "personIds": ["$B:memberPerson"], "updatedAt": "$A:matchSquadUpdatedAt" },
-          "expect": [422]
+          "expect": [422],
+          "why": "A club B person is no candidate of a club A match: 422 squad_person_not_candidate names the sent id back, exactly as for a random id, and reads nothing of club B (#1927)."
         }
       ]
     },

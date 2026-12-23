@@ -77,9 +77,11 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
   const version = read?.squad?.updatedAt ?? null
 
   // A newly loaded squad (a send, a reload after a conflict) resets the ticks to it.
-  React.useEffect(() => {
+  const [seenVersion, setSeenVersion] = React.useState(version)
+  if (seenVersion !== version) {
+    setSeenVersion(version)
     setSelected(new Set(saved))
-  }, [version, saved])
+  }
 
   if (squadQuery.data && squadQuery.data.status !== 'ok') return null
   if (list.data && list.data.status !== 'ok') return null
@@ -292,7 +294,9 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
                     checked={checked}
                     disabled={closed || busy}
                     data-testid="club-session-squad-check"
-                    onCheckedChange={(next) => toggle(row.personId, next === true)}
+                    onCheckedChange={(next) => {
+                      toggle(row.personId, next === true)
+                    }}
                   />
                   <label htmlFor={checkboxId} className="min-w-0 flex-1 break-words">
                     {playerName(row, empty)}

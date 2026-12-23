@@ -54,7 +54,7 @@ describe('squadProblem', () => {
   })
   it('refuses an empty and an oversized squad', () => {
     expect(squadProblem({ ...base, personIds: [] })).toEqual({ code: 'squad_empty' })
-    const many = Array.from({ length: SQUAD_MAX_MEMBERS + 1 }, (_, index) => `p${index}`)
+    const many = Array.from({ length: SQUAD_MAX_MEMBERS + 1 }, (_, index) => `p${String(index)}`)
     expect(squadProblem({ ...base, personIds: many })).toEqual({ code: 'squad_too_large' })
   })
   it('names every person outside the candidates', () => {

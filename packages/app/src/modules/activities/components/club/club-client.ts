@@ -488,7 +488,7 @@ export type SquadSendOutcome =
 
 /** Sends the whole squad against the version it replaces; 409 and 422 come back as outcomes, never thrown. */
 export async function sendSquad(id: string, personIds: string[], updatedAt: string | null): Promise<SquadSendOutcome> {
-  const call = await apiCall<Record<string, unknown>>(squadUrl(id), {
+  const call = await apiCall(squadUrl(id), {
     method: 'PUT',
     headers: { 'content-type': 'application/json', 'x-om-forbidden-redirect': '0' },
     body: JSON.stringify({ personIds, updatedAt }),
