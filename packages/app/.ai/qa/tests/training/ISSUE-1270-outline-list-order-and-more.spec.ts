@@ -104,7 +104,17 @@ test('ISSUE-1270 the outline list orders sessions by date and reaches every page
     await signInBrowser(page, request, club, family.coach.userId, family.coach.email)
     await page.goto('/club/training/outlines')
     const cards = page.getByTestId('training-outline-card')
-    await page.getByTestId('training-view-sessions').click()
+    // #1911: the view filter is a segmented control (radios), so the selected view never looks like the filled
+    // "New outline" action
+    const sessionsView = page.getByTestId('training-view-sessions')
+    await expect(page.getByTestId('training-view-mine')).toHaveAttribute('aria-checked', 'true')
+    await sessionsView.click()
+    await expect(sessionsView).toHaveAttribute('role', 'radio')
+    await expect(sessionsView).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('training-view-mine')).toHaveAttribute('aria-checked', 'false')
+    const background = (testId: string) =>
+      page.getByTestId(testId).evaluate((element) => getComputedStyle(element).backgroundColor)
+    expect(await background('training-view-sessions')).not.toBe(await background('training-outline-new'))
     await expect(cards).toHaveCount(10)
     await expect(cards.first()).toHaveAttribute('href', `/club/training/outlines/${pages[0].id}`)
     await expect(cards.last()).toHaveAttribute('href', `/club/training/outlines/${pages[9].id}`)
