@@ -182,7 +182,9 @@ async function runStep(step) {
       const headers = { authorization: `Bearer ${step.token}` }
       if (step.guard) headers['x-qa-guard'] = 'on'
       const slug = new URL(url).pathname.replace(/^\/api\//, '').split('/')
-      const response = await catchAll.GET(new Request(url, { method: 'GET', headers }), {
+      // A `NextRequest`, as Next.js hands the route: the 0.11.0 catch-all's admission reads `nextUrl` and `cookies` (#1930).
+      const { NextRequest } = await import('next/server.js')
+      const response = await catchAll.GET(new NextRequest(url, { method: 'GET', headers }), {
         params: Promise.resolve({ slug }),
       })
       return { status: response.status }
