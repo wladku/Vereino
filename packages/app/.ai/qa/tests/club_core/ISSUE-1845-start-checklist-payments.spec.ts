@@ -5,12 +5,12 @@ import { createGroup, createSeason } from '../_fixtures/groups'
 import { createFee } from '../_fixtures/payments'
 
 // TEST-CS04 (payments part) of the club start checklist spec phase 3 (`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`,
-// REQ-CS01, REQ-CS04, AC-CS01, AC-CS04, Q-CS04; #1845). A fresh club with `payments` on answers all ten lines in
+// REQ-CS01, REQ-CS04, AC-CS01, AC-CS04, Q-CS04; #1845). A fresh club with `payments` on answers all eleven lines in
 // runbook order; `fees` and `online_payment` are optional, link their pages and never count in the 8 required steps.
 // A fee turns `fees` done; refused keys leave `online_payment` open, and the club's test-mode Stripe keys saved through
 // `payments.stripe_keys.save` (the integration runner's account check, as in `ISSUE-1147-club-stripe-keys`) turn it
 // done; the required count does not move. The fold with both optional lines open is TEST-CS05
-// (`ISSUE-1843-start-checklist-widget.spec.ts`); a club with `payments` off (eight lines) and keys stored with the
+// (`ISSUE-1843-start-checklist-widget.spec.ts`); a club with `payments` off (nine lines) and keys stored with the
 // integration switched off are unit tests (`club_core/services/__tests__/start-checklist.test.ts`,
 // `payments/lib/__tests__/start-steps.test.ts`): the running app cannot switch a module off.
 test.describe.configure({ timeout: 300_000 })
@@ -53,6 +53,7 @@ test('TEST-CS04 the optional fees and online payment lines turn done without mov
       'season',
       'groups',
       'families',
+      'families_invited',
       'fees',
       'online_payment',
       'coaches',

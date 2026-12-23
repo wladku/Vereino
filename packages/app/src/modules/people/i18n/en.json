@@ -1302,6 +1302,8 @@
   "people.audit.invitations.bulk_invite": "Invite families",
   "people.startChecklist.steps.families.title": "Families — import the spreadsheet",
   "people.startChecklist.steps.families.hint": "Create the groups first; they are matched by name. You can also add the children by hand.",
+  "people.startChecklist.steps.families_invited.title": "Families invited",
+  "people.startChecklist.steps.families_invited.hint": "After the import, invite the families from the list: each guardian gets an e-mail to set a password.",
   "people.startChecklist.steps.coaches.title": "Coaches with an account",
   "people.startChecklist.steps.coaches.hint": "Add each coach to their group as coach or assistant and create their account.",
   "people.startChecklist.steps.first_coach_sign_in.title": "First coach signed in",

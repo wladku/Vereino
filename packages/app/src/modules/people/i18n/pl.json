@@ -1302,6 +1302,8 @@
   "people.audit.invitations.bulk_invite": "Zaproszenie rodzin",
   "people.startChecklist.steps.families.title": "Rodziny — import arkusza",
   "people.startChecklist.steps.families.hint": "Najpierw utwórz grupy; import dopasowuje je po nazwie. Dzieci możesz też dodać ręcznie.",
+  "people.startChecklist.steps.families_invited.title": "Rodziny zaproszone",
+  "people.startChecklist.steps.families_invited.hint": "Po imporcie zaproś rodziny z listy: każdy opiekun dostanie e-mail, by ustawić hasło.",
   "people.startChecklist.steps.coaches.title": "Trenerzy z kontem",
   "people.startChecklist.steps.coaches.hint": "Dodaj każdego trenera do jego grupy jako trenera lub asystenta i załóż mu konto.",
   "people.startChecklist.steps.first_coach_sign_in.title": "Pierwszy trener zalogowany",

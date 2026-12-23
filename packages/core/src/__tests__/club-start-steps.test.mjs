@@ -13,7 +13,7 @@ import {
 const done = { done: true }
 const open = { done: false }
 
-test('the catalogue holds the ten runbook steps in order, each owned by a known module', () => {
+test('the catalogue holds the ten runbook steps and families invited in order, each owned by a known module', () => {
   assert.deepEqual(
     CLUB_START_STEPS.map((entry) => entry.key),
     [
@@ -22,6 +22,7 @@ test('the catalogue holds the ten runbook steps in order, each owned by a known 
       'season',
       'groups',
       'families',
+      'families_invited',
       'fees',
       'online_payment',
       'coaches',
@@ -34,7 +35,7 @@ test('the catalogue holds the ten runbook steps in order, each owned by a known 
     positions,
     [...positions].sort((a, b) => a - b),
   )
-  assert.equal(new Set(CLUB_START_STEPS.map((entry) => entry.key)).size, 10)
+  assert.equal(new Set(CLUB_START_STEPS.map((entry) => entry.key)).size, 11)
   for (const entry of CLUB_START_STEPS) {
     assert.ok(CLUB_START_MODULES.includes(entry.module), entry.key)
     assert.ok(entry.href.startsWith('/backend/'), entry.key)
@@ -43,7 +44,7 @@ test('the catalogue holds the ten runbook steps in order, each owned by a known 
   }
   assert.deepEqual(
     CLUB_START_STEPS.filter((entry) => !entry.required).map((entry) => entry.key),
-    ['fees', 'online_payment'],
+    ['families_invited', 'fees', 'online_payment'],
   )
   assert.deepEqual(CLUB_START_STEPS.find((entry) => entry.key === 'structure').extraHrefs, ['/backend/club/places'])
   assert.deepEqual(CLUB_START_STEPS.find((entry) => entry.key === 'settings').extraHrefs, ['/backend/club/publication'])
@@ -112,7 +113,12 @@ test('a step answered { applies: false } is left out, neither shown nor counted 
   const result = foldClubStartAnswers(CLUB_START_STEPS, {
     people: {
       status: 'answered',
-      steps: { families: done, coaches: { applies: false }, first_coach_sign_in: { applies: false } },
+      steps: {
+        families: done,
+        families_invited: { applies: false },
+        coaches: { applies: false },
+        first_coach_sign_in: { applies: false },
+      },
     },
   })
   assert.deepEqual(
@@ -132,6 +138,7 @@ test('a step answered { applies: false } is left out, neither shown nor counted 
     loose.items.map((item) => [item.key, item.state]),
     [
       ['families', 'unknown'],
+      ['families_invited', 'unknown'],
       ['coaches', 'unknown'],
       ['first_coach_sign_in', 'open'],
     ],
@@ -168,11 +175,14 @@ test('optional open steps never block completion; open required steps do', () =>
   const all = {
     club_core: { status: 'answered', steps: { settings: done, structure: done, club_page: done } },
     groups: { status: 'answered', steps: { season: done, groups: done } },
-    people: { status: 'answered', steps: { families: done, coaches: done, first_coach_sign_in: done } },
+    people: {
+      status: 'answered',
+      steps: { families: done, families_invited: open, coaches: done, first_coach_sign_in: done },
+    },
     payments: { status: 'answered', steps: { fees: open, online_payment: open } },
   }
   const folded = foldClubStartAnswers(CLUB_START_STEPS, all)
-  assert.equal(folded.items.length, 10)
+  assert.equal(folded.items.length, 11)
   assert.equal(folded.requiredTotal, 8)
   assert.equal(folded.requiredDone, 8)
   assert.equal(folded.complete, true)
@@ -185,20 +195,22 @@ test('optional open steps never block completion; open required steps do', () =>
   assert.equal(withOpen.complete, false)
 })
 
-test('a test-only catalogue entry at position 5.5 is ordered in without changing the fold (AC-CS03)', () => {
-  const catalogue = [
-    ...CLUB_START_STEPS,
-    {
-      key: 'families_invited',
-      module: 'people',
-      position: 5.5,
-      required: true,
-      href: '/backend/people/invitations',
-      labelKey: 'people.startChecklist.steps.families_invited.title',
-      hintKey: 'people.startChecklist.steps.families_invited.hint',
-    },
-  ]
-  const result = foldClubStartAnswers(catalogue, {
+test('families invited sits at 5.5, right after families, and never blocks completion (#1936, AC-CS03)', () => {
+  const entry = CLUB_START_STEPS.find((item) => item.key === 'families_invited')
+  assert.deepEqual(entry, {
+    key: 'families_invited',
+    module: 'people',
+    position: 5.5,
+    required: false,
+    href: '/backend/people/invitations',
+    labelKey: 'people.startChecklist.steps.families_invited.title',
+    hintKey: 'people.startChecklist.steps.families_invited.hint',
+  })
+  assert.deepEqual(
+    stepsOfModule(CLUB_START_STEPS, 'people').map((item) => item.key),
+    ['families', 'families_invited', 'coaches', 'first_coach_sign_in'],
+  )
+  const result = foldClubStartAnswers(CLUB_START_STEPS, {
     people: { status: 'answered', steps: { families: done, families_invited: open, coaches: done } },
     club_core: { status: 'answered', steps: { settings: done } },
   })

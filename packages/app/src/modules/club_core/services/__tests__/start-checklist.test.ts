@@ -60,6 +60,7 @@ describe('readClubStartChecklist', () => {
       ['season', 'done'],
       ['groups', 'done'],
       ['families', 'unknown'],
+      ['families_invited', 'unknown'],
       ['coaches', 'unknown'],
       ['club_page', 'done'],
       ['first_coach_sign_in', 'unknown'],
@@ -67,7 +68,7 @@ describe('readClubStartChecklist', () => {
     expect(result).toMatchObject({ requiredDone: 4, requiredTotal: 8, complete: false })
   })
 
-  it('shows ten lines with payments on and folds while the optional ones are open; eight without (#1845, AC-CS04)', async () => {
+  it('shows eleven lines with payments on and folds while the optional ones are open; nine without (#1845, #1936, AC-CS04)', async () => {
     const required = {
       'clubStartSteps.club_core': {
         steps: () =>
@@ -78,7 +79,12 @@ describe('readClubStartChecklist', () => {
       },
       'clubStartSteps.people': {
         steps: () =>
-          Promise.resolve({ families: { done: true }, coaches: { done: true }, first_coach_sign_in: { done: true } }),
+          Promise.resolve({
+            families: { done: true },
+            families_invited: { done: false },
+            coaches: { done: true },
+            first_coach_sign_in: { done: true },
+          }),
       },
     }
     const withPayments = fakeContainer({
@@ -90,13 +96,14 @@ describe('readClubStartChecklist', () => {
     const on = await readClubStartChecklist(withPayments.container, SCOPE)
     expect(on.items.map((item) => item.key)).toEqual(CLUB_START_STEPS.map((step) => step.key))
     expect(on.items.filter((item) => !item.required).map((item) => [item.key, item.state])).toEqual([
+      ['families_invited', 'open'],
       ['fees', 'open'],
       ['online_payment', 'open'],
     ])
     expect(on).toMatchObject({ requiredDone: 8, requiredTotal: 8, complete: true })
 
     const off = await readClubStartChecklist(fakeContainer(required).container, SCOPE)
-    expect(off.items).toHaveLength(8)
+    expect(off.items).toHaveLength(9)
     expect(off.items.some((item) => item.module === 'payments')).toBe(false)
     expect(off).toMatchObject({ requiredDone: 8, requiredTotal: 8, complete: true })
   })
@@ -127,7 +134,7 @@ describe('readClubStartChecklist', () => {
     const catalogue = [
       ...CLUB_START_STEPS,
       {
-        key: 'families_invited',
+        key: 'test_only_step',
         module: 'groups',
         position: 4.5,
         required: false,
@@ -143,7 +150,7 @@ describe('readClubStartChecklist', () => {
             season: { done: true },
             groups: { done: true },
             settings: { done: true },
-            families_invited: { done: false },
+            test_only_step: { done: false },
           }),
       },
     })
@@ -151,7 +158,7 @@ describe('readClubStartChecklist', () => {
     expect(result.items.map((item) => [item.key, item.state])).toEqual([
       ['season', 'done'],
       ['groups', 'done'],
-      ['families_invited', 'open'],
+      ['test_only_step', 'open'],
     ])
     expect(result.complete).toBe(true)
   })
