@@ -25,7 +25,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // (#1844) the `people` lines (families, coaches, first coach signed in) are on the list too, with the "create the
 // groups first" hint on `families`; the fold needs a child in a group and a coach who signed in. Since phase 3 (#1845)
 // the `payments` lines (fees, online payment) are on the list too, marked optional, and the widget folds while both
-// are still open (AC-CS04): ten lines, eight of them required. Since #1877 the widget links the how-to guides of
+// are still open (AC-CS04): ten lines, eight of them required. Since #1936 the optional `families_invited` line (E53)
+// follows `families`, with its "after the import" hint, and stays open in the fold: eleven lines. Since #1877 the widget links the how-to guides of
 // `docs/help/` in the page's language, in a new tab, folded or not.
 test.describe.configure({ timeout: 480_000 })
 
@@ -35,13 +36,14 @@ const STEPS = [
   'season',
   'groups',
   'families',
+  'families_invited',
   'fees',
   'online_payment',
   'coaches',
   'club_page',
   'first_coach_sign_in',
 ]
-const OPTIONAL = ['fees', 'online_payment']
+const OPTIONAL = ['families_invited', 'fees', 'online_payment']
 const REQUIRED = STEPS.filter((key) => !OPTIONAL.includes(key))
 
 const HELP_BASE = 'https://github.com/wladku/Vereino/blob/main/docs/help'
@@ -191,6 +193,9 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
         )
         await expect(stepLine(page, 'families')).toContainText(
           uiTextIn(locale, 'people.startChecklist.steps.families.hint'),
+        )
+        await expect(stepLine(page, 'families_invited')).toContainText(
+          uiTextIn(locale, 'people.startChecklist.steps.families_invited.hint'),
         )
         await expect(stepLine(page, 'online_payment')).toContainText(
           uiTextIn(locale, 'payments.startChecklist.steps.online_payment.title'),
