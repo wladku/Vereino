@@ -1,4 +1,5 @@
 import { isCrossOriginSessionMutation } from '@open-mercato/shared/lib/url'
+import { crossSiteApiVerdict } from '@vereino/core'
 import { API_KEY_VERIFICATION_THROTTLE_HEADER } from '@open-mercato/shared/lib/auth/apiKeyVerificationRateLimit'
 import { runWithDatabaseRequest } from '@open-mercato/shared/lib/db/request'
 import { attachRequestCostHeaders } from '@open-mercato/shared/lib/db/requestCost'
@@ -594,7 +595,19 @@ async function handleRequest(
   req: NextRequest,
   paramsPromise: Promise<{ slug: string[] }>
 ): Promise<Response> {
-  if (isCrossOriginSessionMutation(req)) {
+  // Open Mercato 0.11.0's session-mutation check also refuses same-site requests and cookie requests that carry a bearer
+  // token. Vereino's owner-decided rule (S8.9, ENG-Q-11, #744: club subdomains of the instance pass; bearer, API-key and
+  // webhook requests are exempt) already ran in `src/proxy.ts`; the platform check refuses only what that rule refuses
+  // too (#1930).
+  if (
+    isCrossOriginSessionMutation(req) &&
+    !crossSiteApiVerdict({
+      method: req.method,
+      pathname: req.nextUrl.pathname,
+      header: (name) => req.headers.get(name),
+      env: process.env,
+    }).allowed
+  ) {
     const { t } = await resolveTranslations()
     return NextResponse.json({ error: t('api.errors.forbidden', 'Forbidden') }, { status: 403 })
   }
