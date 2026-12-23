@@ -34,9 +34,10 @@ Read from the code, then walked by the new integration test `ISSUE-1901` in a re
 
 - `yarn typecheck` — pass.
 - `npx jest src/modules/activities/lib/__tests__/club-today.test.ts` — 15 passed.
-- `yarn test:integration:vereino --filter ISSUE-1901` — see below.
-- `yarn test:integration:vereino --filter E06-S16` — see below.
-- `yarn verify` — see below.
+- `yarn test:integration:vereino --filter ISSUE-1901` — 1 passed (2.0m); screenshots of every step (link and e-mail paths, en/pl, light/dark at 375 px) attached to the PR.
+- `yarn test:integration:vereino --filter E06-S16` — 1 passed (1.9m).
+- `yarn verify` — all 28 steps passed (lint shows one pre-existing warning in `packages/ui/src/member/error-summary-model.ts`, not touched here).
+- `yarn guard` — no blocking findings.
 
 ## Open problems / next steps
 
