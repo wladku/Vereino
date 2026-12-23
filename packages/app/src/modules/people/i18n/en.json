@@ -1270,6 +1270,7 @@
   "people.invitations.bulk.phone.description": "Each guardian below gets the club's invitation e-mail. A guardian whose child is also in another section, or who holds a staff role, is invited by the club office.",
   "people.invitations.bulk.phone.section": "Section",
   "people.invitations.bulk.phone.allSections": "All my sections",
+  "people.invitations.bulk.phone.heldForAdministrator": "Families the club office invites: {count}",
   "people.invitations.bulk.phone.emptyReason.noParticipants": "There are no participants here yet.",
   "people.invitations.bulk.phone.emptyReason.noParticipantsNext": "Families appear here once the club office adds children to a group or imports the spreadsheet.",
   "people.invitations.bulk.phone.emptyReason.needsOffice": "The remaining families need the club office.",

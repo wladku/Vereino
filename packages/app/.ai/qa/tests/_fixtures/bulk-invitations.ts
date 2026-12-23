@@ -19,6 +19,8 @@ export type BulkPreview = {
     number
   >
   items?: Record<'toInvite' | 'invited' | 'joined' | 'noEmail' | 'noBirthDate' | 'belowAge' | 'sharedEmail', BulkItem[]>
+  /** Guardians IL-D03 leaves to the administrator, without an account yet (#1902). */
+  heldForAdministrator?: number
   /** The invitation e-mail preview (#1899); `from` is the club's sender address, the only `@` of the answer. */
   email?: Record<string, string | null>
   code?: string

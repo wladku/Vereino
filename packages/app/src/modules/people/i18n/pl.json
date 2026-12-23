@@ -1270,6 +1270,7 @@
   "people.invitations.bulk.phone.description": "Każdy opiekun z listy dostanie e-mail z zaproszeniem od klubu. Opiekuna, którego dziecko jest też w innej sekcji albo który pełni funkcję w klubie, zaprasza biuro klubu.",
   "people.invitations.bulk.phone.section": "Sekcja",
   "people.invitations.bulk.phone.allSections": "Wszystkie moje sekcje",
+  "people.invitations.bulk.phone.heldForAdministrator": "Rodziny, które zaprasza biuro klubu: {count}",
   "people.invitations.bulk.phone.emptyReason.noParticipants": "Nie ma tu jeszcze uczestników.",
   "people.invitations.bulk.phone.emptyReason.noParticipantsNext": "Rodziny pojawią się tutaj, gdy biuro klubu doda dzieci do grupy albo zaimportuje arkusz.",
   "people.invitations.bulk.phone.emptyReason.needsOffice": "Pozostałe rodziny wymagają biura klubu.",

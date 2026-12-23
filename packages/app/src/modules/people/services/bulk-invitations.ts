@@ -4,7 +4,8 @@
 // taken logins) and decided by the pure `bulkInvitationPlan`. The club administrator's reach is the whole club; a
 // coordinator's (`bulkReach`, Q-FI01, phase 2, #1847) the coordinated sections, keeping only the guardians IL-D03 lets
 // the coordinator invite (`shareActingRole`: every active ward in the own sections, no staff role, no own membership).
-// No reach reads an empty plan.
+// No reach reads an empty plan. The preview also counts the guardians IL-D03 left to the administrator who have no
+// account yet (`heldForAdministrator`, #1902): a number only.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -13,6 +14,7 @@ import { Guardianship, Person } from '../data/entities'
 import {
   bulkInvitationPlan,
   childrenOf,
+  heldForAdministratorCount,
   normalizedLogin,
   type BulkGuardian,
   type BulkSelection,
@@ -48,6 +50,9 @@ export async function selectedRows(
   return rows
 }
 
+/** A plan and the number of guardians of the selection IL-D03 left to the administrator without an account. */
+export type BulkInvitationPlanResult = { plan: PlannedGuardian[]; heldForAdministrator: number }
+
 /**
  * The plan of a selection for the caller's reach, read in `em` (the club's scope only). A section or group of another
  * club, or outside the reach, reads no rows and so an empty plan, as the pending list does.
@@ -60,12 +65,29 @@ export async function bulkInvitationPlanFor(
   selection: BulkSelection,
   now: Date = new Date(),
 ): Promise<PlannedGuardian[]> {
-  if (reach.kind === 'none') return []
+  return (await bulkInvitationPlanWithHeld(container, em, scope, reach, selection, now)).plan
+}
+
+/**
+ * The plan of a selection, plus how many guardians of the same selection IL-D03 refused the caller and who have no
+ * account yet (#1902). Only the selection's rows in the caller's reach are read, so the count never covers another
+ * section or club; for the club administrator it is always 0.
+ */
+export async function bulkInvitationPlanWithHeld(
+  container: AwilixContainer,
+  em: EntityManager,
+  scope: ClubScope,
+  reach: ShareReach,
+  selection: BulkSelection,
+  now: Date = new Date(),
+): Promise<BulkInvitationPlanResult> {
+  const empty: BulkInvitationPlanResult = { plan: [], heldForAdministrator: 0 }
+  if (reach.kind === 'none') return empty
   const settings = await clubSettings(container, scope, em)
   const today = calendarDateInZone(now, settings.timezone)
   const rows = await selectedRows(container, em, scope, reach, selection, today)
   const wardIds = [...new Set(rows.map((row) => row.personId))]
-  if (wardIds.length === 0) return []
+  if (wardIds.length === 0) return empty
   const guardianships = await em.find(
     Guardianship,
     {
@@ -78,7 +100,7 @@ export async function bulkInvitationPlanFor(
     { fields: ['id', 'guardianPersonId', 'wardPersonId'] },
   )
   const guardianIds = [...new Set(guardianships.map((row) => row.guardianPersonId))]
-  if (guardianIds.length === 0) return []
+  if (guardianIds.length === 0) return empty
   // Names and e-mails are encrypted at rest (`encryption.ts`): read them decrypted, in memory only.
   const persons = await findWithDecryption(
     em,
@@ -94,6 +116,7 @@ export async function bulkInvitationPlanFor(
   }
 
   const candidates: { guardian: Person; children: BulkGuardian['children'] }[] = []
+  const heldBack: Person[] = []
   for (const guardianId of guardianIds) {
     const guardian = byId.get(guardianId) ?? null
     if (!guardian || !personActive(guardian, today)) continue
@@ -102,7 +125,10 @@ export async function bulkInvitationPlanFor(
     if (children.length === 0) continue
     // A coordinator's plan holds only the guardians the coordinator may invite (IL-D03, AC-FI04).
     if (reach.kind !== 'club') {
-      if (!shareActingRole(reach, await shareSubjectOf(container, em, scope, guardian.id, today))) continue
+      if (!shareActingRole(reach, await shareSubjectOf(container, em, scope, guardian.id, today))) {
+        heldBack.push(guardian)
+        continue
+      }
     }
     candidates.push({ guardian, children })
   }
@@ -123,17 +149,20 @@ export async function bulkInvitationPlanFor(
     linked: Boolean(guardian.userId),
     children,
   }))
-  return bulkInvitationPlan({ guardians, takenLogins: taken, threshold: settings.ownAccountMinAge, today })
+  return {
+    plan: bulkInvitationPlan({ guardians, takenLogins: taken, threshold: settings.ownAccountMinAge, today }),
+    heldForAdministrator: heldForAdministratorCount(heldBack),
+  }
 }
 
-/** The plan of a selection read on a fresh EntityManager (the preview route). */
+/** The plan of a selection, with the held-back count, read on a fresh EntityManager (the preview route). */
 export function previewBulkInvitationPlan(
   container: AwilixContainer,
   scope: ClubScope,
   reach: ShareReach,
   selection: BulkSelection,
-): Promise<PlannedGuardian[]> {
-  return bulkInvitationPlanFor(container, container.resolve<EntityManager>('em').fork(), scope, reach, selection)
+): Promise<BulkInvitationPlanResult> {
+  return bulkInvitationPlanWithHeld(container, container.resolve<EntityManager>('em').fork(), scope, reach, selection)
 }
 
 /**

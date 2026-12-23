@@ -45,12 +45,12 @@ export async function GET(request: Request): Promise<Response> {
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx?.auth || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
     const reach = bulkReach(await scopeContract.resolve(ctx))
-    const [plan, email] = await Promise.all([
+    const [{ plan, heldForAdministrator }, email] = await Promise.all([
       previewBulkInvitationPlan(ctx.container, scope, reach, query),
       bulkInvitationEmailPreview(ctx.container, scope),
     ])
     return Response.json(
-      { selection: selectionKind(query), ...bulkPreview(plan), email },
+      { selection: selectionKind(query), ...bulkPreview(plan), heldForAdministrator, email },
       { headers: { 'cache-control': 'no-store' } },
     )
   } catch (error: unknown) {
@@ -110,6 +110,7 @@ const previewSchema = z.object({
     belowAge: z.array(itemSchema),
     sharedEmail: z.array(itemSchema),
   }),
+  heldForAdministrator: z.number(),
   email: z.object({
     locale: z.string(),
     senderName: z.string(),
@@ -141,7 +142,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'Preview the bulk invitation of a group, a section or the whole club',
       description:
-        'The club administrator, or a coordinator for the families of the own sections (Q-FI01: only guardians whose every active ward is in those sections and who hold no staff role, IL-D03; a coach holds no `people.invitations.bulk`). Every active guardian, with an active guardianship today, of an active child who is a participant of a selected group, in exactly one category: will be invited, already invited, already joined, blocked (counted only), no e-mail, no birth date, below the account age, or an e-mail shared with another guardian or already a login. Names and the children’s first names and groups only — no e-mail or phone. `email` is the invitation e-mail the send delivers, in the club’s language and from the same copy and sender, without a link (#1899); reading it creates no account, link or delivery. Without `groupId` or `sectionId` the whole club (a coordinator: the own sections); a group or section of another club or outside the reach yields an empty plan.',
+        'The club administrator, or a coordinator for the families of the own sections (Q-FI01: only guardians whose every active ward is in those sections and who hold no staff role, IL-D03; a coach holds no `people.invitations.bulk`). Every active guardian, with an active guardianship today, of an active child who is a participant of a selected group, in exactly one category: will be invited, already invited, already joined, blocked (counted only), no e-mail, no birth date, below the account age, or an e-mail shared with another guardian or already a login. Names and the children’s first names and groups only — no e-mail or phone. `email` is the invitation e-mail the send delivers, in the club’s language and from the same copy and sender, without a link (#1899); reading it creates no account, link or delivery. Without `groupId` or `sectionId` the whole club (a coordinator: the own sections); a group or section of another club or outside the reach yields an empty plan. `heldForAdministrator` (additive, #1902) counts the guardians of the selection that IL-D03 leaves to the club administrator and who have no account yet — a number only, no names or ids; always 0 for the administrator.',
       query: querySchema,
       responses: [{ status: 200, description: 'The preview', schema: previewSchema }],
       errors: [
