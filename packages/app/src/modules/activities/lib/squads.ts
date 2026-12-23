@@ -112,10 +112,10 @@ export function squadNotices(added: readonly string[], removed: readonly string[
   const calledUp = uniqueIds(added)
   const taken = new Set(calledUp)
   return [
-    ...calledUp.map((personId) => ({ personId, type: CALLED_UP_TYPE })),
+    ...calledUp.map((personId): SquadNotice => ({ personId, type: CALLED_UP_TYPE })),
     ...uniqueIds(removed)
       .filter((personId) => !taken.has(personId))
-      .map((personId) => ({ personId, type: CALL_UP_WITHDRAWN_TYPE })),
+      .map((personId): SquadNotice => ({ personId, type: CALL_UP_WITHDRAWN_TYPE })),
   ]
 }
 
