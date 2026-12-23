@@ -9,9 +9,9 @@ import {
   DEFAULT_PORT,
   PORT_RANGE_SIZE,
   RESERVED_PORTS,
-  findEphemeralPort,
   findFreePort,
   isPortFree,
+  runYarnAsync,
   oauthFakeEnv,
   isShard,
   DEFAULT_POSTGRES_IMAGE,
@@ -147,21 +147,20 @@ test('buildAppEnv adds the Google fake when a fake port is given', () => {
   })
   assert.equal(env.VEREINO_OAUTH_GOOGLE_TOKEN_URL, 'http://127.0.0.1:40123/token')
   assert.equal(env.VEREINO_QA_OAUTH_FAKE_PORT, '40123')
+  assert.equal(env.VEREINO_QA_OAUTH_FAKE_TARGET_FILE, undefined)
 })
 
-test('findEphemeralPort returns a port the system handed out and released', async () => {
-  const port = await findEphemeralPort()
-  assert.ok(Number.isInteger(port) && port > 0)
-  assert.equal(await isPortFree(port), true)
-})
-
-test('findEphemeralPort fails when the server cannot listen', async () => {
-  const failing = () => {
-    const server = new EventEmitter()
-    server.listen = () => queueMicrotask(() => server.emit('error', new Error('EACCES')))
-    return server
-  }
-  await assert.rejects(findEphemeralPort({ createServer: failing }), /EACCES/)
+test('buildAppEnv names the relay target file when one is given (#1939)', () => {
+  const env = buildAppEnv({
+    databaseUrl: 'postgres://db',
+    port: 1,
+    stateDir: '/state',
+    baseEnv: {},
+    oauthFakePort: 40123,
+    oauthFakeTargetFile: '/state/oauth-fake-target',
+  })
+  assert.equal(env.VEREINO_QA_OAUTH_FAKE_PORT, '40123')
+  assert.equal(env.VEREINO_QA_OAUTH_FAKE_TARGET_FILE, '/state/oauth-fake-target')
 })
 
 function fakeTestcontainers(calls) {
@@ -287,6 +286,28 @@ test('runYarn returns the step status and treats a killed step as failed', () =>
   assert.deepEqual(seen, [['yarn', ['initialize'], '/app']])
   assert.equal(runYarn(['build'], { env: {}, spawnSyncImpl: () => ({ status: null }) }), 1)
   assert.equal(runYarn(['--version'], { env: process.env }), 0)
+})
+
+test('runYarnAsync resolves the step status without blocking, and treats a killed or failed spawn as 1 (#1939)', async () => {
+  const seen = []
+  const spawned = []
+  const spawnImpl = (command, args, options) => {
+    const child = new EventEmitter()
+    seen.push([command, args, options.cwd, options.stdio])
+    spawned.push(child)
+    return child
+  }
+  const ok = runYarnAsync(['playwright', 'test'], { env: {}, cwd: '/app', spawnImpl })
+  spawned[0].emit('exit', 0)
+  assert.equal(await ok, 0)
+  assert.deepEqual(seen, [['yarn', ['playwright', 'test'], '/app', 'inherit']])
+  const killed = runYarnAsync(['x'], { env: {}, spawnImpl })
+  spawned[1].emit('exit', null)
+  assert.equal(await killed, 1)
+  const failed = runYarnAsync(['x'], { env: {}, spawnImpl })
+  spawned[2].emit('error', new Error('ENOENT'))
+  assert.equal(await failed, 1)
+  assert.equal(await runYarnAsync(['--version'], { env: process.env }), 0)
 })
 
 function fakeChild(pid = 4242) {
@@ -435,7 +456,11 @@ function fakeDeps(overrides = {}) {
     stopImpl: (stopped) => calls.push(['app-stop', stopped.pid]),
     waitForSignalImpl: async () => calls.push(['signal']),
     findFreePortImpl: async () => (calls.push(['port']), DEFAULT_PORT),
-    findEphemeralPortImpl: async () => (calls.push(['oauth-port']), 40123),
+    runYarnAsyncImpl: async (args, options) => deps.runYarnImpl(args, options),
+    startOAuthFakeRelayImpl: async ({ targetFile }) => (
+      calls.push(['relay', path.basename(targetFile)]),
+      { port: 40123, stop: async () => calls.push(['relay-stop']) }
+    ),
     startKeyStoreImpl: async () => (
       calls.push(['vault']),
       { env: { VEREINO_KEY_STORE: 'vault', VAULT_ADDR: 'http://vault' }, stop: async () => calls.push(['vault-stop']) }
@@ -460,7 +485,7 @@ test('runEphemeral test mode builds, starts, runs Playwright and cleans up', asy
   assert.deepEqual(deps.calls, [
     ['db', 'pg:test'],
     ['port'],
-    ['oauth-port'],
+    ['relay', 'oauth-fake-target'],
     ['yarn', 'initialize', 'http://127.0.0.1:5001'],
     ['yarn', 'build', 'http://127.0.0.1:5001'],
     ['app'],
@@ -468,6 +493,7 @@ test('runEphemeral test mode builds, starts, runs Playwright and cleans up', asy
     ['yarn', 'playwright install chromium', 'http://127.0.0.1:5001'],
     ['yarn', 'playwright test --config .ai/qa/tests/playwright.config.ts ENG-TEST', 'http://127.0.0.1:5001', '2/3'],
     ['app-stop', 4242],
+    ['relay-stop'],
     ['db-stop'],
   ])
   assert.equal(fs.existsSync(deps.stateDir), false)
@@ -538,13 +564,19 @@ test('runEphemeral stops the app and the database when the browser install fails
     runEphemeral({ argv: ['test'], deps, log: () => undefined }),
     /playwright install chromium failed/,
   )
-  assert.deepEqual(deps.calls.slice(-2), [['app-stop', 4242], ['db-stop']])
+  assert.deepEqual(deps.calls.slice(-3), [['app-stop', 4242], ['relay-stop'], ['db-stop']])
 })
 
 test('runEphemeral stops the database when a setup step fails', async () => {
   const deps = fakeDeps({ runYarnImpl: () => 1 })
   await assert.rejects(runEphemeral({ argv: ['test'], deps, log: () => undefined }), /yarn initialize failed/)
-  assert.deepEqual(deps.calls, [['db', 'pg:test'], ['port'], ['oauth-port'], ['db-stop']])
+  assert.deepEqual(deps.calls, [
+    ['db', 'pg:test'],
+    ['port'],
+    ['relay', 'oauth-fake-target'],
+    ['relay-stop'],
+    ['db-stop'],
+  ])
 })
 
 test('wantsVault is on unless VEREINO_IT_KEY_STORE=derived', () => {

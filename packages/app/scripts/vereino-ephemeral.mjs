@@ -22,6 +22,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ciSlotLabels, startWithPortRetry } from './vereino-container-start.mjs'
 import { startKeyStore } from './vereino-ephemeral-vault.mjs'
+import { OAUTH_FAKE_TARGET_FILE_ENV, startOAuthFakeRelay } from './vereino-oauth-fake-relay.mjs'
 import { APP_ROOT } from './vereino-paths.mjs'
 import { SHARD_ENV } from './vereino-shard-plan.mjs'
 
@@ -102,29 +103,16 @@ export async function findFreePort({ isFree = isPortFree, random = Math.random }
 }
 
 /**
- * A port the operating system hands out for 127.0.0.1 (its ephemeral range, outside DEFAULT_PORT's range), for the
- * in-process Google fake of the social sign-in tests (#566).
- */
-export function findEphemeralPort({ createServer = net.createServer } = {}) {
-  return new Promise((resolve, reject) => {
-    const server = createServer()
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-}
-
-/**
  * Social sign-in in test runs (#566, #567, spec *Integration Coverage*): test-only Google and Facebook clients whose
- * endpoints point at the OAuth fake a spec starts on `VEREINO_QA_OAUTH_FAKE_PORT`
+ * endpoints point at `VEREINO_QA_OAUTH_FAKE_PORT`, where the runner's relay (`vereino-oauth-fake-relay.mjs`, #1939)
+ * forwards to the OAuth fake a spec starts and registers in `targetFile`
  * (`.ai/qa/tests/foundation/identity/_fixtures/`); the fake serves Facebook under `/facebook/`.
  */
-export function oauthFakeEnv(port) {
+export function oauthFakeEnv(port, targetFile = null) {
   const base = `http://127.0.0.1:${String(port)}`
   return {
     VEREINO_QA_OAUTH_FAKE_PORT: String(port),
+    ...(targetFile === null ? {} : { [OAUTH_FAKE_TARGET_FILE_ENV]: targetFile }),
     VEREINO_OAUTH_GOOGLE_CLIENT_ID: 'vereino-qa-google-client',
     VEREINO_OAUTH_GOOGLE_CLIENT_SECRET: 'fake-qa-google-secret',
     VEREINO_OAUTH_GOOGLE_AUTHORIZATION_URL: `${base}/authorize`,
@@ -166,6 +154,7 @@ export function buildAppEnv({
   secret = randomBytes(32).toString('hex'),
   superadminPassword = `qa-superadmin-${randomBytes(16).toString('hex')}`,
   oauthFakePort = null,
+  oauthFakeTargetFile = null,
   keyStoreEnv = null,
   library = {
     tenantId: randomUUID(),
@@ -178,7 +167,7 @@ export function buildAppEnv({
   const baseUrl = `http://127.0.0.1:${String(port)}`
   const env = {
     ...baseEnv,
-    ...(oauthFakePort === null ? {} : oauthFakeEnv(oauthFakePort)),
+    ...(oauthFakePort === null ? {} : oauthFakeEnv(oauthFakePort, oauthFakeTargetFile)),
     NODE_ENV: 'production',
     PORT: String(port),
     DATABASE_URL: databaseUrl,
@@ -297,6 +286,18 @@ export function runYarn(args, { env, cwd = APP_ROOT, spawnSyncImpl = spawnSync }
   return result.status ?? 1
 }
 
+/**
+ * `runYarn` without blocking the runner's event loop: the Playwright run takes most of a shard, and the OAuth fake
+ * relay of this process must keep answering meanwhile (#1939). Resolves the exit status (1 when killed).
+ */
+export function runYarnAsync(args, { env, cwd = APP_ROOT, spawnImpl = spawn }) {
+  return new Promise((resolve) => {
+    const child = spawnImpl('yarn', args, { cwd, env, stdio: 'inherit', shell: process.platform === 'win32' })
+    child.once('error', () => resolve(1))
+    child.once('exit', (code) => resolve(code ?? 1))
+  })
+}
+
 export function startApp({ env, cwd = APP_ROOT, spawnImpl = spawn, platform = process.platform }) {
   const child = spawnImpl('yarn', ['start'], {
     cwd,
@@ -382,7 +383,8 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
     stopImpl = stopProcessTree,
     waitForSignalImpl = waitForSignal,
     findFreePortImpl = findFreePort,
-    findEphemeralPortImpl = findEphemeralPort,
+    runYarnAsyncImpl = runYarnAsync,
+    startOAuthFakeRelayImpl = startOAuthFakeRelay,
     startKeyStoreImpl = startKeyStore,
     useVault = wantsVault(),
     image = process.env.VEREINO_IT_POSTGRES_IMAGE,
@@ -392,6 +394,7 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
   const database = await startDatabaseImpl({ image })
   let app = null
   let keyStore = null
+  let relay = null
   try {
     if (useVault) {
       log('[ephemeral] starting the key store (Vault)')
@@ -399,13 +402,16 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
     }
     // `start` keeps DEFAULT_PORT, which CI and the docs rely on (BACKWARD_COMPATIBILITY.md); `test` takes a free port.
     const port = options.port ?? (options.mode === 'start' ? DEFAULT_PORT : await findFreePortImpl())
-    // Only `test` runs the specs that start the Google fake; `start` keeps social sign-in disabled.
-    const oauthFakePort = options.mode === 'test' ? await findEphemeralPortImpl() : null
+    // Only `test` runs the specs that start the OAuth fake; `start` keeps social sign-in disabled. The relay holds the
+    // fake's address for the whole run, so no other process can take it before a spec starts the fake (#1939).
+    const oauthFakeTargetFile = path.join(stateDir, 'oauth-fake-target')
+    if (options.mode === 'test') relay = await startOAuthFakeRelayImpl({ targetFile: oauthFakeTargetFile })
     const env = buildAppEnv({
       databaseUrl: database.databaseUrl,
       port,
       stateDir,
-      oauthFakePort,
+      oauthFakePort: relay ? relay.port : null,
+      oauthFakeTargetFile: relay ? oauthFakeTargetFile : null,
       keyStoreEnv: keyStore ? keyStore.env : null,
     })
     const steps = options.build ? [['initialize'], ['build']] : [['initialize']]
@@ -431,9 +437,10 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
       throw new Error('[internal] yarn playwright install chromium failed')
     }
     const args = ['playwright', 'test', '--config', PLAYWRIGHT_CONFIG, ...(options.filter ? [options.filter] : [])]
-    return runYarnImpl(args, { env: options.shard ? { ...env, [SHARD_ENV]: options.shard } : env })
+    return await runYarnAsyncImpl(args, { env: options.shard ? { ...env, [SHARD_ENV]: options.shard } : env })
   } finally {
     if (app) stopImpl(app.child)
+    if (relay) await relay.stop()
     if (keyStore) await keyStore.stop()
     await database.stop()
     fs.rmSync(stateDir, { recursive: true, force: true })

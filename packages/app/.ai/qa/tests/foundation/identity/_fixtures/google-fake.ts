@@ -1,7 +1,10 @@
 // The in-process OAuth fake of the social sign-in tests (spec *Integration Coverage*, V-S04; #566, Facebook #567). The
 // ephemeral runner points the app's Google and Facebook clients at `http://127.0.0.1:$VEREINO_QA_OAUTH_FAKE_PORT`
-// (`oauthFakeEnv`), and a spec starts this server on that port (the suite runs with one worker, so one server at a
-// time). The test queues the identity the next authorization answers with, whichever provider asks.
+// (`oauthFakeEnv`), where its relay holds the port for the whole run (`scripts/vereino-oauth-fake-relay.mjs`, #1939: a
+// port only picked at the start could be taken before a spec starts the fake, EADDRINUSE). A spec starts this server
+// on any free port and registers it in `$VEREINO_QA_OAUTH_FAKE_TARGET_FILE`, which the relay forwards to (the suite
+// runs with one worker, so one server at a time). The test queues the identity the next authorization answers with,
+// whichever provider asks.
 // - Google (`/authorize`, `/token`): `/authorize` binds the identity to a one-time code and the PKCE challenge and
 //   redirects back to the app's callback; `/token` checks the client credentials (Basic), the redirect URI and the
 //   verifier (S256) and answers an id token. Its signature is a placeholder: the app does not verify it (V-S04 option
@@ -10,6 +13,7 @@
 //   the token endpoint checks the credentials in the form body, the redirect URI and the verifier and answers an
 //   access token; `/me` checks the bearer token and its `appsecret_proof` and answers `{ id, email? }`.
 import { createHash, createHmac, randomBytes } from 'node:crypto'
+import fs from 'node:fs'
 import http from 'node:http'
 
 export const QA_GOOGLE_CLIENT_ID = 'vereino-qa-google-client'
@@ -89,9 +93,38 @@ export function fakePort(): number {
   return port
 }
 
+/** The relay's target file (`OAUTH_FAKE_TARGET_FILE_ENV` of `scripts/vereino-oauth-fake-relay.mjs`), when the runner set one. */
+function relayTargetFile(): string | null {
+  const file = process.env.VEREINO_QA_OAUTH_FAKE_TARGET_FILE
+  return file && file.trim() !== '' ? file : null
+}
+
+/** Registers the fake's own port with the relay: written to a sibling file and renamed, so the relay never reads half. */
+function registerWithRelay(targetFile: string, port: number): void {
+  const pending = `${targetFile}.${String(process.pid)}`
+  fs.writeFileSync(pending, `${String(port)}\n`)
+  fs.renameSync(pending, targetFile)
+}
+
+/** Unregisters the fake, unless a later fake already registered its own port. */
+function unregisterFromRelay(targetFile: string, port: number): void {
+  try {
+    if (fs.readFileSync(targetFile, 'utf8').trim() === String(port)) fs.rmSync(targetFile, { force: true })
+  } catch {
+    // Nothing registered.
+  }
+}
+
 const CLIENT_IDS: Record<FakeProvider, string> = { google: QA_GOOGLE_CLIENT_ID, facebook: QA_FACEBOOK_CLIENT_ID }
 
-export async function startOAuthFake(port: number = fakePort()): Promise<OAuthFake> {
+/**
+ * Starts the fake. Under the runner's relay (the usual case) it listens on any free port and registers it with the
+ * relay, which answers on `VEREINO_QA_OAUTH_FAKE_PORT`; without a relay, or with an explicit `port`, it listens on that
+ * port itself.
+ */
+export async function startOAuthFake(explicitPort?: number): Promise<OAuthFake> {
+  const targetFile = explicitPort === undefined ? relayTargetFile() : null
+  const publicPort = explicitPort ?? fakePort()
   const queue: FakeAuthorization[] = []
   const codes = new Map<string, IssuedCode>()
   const accessTokens = new Map<string, FakeAuthorization>()
@@ -222,7 +255,7 @@ export async function startOAuthFake(port: number = fakePort()): Promise<OAuthFa
 
   const server = http.createServer((request, response) => {
     void (async () => {
-      const url = new URL(request.url ?? '/', `http://127.0.0.1:${String(port)}`)
+      const url = new URL(request.url ?? '/', `http://127.0.0.1:${String(publicPort)}`)
       const route = `${request.method ?? 'GET'} ${url.pathname}`
       if (route === 'GET /authorize') {
         authorize('google', url, response)
@@ -246,10 +279,12 @@ export async function startOAuthFake(port: number = fakePort()): Promise<OAuthFa
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
-    server.listen(port, '127.0.0.1', () => {
+    server.listen(targetFile === null ? publicPort : 0, '127.0.0.1', () => {
       resolve()
     })
   })
+  const listening = (server.address() as { port: number }).port
+  if (targetFile !== null) registerWithRelay(targetFile, listening)
 
   return {
     next(authorization) {
@@ -257,6 +292,7 @@ export async function startOAuthFake(port: number = fakePort()): Promise<OAuthFa
     },
     tokenRequests: () => tokenCount,
     async stop() {
+      if (targetFile !== null) unregisterFromRelay(targetFile, listening)
       for (const response of hanging) response.destroy()
       hanging.clear()
       await new Promise<void>((resolve) => {
