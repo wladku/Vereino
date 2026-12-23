@@ -30,6 +30,22 @@
      `VEREINO_QA_OAUTH_FAKE_PORT`, which the runner chooses once at start; about 45 minutes later another process on
      the shared self-hosted machine held it. Infra race, not caused by this PR; no test change.
 
+4. Shards 3/12 and 4/12 then failed too:
+   - `TEST-K05-vault-outage-write`: 0.11.0 refuses an encrypted write without a key itself
+     (`OM_ENCRYPTION_UNAVAILABLE_POLICY=reject`, default): 503 `ENCRYPTION_UNAVAILABLE` with the message key
+     `api.errors.serviceUnavailable`, which the shell prints untranslated, before Vereino's guard runs. The test now
+     accepts either refusal (shell message or 503 code); the invariants (refused, no row, never plaintext, ciphertext
+     once Vault is back) are unchanged. `docs/ops/key-store.md` expected this ("the guard stays until TEST-K05 runs
+     against the platform's refusal"). No UI reads `key_store_unavailable`.
+   - `TEST-S04-identity-ui`: axe `color-contrast` on `/login` (light). The 0.11.0 forgot-password link is
+     `text-accent-indigo`, #6366f1 on white = 4.46:1. `globals.css` sets `--accent-indigo: #4f46e5` (6.29:1) on that link
+     in light mode only, so the rest of the app's indigo accents do not change in an upgrade PR.
+   - `ISSUE-1512-course-instalment-problems`: the instalment with the problem lost focus. A diagnostic run showed
+     focus on the `CrudForm` banner `[data-crud-form-error]`: 0.11.0 `useRevealError` focuses it one animation frame
+     after a refused save, after `CoursePaymentEditor`'s effect. The editor now moves focus two frames later.
+   - `TEST-LF14-transport-tab` (flaky, passed on retry): `not.toMatch(/600|Parking|Brama/)` over the JSON body matched
+     a random session id (`6002daa2-…`). Pre-existing test bug, not caused by the upgrade; a follow-up issue is filed.
+
 ## Decisions
 
 - Rejected: wrapping `/club` pages in `BackendChromeProvider adminNavApi="/api/auth/admin/nav"`. That would add a
@@ -41,6 +57,9 @@
 - `packages/app/.ai/qa/tests/people/ISSUE-1153-theme-choice.spec.ts`
 - `packages/app/.ai/qa/tests/club_core/TEST-N09-public-header-sign-in.spec.ts`
 - `packages/app/src/modules/club_core/widgets/injection/add-external-place/widget.ts`
+- `packages/app/.ai/qa/tests/foundation/TEST-K05-vault-outage-write.spec.ts`
+- `packages/app/src/app/globals.css`
+- `packages/app/src/modules/payments/components/CoursePaymentEditor.tsx`
 - `.ai/lessons/club-spot-widgets-hide-themselves-when-refused.md` (a "Repeated" paragraph: a spot shared with the
   panel counts as a `/club` spot)
 - this log
@@ -52,6 +71,11 @@
 - `yarn test:integration:vereino --filter TEST-T12`: 1 passed (3.0m).
 - `yarn test:integration:vereino --filter TEST-N09`: 1 passed (2.6m).
 - `yarn test:integration:vereino --filter ISSUE-1153`: 1 passed (2.6m).
+- `yarn test:integration:vereino --filter TEST-K05`: 1 passed (2.1m).
+- `yarn test:integration:vereino --filter TEST-S04`: before the fix `1 failed` (the same `/login (light)`
+  `color-contrast` node as CI), after it 1 passed (2.6m).
+- `yarn test:integration:vereino --filter ISSUE-1512`: before the fix `1 failed` (focus on `[data-crud-form-error]`),
+  after it 1 passed (2.0m).
 
 ## Open problems
 

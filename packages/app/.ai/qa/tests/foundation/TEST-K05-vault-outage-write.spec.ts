@@ -8,10 +8,16 @@ import { HAS_VAULT, cli, sealVault, unsealVault, vault } from '../_fixtures/key-
 import { uiText } from '../_fixtures/ui-text'
 
 const KEY_STORE_UNAVAILABLE = uiText('foundation.errors.key_store_unavailable')
+// Since Open Mercato 0.11.0 the platform refuses first (`OM_ENCRYPTION_UNAVAILABLE_POLICY=reject`, the default): 503
+// `ENCRYPTION_UNAVAILABLE` with the message key `api.errors.serviceUnavailable`, which the shell prints untranslated.
+// Vereino's guard still answers `key_store_unavailable` for a write the platform lets through (#1930).
+const PLATFORM_UNAVAILABLE = /api\.errors\.serviceUnavailable/
+const REFUSED = new RegExp(`${KEY_STORE_UNAVAILABLE.source}|${PLATFORM_UNAVAILABLE.source}`)
+const REFUSAL_CODES = ['key_store_unavailable', 'ENCRYPTION_UNAVAILABLE']
 
 // TEST-K05 (key-store spec #740, DD-K12, Q-K04): a Vault fault never lets personal data be written in plaintext. In
 // the installed platform a sealed Vault (every call answers 503) or a token Vault refuses (403) switches encryption off
-// for writes; Vereino's guard refuses such a flush with 503 `key_store_unavailable`. A fresh process (the shell
+// for writes; Vereino's guard refuses such a flush with 503 `key_store_unavailable` (0.11.0 refuses it itself first). A fresh process (the shell
 // command `people bootstrap-admin`, which writes a person with encrypted names) is refused while Vault is sealed and
 // while the app policy is withdrawn, leaves no row behind, and succeeds with ciphertext once Vault is back. The app
 // process, which may still hold the club's key in its 15-minute cache, either refuses the save or stores ciphertext —
@@ -66,8 +72,8 @@ test('TEST-K05 writes of encrypted fields fail closed while no key is reachable'
     sealed = true
     const refused = bootstrapAdmin(scope, lastName)
     expect(refused.exitCode).not.toBe(0)
-    // The shell prints the error's message (503 `key_store_unavailable`).
-    expect(refused.stderr).toMatch(KEY_STORE_UNAVAILABLE)
+    // The shell prints the error's message (503 `ENCRYPTION_UNAVAILABLE` or `key_store_unavailable`).
+    expect(refused.stderr).toMatch(REFUSED)
     expect(await personNames(tenant.tenantId)).toEqual([])
 
     // The app: refused (503) or stored encrypted with its cached key — never plaintext.
@@ -75,7 +81,7 @@ test('TEST-K05 writes of encrypted fields fail closed while no key is reachable'
       data: { firstName: 'Ola', lastName, pesel: '90010100009' },
     })
     expect([201, 503]).toContain(appSave.status)
-    if (appSave.status === 503) expect(appSave.body?.code).toBe('key_store_unavailable')
+    if (appSave.status === 503) expect(REFUSAL_CODES).toContain(appSave.body?.code)
     for (const row of await personNames(club.tenant.tenantId)) expect(row.last_name).not.toBe(lastName)
 
     await unsealVault()
@@ -88,7 +94,7 @@ test('TEST-K05 writes of encrypted fields fail closed while no key is reachable'
     policyWithdrawn = true
     const denied = bootstrapAdmin(scope, lastName)
     expect(denied.exitCode).not.toBe(0)
-    expect(denied.stderr).toMatch(KEY_STORE_UNAVAILABLE)
+    expect(denied.stderr).toMatch(REFUSED)
     expect(await personNames(tenant.tenantId)).toEqual([])
     expect((await vault('PUT', 'sys/policies/acl/vereino-app', undefined, { policy: APP_POLICY })).status).toBe(204)
     policyWithdrawn = false

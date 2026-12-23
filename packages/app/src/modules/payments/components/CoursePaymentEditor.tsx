@@ -161,13 +161,23 @@ export function CoursePaymentEditor({
   // A server refusal the form cannot see shows its message at the list.
   if (showProblems && error && problems.length === 0) problems.push({ fieldId: listId, message: error })
   const messageAt = (fieldId: string) => problems.find((problem) => problem.fieldId === fieldId)?.message ?? null
-  // The focus moves once per refused save, not each time the first problem changes while typing.
+  // The focus moves once per refused save, not each time the first problem changes while typing. Open Mercato 0.11.0
+  // `CrudForm` focuses its own error banner one animation frame after a refused save (`useRevealError`), so the move
+  // waits two frames and lands on the instalment after it (#1930).
   const problemsRef = React.useRef(problems)
   React.useEffect(() => {
     problemsRef.current = problems
   })
   React.useEffect(() => {
-    if (error) focusFirstProblem(problemsRef.current)
+    if (!error) return
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => {
+        focusFirstProblem(problemsRef.current)
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+    }
   }, [error])
 
   const update = (key: string, patch: Partial<InstalmentRow>) => {

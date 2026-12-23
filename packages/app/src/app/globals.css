@@ -858,6 +858,13 @@ input[type='radio'] {
   margin-block: -0.875rem;
 }
 
+/* Open Mercato 0.11.0 colours the forgot-password link `text-accent-indigo`: the light #6366f1 on the white card is
+   4.46:1, below the 4.5:1 of normal text (WCAG 1.4.3; TEST-S04, #1930). Light mode takes indigo-600 there (6.29:1);
+   the dark token already passes. */
+html:not(.dark) .vereino-login-body form a[href="/reset"] {
+  --accent-indigo: #4f46e5;
+}
+
 .vereino-login-body form > button[type="submit"],
 .vereino-login-body form > .rounded-md > button[type="button"],
 .vereino-login-body [data-testid="login-return-dashboard"] > a {
