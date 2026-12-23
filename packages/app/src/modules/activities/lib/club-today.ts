@@ -1,7 +1,7 @@
 // The `/club` Today tiles (club spec `/club` *Behavior*, README M-02; REQ-006, REQ-007; E06-S16, #98): which sessions
-// the calendar tile lists, the session it names when today and tomorrow are empty, the notices of one card, whether a
-// person's declaration buttons show, and the success message of a declaration. Pure: the widget passes the club-zone
-// "today" and "tomorrow".
+// the calendar tile lists, the next session it names for each person without one today or tomorrow (#1901), the notices
+// of one card, whether a person's declaration buttons show, and the success message of a declaration. Pure: the widget
+// passes the club-zone "today" and "tomorrow".
 
 export type TodaySessionStatus = 'planned' | 'done' | 'cancelled'
 
@@ -20,23 +20,41 @@ function byStart<T extends TodayEntry>(left: T, right: T): number {
   return left.occurrence.startAt.localeCompare(right.occurrence.startAt)
 }
 
+/** A calendar entry with the persons it concerns (the member, or each ward of a guardian). */
+export type TodayEntryWithPersons = TodayEntry & { persons: readonly { personId: string }[] }
+
 /**
- * The sessions of today and tomorrow in start order (`soon`), and — when there are none — the first session after
- * tomorrow that is not cancelled (`next`), from the entries the tile already read.
+ * The sessions of today and tomorrow in start order (`soon`), and the next session after tomorrow (`next`, in start
+ * order) of every concerned person who has no session today or tomorrow that is not cancelled — so a guardian of two
+ * children sees each child's next session, and a guardian who just set the password sees what comes next (#1901). A
+ * session shared by several such persons shows once. From the entries the tile already read; cancelled sessions never
+ * count as a next one.
  */
-export function splitTodaySessions<T extends TodayEntry>(
+export function splitTodaySessions<T extends TodayEntryWithPersons>(
   entries: readonly T[],
   today: string,
   tomorrow: string,
-): { soon: T[]; next: T | null } {
+): { soon: T[]; next: T[] } {
   const soon = entries
     .filter((entry) => entry.occurrence.occurrenceDate === today || entry.occurrence.occurrenceDate === tomorrow)
     .sort(byStart)
-  if (soon.length > 0) return { soon, next: null }
-  const later = entries
+  const served = new Set(
+    soon.filter((entry) => entry.occurrence.status !== 'cancelled').flatMap((entry) => personKeys(entry)),
+  )
+  const next = entries
     .filter((entry) => entry.occurrence.occurrenceDate > tomorrow && entry.occurrence.status !== 'cancelled')
     .sort(byStart)
-  return { soon, next: later[0] ?? null }
+    .filter((entry) => {
+      const fresh = personKeys(entry).filter((key) => !served.has(key))
+      fresh.forEach((key) => served.add(key))
+      return fresh.length > 0
+    })
+  return { soon, next }
+}
+
+/** The persons an entry concerns; an entry naming none counts as the member's own. */
+function personKeys(entry: TodayEntryWithPersons): string[] {
+  return entry.persons.length > 0 ? entry.persons.map((person) => person.personId) : ['']
 }
 
 export type TodayNotice = { kind: 'cancelled'; reason: string | null } | { kind: 'closed' }
