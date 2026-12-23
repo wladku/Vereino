@@ -128,15 +128,16 @@ export function reorderedPositions(
   return changes
 }
 
-/** The manager-only route that streams a picture's bytes (never the platform image route, DD-I12). */
-export function pictureContentUrl(clubEventId: string, fileId: string): string {
+/**
+ * The route that streams a file's bytes: a picture for the event's managers only (never the platform image route,
+ * DD-I12), the poster or a funder logo for anyone who may read the event (#1930).
+ */
+export function clubEventFileContentUrl(clubEventId: string, fileId: string): string {
   return `/api/activities/club-events/${encodeURIComponent(clubEventId)}/files/${encodeURIComponent(fileId)}/content`
 }
 
-/** The staff preview URL of an image attachment (the authenticated platform image route). */
-export function staffImageUrl(attachmentId: string): string {
-  return `/api/attachments/image/${encodeURIComponent(attachmentId)}`
-}
+/** The manager-only route that streams a picture's bytes (DD-I12). */
+export const pictureContentUrl = clubEventFileContentUrl
 
 export type ClubEventFileRow = {
   id: string

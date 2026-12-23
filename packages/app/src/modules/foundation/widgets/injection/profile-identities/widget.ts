@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<Record<string, never>, Record<string, unknow
     id: 'foundation.injection.profile-identities',
     title: 'Member profile: connected accounts',
     description: 'The sign-in identities of the signed-in user, with connect and disconnect.',
-    features: ['foundation.identity.self'],
     priority: 100,
     enabled: true,
   },

@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'activities.injection.club-own-absences',
     title: 'Member pages: own absences',
     description: 'The member’s own absence notices and “Report an absence”.',
-    features: ['activities.attendance.declare'],
     priority: 150,
     enabled: true,
   },

@@ -22,7 +22,13 @@ import { registerCommand, type CommandHandler, type CommandRuntimeContext } from
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { hasKind, type ActingRole } from '@vereino/core'
-import { authorizeScoped, foundationErrors, prefetchSessionScope, trustedScopeOf } from '@/modules/foundation'
+import {
+  authorizeScoped,
+  foundationErrors,
+  prefetchSessionScope,
+  readOwnedFile,
+  trustedScopeOf,
+} from '@/modules/foundation'
 import { trainingErrors } from '../api/errors'
 import { Exercise, Outline } from '../data/entities'
 import {
@@ -270,11 +276,9 @@ export async function readExerciseImage(
 ): Promise<CheckedImage | null> {
   if (!ctx.container.hasRegistration('attachmentService')) return null
   try {
-    const file = await attachmentServiceOf(ctx as CommandRuntimeContext).readScoped({
+    const file = await readOwnedFile(attachmentServiceOf(ctx as CommandRuntimeContext), club, {
       attachmentId,
-      auth: { sub: 'training:exercise-image', tenantId: club.tenantId, orgId: club.organizationId, roles: [] },
       ...exerciseImageOwner(exerciseId),
-      requirePrivatePartition: true,
     })
     return { buffer: file.buffer, mimeType: file.mimeType, fileName: file.fileName }
   } catch {
@@ -367,8 +371,7 @@ const createExerciseCommand: CommandHandler<Record<string, unknown>, ExerciseCom
     })
     if (box.image) {
       const club = scopeOf(result.entity)
-      const auth = { sub: 'training:exercise-save', tenantId: club.tenantId, orgId: club.organizationId, roles: [] }
-      const file = await readOutlineImage(ctx.container, auth, box.image.outline)
+      const file = await readOutlineImage(ctx.container, club, box.image.outline)
       if (file) {
         await copyImage(
           ctx,

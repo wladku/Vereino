@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'communication.injection.club-notifications',
     title: 'Member header: notifications',
     description: 'The number of unread in-app notifications and the way to the list.',
-    features: ['notifications.view'],
     priority: 50,
     enabled: true,
   },

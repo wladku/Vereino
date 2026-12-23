@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<DutiesRowBadgeContext, Record<string, unknow
     id: 'duties.injection.session-row-badge',
     title: 'Duties: free places',
     description: 'The free places of the duty slots of an upcoming session.',
-    features: ['duties.manage'],
     priority: 90,
     enabled: true,
   },

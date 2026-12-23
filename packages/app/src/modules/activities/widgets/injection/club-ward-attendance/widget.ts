@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<ClubWardAttendanceContext, Record<string, un
     id: 'activities.injection.club-ward-attendance',
     title: 'Member pages: attendance of a ward',
     description: 'The ward’s attendance this month, last month and this season, and the sessions missed this month.',
-    features: ['activities.attendance.declare'],
     priority: 190,
     enabled: true,
   },

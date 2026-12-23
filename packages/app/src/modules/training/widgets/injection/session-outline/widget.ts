@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<SessionOutlineContext, Record<string, unknow
     id: 'training.injection.session-outline',
     title: 'Session outline',
     description: 'The training outline of the session: add one, read it while running the session, edit it, print it.',
-    features: ['training.outlines.write'],
     priority: 100,
     enabled: true,
   },

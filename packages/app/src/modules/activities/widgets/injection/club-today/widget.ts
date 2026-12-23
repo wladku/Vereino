@@ -12,7 +12,6 @@ const widget: InjectionWidgetModule<ClubTodayContext, Record<string, unknown>> =
     id: 'activities.injection.club-today',
     title: 'Today: calendar and attendance',
     description: 'The sessions of today and tomorrow and the declarations waiting for the guardian.',
-    features: ['people.self'],
     priority: 100,
     enabled: true,
   },

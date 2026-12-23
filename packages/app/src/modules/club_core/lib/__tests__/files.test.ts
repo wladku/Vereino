@@ -18,6 +18,7 @@ import {
   detectFileFormat,
   effectiveLogo,
   nameInitial,
+  staffFileUrl,
   staffLogoUrl,
   storedFileName,
 } from '../files'
@@ -162,9 +163,10 @@ describe('effective logo', () => {
     expect(nameInitial(undefined)).toBe('?')
   })
 
-  it('builds the authenticated image URL of a logo', () => {
-    expect(staffLogoUrl('abc')).toBe('/api/attachments/image/abc?width=128&height=128&cropType=contain')
-    expect(staffLogoUrl('abc', 64)).toBe('/api/attachments/image/abc?width=64&height=64&cropType=contain')
+  it('builds the authenticated URLs of a file and of a logo image', () => {
+    expect(staffFileUrl('a b')).toBe('/api/club_core/files/a%20b')
+    expect(staffLogoUrl('abc')).toBe('/api/club_core/files/abc?size=128')
+    expect(staffLogoUrl('abc', 64)).toBe('/api/club_core/files/abc?size=64')
     expect(staffLogoUrl(null)).toBeNull()
   })
 })

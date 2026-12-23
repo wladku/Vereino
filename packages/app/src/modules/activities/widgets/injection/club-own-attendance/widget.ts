@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'activities.injection.club-own-attendance',
     title: 'Member pages: own attendance',
     description: 'The member’s own attendance this month, last month and this season, and the sessions missed.',
-    features: ['activities.attendance.declare'],
     priority: 140,
     enabled: true,
   },

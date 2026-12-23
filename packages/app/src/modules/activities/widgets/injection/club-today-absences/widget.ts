@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'activities.injection.club-today-absences',
     title: 'Today: reported absences',
     description: 'The open absence notices of the member and their wards.',
-    features: ['activities.attendance.declare'],
     priority: 98,
     enabled: true,
   },

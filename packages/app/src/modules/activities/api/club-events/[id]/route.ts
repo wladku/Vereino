@@ -65,7 +65,7 @@ const clubEventFileSchema = z.object({
   mimeType: z.string(),
   fileSize: z.number().int(),
   position: z.number().int().describe('The logos’ upload order.'),
-  url: z.string().describe('The authenticated image route `/api/attachments/image/{id}`.'),
+  url: z.string().describe('The authenticated content route `/api/activities/club-events/{id}/files/{fileId}/content`.'),
   createdAt: z.string(),
   updatedAt: z.string().describe('The file’s lock token (DELETE).'),
 })

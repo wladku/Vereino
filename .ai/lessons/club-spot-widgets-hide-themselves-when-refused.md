@@ -11,7 +11,9 @@ topics: ["injection-widgets", "member-pages", "acl", "feature-gating"]
 
 **Problem**: `InjectionSpot` on the member `/club` pages mounts every widget of the spot regardless of `metadata.features` (the messages tile mounts for wards too and gets a 403 from its count). A tile that renders its chrome while loading or on any failed read therefore shows up for every member, including ones the API refuses.
 
-**Rule**: A widget on a `/club` spot treats `metadata.features` as documentation only. It renders nothing while its first read is pending and nothing when the read answers 401 or 403 (keep the HTTP status on the thrown error); only other failures fall back to the plain link or "Try again". When the tile's text can match another test's negative assertion (e.g. "Payments"), run that test too.
+**Update (Open Mercato 0.11.0, #1930)**: `InjectionSpot` now drops a widget with `metadata.features` when the page has no ACL source (no `BackendChromeProvider` payload, no portal session). `/club` has none, so a feature-gated widget there never renders; the 39 member widgets lost their `metadata.features` in #1930 and rely on their own checks below.
+
+**Rule**: A widget on a `/club` spot declares no `metadata.features` (0.11.0 would hide it). It renders nothing while its first read is pending and nothing when the read answers 401 or 403 (keep the HTTP status on the thrown error); only other failures fall back to the plain link or "Try again". When the tile's text can match another test's negative assertion (e.g. "Payments"), run that test too.
 
 **Applies to**: `packages/app/src/modules/*/widgets/injection/club-*/widget.client.tsx`, the spots `vereino:club:today:sections` and `vereino:club:today:payments` of `people`'s `ClubTodayPage`.
 

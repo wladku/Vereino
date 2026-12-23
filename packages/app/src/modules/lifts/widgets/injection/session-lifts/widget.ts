@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<SessionLiftsContext, Record<string, unknown>
     id: 'lifts.injection.session-lifts',
     title: 'Session lifts',
     description: 'Free seats, offers, requests and the caller’s agreed lifts of a session.',
-    features: ['lifts.use'],
     priority: 100,
     enabled: true,
   },

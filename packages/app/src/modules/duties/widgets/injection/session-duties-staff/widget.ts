@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<SessionDutiesStaffContext, Record<string, un
     id: 'duties.injection.session-duties-staff',
     title: 'Session duties (staff)',
     description: 'Add, edit and cancel the duty slots of a session; release volunteers and see their phones.',
-    features: ['duties.manage'],
     priority: 80,
     enabled: true,
   },

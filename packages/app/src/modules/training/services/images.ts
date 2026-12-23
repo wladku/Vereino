@@ -9,6 +9,7 @@ import type { AwilixContainer } from 'awilix'
 import { outlineFileReferences } from '../data/queries'
 import { OUTLINE_IMAGE_OWNER_ENTITY, OUTLINE_IMAGE_PARTITION } from '../lib/images'
 import type { OutlineImageRef } from '../lib/outline'
+import { readOwnedFile } from '@/modules/foundation'
 import type { TrainingScope } from './directory'
 
 function attachments(container: AwilixContainer): AttachmentService | null {
@@ -57,21 +58,19 @@ export async function releaseUnusedFiles(
 
 export type ImageFile = { buffer: Buffer; mimeType: string; fileName: string }
 
-/** The bytes of an image or a file the outline references, read as its owner's file; null when it is not available. */
+/**
+ * The bytes of an image or a file the outline references, read as its owner's file in the club's scope; null when it
+ * is not available. The caller authorized the reader on the outline first (#1930).
+ */
 export async function readOutlineImage(
   container: AwilixContainer,
-  auth: Parameters<AttachmentService['readScoped']>[0]['auth'],
+  scope: TrainingScope,
   image: OutlineImageRef,
 ): Promise<ImageFile | null> {
   const service = attachments(container)
   if (!service) return null
   try {
-    const file = await service.readScoped({
-      attachmentId: image.attachmentId,
-      auth,
-      ...imageOwner(image),
-      requirePrivatePartition: true,
-    })
+    const file = await readOwnedFile(service, scope, { attachmentId: image.attachmentId, ...imageOwner(image) })
     return { buffer: file.buffer, mimeType: file.mimeType, fileName: file.fileName }
   } catch {
     return null

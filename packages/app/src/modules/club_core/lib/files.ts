@@ -40,6 +40,12 @@ export const PLACE_FILE_KINDS = ['photo', 'regulations'] as const
 /** Attachment owner (the place) and assignment (the file link) of a place file (the upload and the public read). */
 export const PLACE_FILE_OWNER_ENTITY = 'club_core:place'
 export const PLACE_FILE_ASSIGNMENT = 'club_core:place_file'
+/** Attachment owner and assignment of the club logo (the club settings row) and of a section's logo and materials. */
+export const CLUB_LOGO_FILE = { entityId: 'club_core:club_settings', assignment: 'club_core:club_logo' } as const
+export const SECTION_LOGO_FILE = { entityId: 'club_core:section', assignment: 'club_core:section_logo' } as const
+export const SECTION_MATERIAL_FILE = { entityId: 'club_core:section', assignment: 'club_core:section_material' } as const
+/** The private partition of the platform `attachments` module every club_core file is stored in. */
+export const CLUB_CORE_FILE_PARTITION = 'privateAttachments'
 export type PlaceFileKind = (typeof PLACE_FILE_KINDS)[number]
 
 /** Formats of a place photo: the logo image formats (no SVG). */
@@ -95,9 +101,15 @@ export function nameInitial(name: string | null | undefined): string {
   return match ? match[0].toLocaleUpperCase() : '?'
 }
 
-/** The authenticated URL of a logo image (the platform's attachment image route, same organization only). */
+/**
+ * The authenticated URL of a club_core file for staff (`GET /api/club_core/files/{attachmentId}`; since Open Mercato
+ * 0.11.0 the platform attachment routes refuse Vereino's files, #1930).
+ */
+export function staffFileUrl(attachmentId: string): string {
+  return `/api/club_core/files/${encodeURIComponent(attachmentId)}`
+}
+
+/** The authenticated URL of a logo or photo image, scaled to fit a `size` px square. */
 export function staffLogoUrl(attachmentId: string | null, size = 128): string | null {
-  return attachmentId
-    ? `/api/attachments/image/${attachmentId}?width=${String(size)}&height=${String(size)}&cropType=contain`
-    : null
+  return attachmentId ? `${staffFileUrl(attachmentId)}?size=${String(size)}` : null
 }

@@ -13,6 +13,7 @@ import {
   errorResponse,
   scopeContract,
   trustedScopeOf,
+  readOwnedFile,
 } from '@/modules/foundation'
 import type { ContractAttachmentResult } from '../../../../commands/contract-files'
 import { CLUB_CORE_PARTITION, withUpload } from '../../../../commands/logos'
@@ -88,13 +89,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     if (!contract) return notFound()
     await assertInScope(await scopeContract.resolve(ctx), STRUCTURE_WRITE_KINDS, structureTarget(contract))
     if (!contract.attachmentId || !ctx.container.hasRegistration('attachmentService')) return notFound()
-    const file = await ctx.container.resolve<AttachmentService>('attachmentService').readScoped({
+    // The grants above authorized the caller on the contract; the read is the contract's own file (#1930).
+    const file = await readOwnedFile(ctx.container.resolve<AttachmentService>('attachmentService'), scope, {
       attachmentId: contract.attachmentId,
-      auth: ctx.auth,
       expectedOwner: { entityId: CONTRACT_ATTACHMENT_OWNER_ENTITY, recordId: contract.id },
       expectedAssignment: { type: CONTRACT_ATTACHMENT_ASSIGNMENT, id: contract.id },
       expectedPartitionCode: CLUB_CORE_PARTITION,
-      requirePrivatePartition: true,
     })
     return new Response(new Uint8Array(file.buffer), {
       headers: {

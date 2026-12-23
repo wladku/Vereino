@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'payments.injection.club-today-cash-handovers',
     title: 'Today: handovers to confirm',
     description: 'Cash handovers the collectors sent, waiting for confirmation.',
-    features: ['payments.cash.settle'],
     priority: 85,
     enabled: true,
   },

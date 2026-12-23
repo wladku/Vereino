@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<Record<string, never>, Record<string, unknow
     id: 'web_push.injection.profile-push',
     title: 'Member profile: push notifications',
     description: 'Push on this device, categories, quiet hours and the devices of the signed-in user.',
-    features: ['web_push.use'],
     priority: 100,
     enabled: true,
   },
