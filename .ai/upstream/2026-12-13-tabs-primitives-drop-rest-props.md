@@ -1,6 +1,6 @@
 ---
 title: "fix(ui): forward data-* and other HTML props in TabsList, TabsTrigger and TabsContent"
-status: filed
+status: fixed-upstream
 channel: pull-request
 upstream: "https://github.com/open-mercato/open-mercato/pull/12492"
 found: 2026-12-13
@@ -51,3 +51,7 @@ Lesson `tabs-primitives-drop-data-testid` (#122): test ids go on a wrapping `div
 ## Linked issues
 
 None found.
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0 (landed through #12793): the tab primitives pass the rest props (`tabs.tsx:142,161,217,233,385,400`). The wrapper divs and the lesson `tabs-primitives-drop-data-testid` stay until a later change moves the test ids onto the primitives (#1930).

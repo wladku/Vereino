@@ -63,19 +63,24 @@ accepts either setup.
 |---|---|
 | `SYSTEM_EMAIL_PROVIDER` | `resend` |
 | `RESEND_API_KEY` | the key from step 1.4, sealed |
-| `NOTIFICATIONS_EMAIL_FROM` | `Vereino <noreply@mail.vereino.org>` — an address on the sending subdomain |
+| `NOTIFICATIONS_EMAIL_FROM` | `noreply@mail.vereino.org` — a bare address on the sending subdomain, no display name |
 | `EMAIL_FROM` | the same address |
 
 - The app picks `NOTIFICATIONS_EMAIL_FROM`, then `EMAIL_FROM`, then `ADMIN_EMAIL` ([`packages/app/.env.example`](../../packages/app/.env.example)).
   Every one that is set must be on `mail.vereino.org`, or the provider refuses the message or DMARC fails.
-- With a club domain set, the sender's display name becomes "<club> via Vereino" in front of this address
-  ([`deploy.md` → *Club addresses*](deploy.md); many clubs spec REQ-M03). The address itself never changes per club.
+- Since Open Mercato 0.11.0 (#1930) the Resend channel sends every message through the instance key from the operator
+  sender and refuses a value that is not one bare address: `Vereino <noreply@mail.vereino.org>` makes every e-mail
+  fail. Set the bare address before deploying 0.11.0.
+- The same platform change replaces the sender Vereino builds, so the display name "<club> via Vereino"
+  ([`deploy.md` → *Club addresses*](deploy.md); many clubs spec REQ-M03) is not shown while the instance key sends;
+  receivers see the bare operator address. Bringing the club name back is #1932 (follow-up of #1930). The address itself
+  never changes per club.
 - Staging uses the same subdomain and its own API key, or a second sending subdomain checked the same way.
 
 ## 4. Check the records
 
 ```bash
-yarn ops:mail-dns mail.vereino.org --from "Vereino <noreply@mail.vereino.org>"
+yarn ops:mail-dns mail.vereino.org --from noreply@mail.vereino.org
 ```
 
 Without `--from` the command checks `NOTIFICATIONS_EMAIL_FROM` and `EMAIL_FROM` of the current environment. It reads

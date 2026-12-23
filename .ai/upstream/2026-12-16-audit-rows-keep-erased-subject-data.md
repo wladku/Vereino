@@ -20,3 +20,7 @@ open_mercato_version: 0.10.1
 ## Text to file
 
 Nothing to file: #12304 covers it. Keep this record until Vereino installs the release that ships it, then wire `stripForResources` into the anonymisation and set the status here.
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0: `ActionLogService.stripForResources(scope, refs)` (`audit_logs/services/actionLogService.ts:1553`). Adopting it in the person erasure is #1664 (#1930).
