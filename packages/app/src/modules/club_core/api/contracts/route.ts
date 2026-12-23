@@ -71,6 +71,7 @@ export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({
       'valid_from',
       'valid_to',
       'terms',
+      'notes',
       'attachment_id',
       'tenant_id',
       'organization_id',
@@ -138,13 +139,13 @@ export const openApi = buildOpenApi({
   create: {
     schema: contractCreateSchema,
     description:
-      "Creates a contract (club administrator). A `coach` contract names a person and carries every rate of the club's settlement model in grosz (`units_per_contract`: `baseMonthly`, `unitRate`, `matchRate`, `travelRate`; `fixed_base_adjusted`: `baseMonthly`, `sessionAmount`, `tripAmount`); a `facility_management` agreement may carry the rental terms of the owner's places, `paymentDeadlineDays` (a whole number 0–60) and `autoExpireUnpaid` (boolean); the other kinds store no terms. Errors: 400 invalid input, 403 `scope_denied`, 409 `contract_overlap`, 422 `contract_party_invalid`, `contract_terms_invalid`, `validity_inverted`.",
+      "Creates a contract (club administrator). A `coach` contract names a person and carries every rate of the club's settlement model in grosz (`units_per_contract`: `baseMonthly`, `unitRate`, `matchRate`, `travelRate`; `fixed_base_adjusted`: `baseMonthly`, `sessionAmount`, `tripAmount`); a `facility_management` agreement may carry the rental terms of the owner's places, `paymentDeadlineDays` (a whole number 0–60) and `autoExpireUnpaid` (boolean); the other kinds store no terms. Any kind may carry free-text `notes` (up to 4000 characters, stored encrypted; #1879). Errors: 400 invalid input, 403 `scope_denied`, 409 `contract_overlap`, 422 `contract_party_invalid`, `contract_terms_invalid`, `validity_inverted`.",
   },
   update: {
     schema: contractUpdateSchema,
     responseSchema: updateResponseSchema,
     description:
-      'Changes the period and terms of a contract (its party and kind are fixed); send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it). Errors: 403 `scope_denied`, 404, 409 `optimistic_lock_conflict`, `contract_overlap`, 422 `contract_terms_invalid`, `validity_inverted`.',
+      'Changes the period, terms and free-text `notes` of a contract (its party and kind are fixed); send the lock token in the platform optimistic-lock header (400 `lock_token_required` without it). Errors: 403 `scope_denied`, 404, 409 `optimistic_lock_conflict`, `contract_overlap`, 422 `contract_terms_invalid`, `validity_inverted`.',
   },
   del: {
     schema: contractDeleteSchema,

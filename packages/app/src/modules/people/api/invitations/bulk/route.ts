@@ -3,7 +3,7 @@
 // group, a section, or the whole club) will be invited and who cannot be, with counts and names only — never an e-mail
 // or a phone. `POST` invites at most 50 of the previewed ids through `people.invitations.bulk_invite`; the client sends
 // the "will be invited" ids in chunks. A group or section of another club, or ids of another club, read and invite
-// nothing (D-034).
+// nothing (D-034). `GET` also answers the invitation e-mail the send delivers, as its preview (#1899).
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -18,7 +18,7 @@ import {
 } from '../../../lib/bulk-invitations'
 import { peopleErrors } from '../../errors'
 import { limitBulkInvitations } from '../../../services/account-limits'
-import { previewBulkInvitationPlan } from '../../../services/bulk-invitations'
+import { bulkInvitationEmailPreview, previewBulkInvitationPlan } from '../../../services/bulk-invitations'
 import { errorSchema } from '../../shared'
 
 // `people.invitations.bulk` (#1847): the club administrator holds it through `people.*`, a coordinator by Q-FI01.
@@ -45,9 +45,12 @@ export async function GET(request: Request): Promise<Response> {
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx?.auth || !scope) return Response.json({ error: 'Unauthorized' }, { status: 401 })
     const reach = bulkReach(await scopeContract.resolve(ctx))
-    const { plan, heldForAdministrator } = await previewBulkInvitationPlan(ctx.container, scope, reach, query)
+    const [{ plan, heldForAdministrator }, email] = await Promise.all([
+      previewBulkInvitationPlan(ctx.container, scope, reach, query),
+      bulkInvitationEmailPreview(ctx.container, scope),
+    ])
     return Response.json(
-      { selection: selectionKind(query), ...bulkPreview(plan), heldForAdministrator },
+      { selection: selectionKind(query), ...bulkPreview(plan), heldForAdministrator, email },
       { headers: { 'cache-control': 'no-store' } },
     )
   } catch (error: unknown) {
@@ -108,6 +111,17 @@ const previewSchema = z.object({
     sharedEmail: z.array(itemSchema),
   }),
   heldForAdministrator: z.number(),
+  email: z.object({
+    locale: z.string(),
+    senderName: z.string(),
+    from: z.string().nullable(),
+    subject: z.string(),
+    preview: z.string(),
+    title: z.string(),
+    body: z.string(),
+    cta: z.string(),
+    hint: z.string(),
+  }),
 })
 
 const sendResultSchema = z.object({
@@ -128,7 +142,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'Preview the bulk invitation of a group, a section or the whole club',
       description:
-        'The club administrator, or a coordinator for the families of the own sections (Q-FI01: only guardians whose every active ward is in those sections and who hold no staff role, IL-D03; a coach holds no `people.invitations.bulk`). Every active guardian, with an active guardianship today, of an active child who is a participant of a selected group, in exactly one category: will be invited, already invited, already joined, blocked (counted only), no e-mail, no birth date, below the account age, or an e-mail shared with another guardian or already a login. Names and the children’s first names and groups only — no e-mail or phone. Without `groupId` or `sectionId` the whole club (a coordinator: the own sections); a group or section of another club or outside the reach yields an empty plan. `heldForAdministrator` (additive, #1902) counts the guardians of the selection that IL-D03 leaves to the club administrator and who have no account yet — a number only, no names or ids; always 0 for the administrator.',
+        'The club administrator, or a coordinator for the families of the own sections (Q-FI01: only guardians whose every active ward is in those sections and who hold no staff role, IL-D03; a coach holds no `people.invitations.bulk`). Every active guardian, with an active guardianship today, of an active child who is a participant of a selected group, in exactly one category: will be invited, already invited, already joined, blocked (counted only), no e-mail, no birth date, below the account age, or an e-mail shared with another guardian or already a login. Names and the children’s first names and groups only — no e-mail or phone. `email` is the invitation e-mail the send delivers, in the club’s language and from the same copy and sender, without a link (#1899); reading it creates no account, link or delivery. Without `groupId` or `sectionId` the whole club (a coordinator: the own sections); a group or section of another club or outside the reach yields an empty plan. `heldForAdministrator` (additive, #1902) counts the guardians of the selection that IL-D03 leaves to the club administrator and who have no account yet — a number only, no names or ids; always 0 for the administrator.',
       query: querySchema,
       responses: [{ status: 200, description: 'The preview', schema: previewSchema }],
       errors: [

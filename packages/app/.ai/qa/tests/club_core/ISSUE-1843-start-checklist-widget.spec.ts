@@ -25,7 +25,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // (#1844) the `people` lines (families, coaches, first coach signed in) are on the list too, with the "create the
 // groups first" hint on `families`; the fold needs a child in a group and a coach who signed in. Since phase 3 (#1845)
 // the `payments` lines (fees, online payment) are on the list too, marked optional, and the widget folds while both
-// are still open (AC-CS04): ten lines, eight of them required.
+// are still open (AC-CS04): ten lines, eight of them required. Since #1877 the widget links the how-to guides of
+// `docs/help/` in the page's language, in a new tab, folded or not.
 test.describe.configure({ timeout: 480_000 })
 
 const STEPS = [
@@ -42,6 +43,8 @@ const STEPS = [
 ]
 const OPTIONAL = ['fees', 'online_payment']
 const REQUIRED = STEPS.filter((key) => !OPTIONAL.includes(key))
+
+const HELP_BASE = 'https://github.com/wladku/Vereino/blob/main/docs/help'
 
 async function setLocale(page: Page, locale: 'pl' | 'en'): Promise<void> {
   await page.context().addCookies([{ name: 'locale', value: locale, url: new URL(page.url()).origin }])
@@ -192,6 +195,11 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
         await expect(stepLine(page, 'online_payment')).toContainText(
           uiTextIn(locale, 'payments.startChecklist.steps.online_payment.title'),
         )
+        // The how-to guides of docs/help in the user's language, in a new tab (#1877).
+        const help = page.getByTestId('club-start-checklist-help')
+        await expect(help).toContainText(uiTextIn(locale, 'club_core.startChecklist.help'))
+        await expect(help).toHaveAttribute('href', `${HELP_BASE}/${locale}/README.md`)
+        await expect(help).toHaveAttribute('target', '_blank')
         if (width === 375) await expectNoPageOverflow(page, 375)
         expect(await stepsUnderTheirTags(page), `${locale} ${String(width)}`).toEqual([])
         Object.assign(
@@ -223,6 +231,10 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
         uiTextIn(locale, 'club_core.startChecklist.complete').replace('{club}', 'KS Victoria'),
       )
       await expect(page.getByTestId('club-start-checklist-steps')).toHaveCount(0)
+      await expect(page.getByTestId('club-start-checklist-help')).toHaveAttribute(
+        'href',
+        `${HELP_BASE}/${locale}/README.md`,
+      )
       await page.getByTestId('club-start-checklist-show').click()
       await expect(page.getByTestId('club-start-checklist-steps')).toBeVisible()
       for (const key of REQUIRED) await expect(stepLine(page, key)).toHaveAttribute('data-state', 'done')

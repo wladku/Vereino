@@ -159,3 +159,28 @@ export function publicScheduleBlock(
   }
   return groups.length > 0 ? { groups } : null
 }
+
+/** The club places of one public group's regular series (`groupSeriesPlaceIds`, #1891). */
+export type PublicGroupPlaceIds = { groupId: string; placeIds: string[] }
+
+/**
+ * The club places of each public group's regular series as `publicScheduleBlock` lists them (#1891): the
+ * `defaultPlaceId` of every series with weekdays, once each, in series order; `groupIds` in page order, a group
+ * without such a series left out. Whether a place is published is the caller's question (`club_core` decides it).
+ */
+export function groupSeriesPlaceIds(
+  groupIds: readonly string[],
+  series: readonly PublicSeriesRow[],
+): PublicGroupPlaceIds[] {
+  const groups: PublicGroupPlaceIds[] = []
+  for (const groupId of groupIds) {
+    const placeIds = new Set<string>()
+    for (const row of series) {
+      if (row.groupId !== groupId || row.defaultPlaceId === null) continue
+      if (seriesWeekdays(row.recurrenceRule).length === 0) continue
+      placeIds.add(row.defaultPlaceId)
+    }
+    if (placeIds.size > 0) groups.push({ groupId, placeIds: [...placeIds] })
+  }
+  return groups
+}

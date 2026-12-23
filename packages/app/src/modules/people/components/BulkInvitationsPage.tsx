@@ -3,7 +3,8 @@
 // DD-FI03, DD-FI09; #1846). The club administrator picks the whole club, a section or a group, sees who will be invited
 // and who cannot be (one tab per category, names and children only), and sends the invitations in chunks of 50 with a
 // progress bar. A failed chunk stops the loop with **Try again**, which previews again: the guardians already invited
-// are then under "Already invited", so nobody is invited twice.
+// are then under "Already invited", so nobody is invited twice. **Preview the e-mail** shows the invitation e-mail as a
+// guardian receives it before anything is sent (#1899).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -30,6 +31,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError, useClubVocabularyT, type StatusTagStatus } from '@vereino/ui'
 import { sendBulkInvitations, type BulkSendFailure } from './bulk-invitation-send'
 import type { TableColumns, Translate } from './client-helpers'
+import { InvitationEmailPreviewDialog, type InvitationEmail } from './InvitationEmailPreviewDialog'
 
 type Child = { firstName: string; groupName: string }
 type Item = { personId: string; displayName: string; children: Child[] }
@@ -47,6 +49,7 @@ type Preview = {
   selection: 'club' | 'section' | 'group'
   counts: Counts
   items: Record<Exclude<keyof Counts, 'blocked'>, Item[]>
+  email: InvitationEmail
 }
 type GroupOption = { id: string; name: string; sectionId: string | null; sectionName: string | null }
 
@@ -150,6 +153,7 @@ export function BulkInvitationsPage() {
   const [selection, setSelection] = React.useState(() => selectionFromParams(params))
   const [tab, setTab] = React.useState<Tab>('toInvite')
   const [send, setSend] = React.useState<SendState>({ phase: 'idle' })
+  const [emailOpen, setEmailOpen] = React.useState(false)
   const resultRef = React.useRef<HTMLDivElement>(null)
   // The names of the guardians of the running send: the preview read again afterwards no longer lists them.
   const [sentNames, setSentNames] = React.useState<ReadonlyMap<string, string>>(() => new Map())
@@ -347,15 +351,28 @@ export function BulkInvitationsPage() {
                 {t('people.invitations.bulk.willInvite', { count: data.counts.toInvite })}
               </p>
             )}
-            <Button
-              type="button"
-              disabled={busy || data.counts.toInvite === 0 || preview.isFetching}
-              data-testid="people-bulk-send"
-              onClick={() => void runSend()}
-            >
-              {t('people.invitations.bulk.send', { count: data.counts.toInvite })}
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="people-bulk-email-preview"
+                onClick={() => {
+                  setEmailOpen(true)
+                }}
+              >
+                {t('people.invitations.bulk.emailPreview.open')}
+              </Button>
+              <Button
+                type="button"
+                disabled={busy || data.counts.toInvite === 0 || preview.isFetching}
+                data-testid="people-bulk-send"
+                onClick={() => void runSend()}
+              >
+                {t('people.invitations.bulk.send', { count: data.counts.toInvite })}
+              </Button>
+            </div>
           </div>
+          <InvitationEmailPreviewDialog email={data.email} open={emailOpen} onOpenChange={setEmailOpen} t={t} />
           <Tabs
             value={tab}
             onValueChange={(value: string) => {

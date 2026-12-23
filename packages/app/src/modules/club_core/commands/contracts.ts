@@ -5,7 +5,9 @@
 // the automatic expiry (facilities parity spec DD-R10; #284), stored the same way.
 // Active contracts of one kind for one party never overlap (409 `contract_overlap`), checked under a per-party lock.
 // The party and the kind are fixed once a contract exists. Delete is a soft delete; an undo that would bring back an
-// overlap is refused the same way.
+// overlap is refused the same way. A contract of any kind may carry free-text `notes` (P19 Q9; #1879), encrypted like the
+// terms; since they may be about a person, the audit log stores no raw input: `redo` rebuilds it from `snapshotAfter`
+// (`lib/contract-redo.ts`).
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -31,6 +33,13 @@ import {
   type ContractPartyType,
   type FacilityTerms,
 } from '../lib/contracts'
+import {
+  contractCreateRedoInput,
+  contractCreateRedoProjection,
+  contractUpdateRedoInput,
+  contractUpdateRedoProjection,
+  type ContractRedoSnapshot,
+} from '../lib/contract-redo'
 import { liveContractsOf, partyNames } from '../services/contracts'
 import { readClubSettings } from '../services/settings'
 import {
@@ -64,6 +73,7 @@ export type ContractSnapshot = {
   validFrom: string
   validTo: string | null
   terms: CoachTerms | FacilityTerms | null
+  notes: string | null
 }
 
 export type ContractCommandResult = StructureCommandResult<Contract, ContractSnapshot>
@@ -81,6 +91,7 @@ export function contractSnapshot(row: Contract): ContractSnapshot {
     validFrom: row.validFrom,
     validTo: row.validTo ?? null,
     terms: row.terms ? parseContractTerms(row.kind, row.terms) : null,
+    notes: row.notes ?? null,
   }
 }
 
@@ -88,6 +99,8 @@ function restoreContract(row: Contract, before: ContractSnapshot): void {
   row.validFrom = before.validFrom
   row.validTo = before.validTo
   row.terms = before.terms ? JSON.stringify(before.terms) : null
+  // A snapshot written before #1879 has no notes: the undo leaves them as they are.
+  if (before.notes !== undefined) row.notes = before.notes
 }
 
 /** Loads a contract of the trusted tenant, decrypted and row-locked (also the target of `contract-files.ts`). */
@@ -180,6 +193,7 @@ const createContractCommand: CommandHandler<Record<string, unknown>, ContractCom
         validFrom: parsed.validFrom,
         validTo: parsed.validTo ?? null,
         terms: await storedTerms(em, scope, parsed.kind, parsed.terms ?? {}),
+        notes: parsed.notes ?? null,
       })
       await assertNoOverlap(em, row)
       em.persist(row)
@@ -188,16 +202,25 @@ const createContractCommand: CommandHandler<Record<string, unknown>, ContractCom
     await emitStructure(ctx, result.entity, 'created', contractEvents)
     return result
   },
-  buildLog: ({ result }) =>
-    structureLog({
+  buildLog: async ({ result }) => ({
+    ...(await structureLog({
       result,
       resourceKind: CONTRACT_RESOURCE_KIND,
       labelKey: 'club_core.audit.contracts.create',
       fallback: 'Create a contract',
       after: contractSnapshot(result.entity),
-    }),
+    })),
+    // No input field (#1879): the notes are free text; `redo` rebuilds the input from `snapshotAfter`.
+    redoInput: contractCreateRedoProjection(),
+  }),
   async authorizeReplay({ ctx, logEntry }) {
     await authorizeReplay(ctx, CONTRACT_RESOURCE_KIND, logEntry.resourceId, contractLoader(ctx))
+  },
+  /** Creates the contract again from the entry's `snapshotAfter` (`lib/contract-redo.ts`, #1879). */
+  async redo({ ctx, logEntry }) {
+    const input = contractCreateRedoInput(logEntry.snapshotAfter as ContractRedoSnapshot | null | undefined)
+    if (!input) throw new Error('[internal] missing contract snapshot for redo')
+    return createContractCommand.execute(input, ctx)
   },
   async undo({ ctx, logEntry }) {
     const row = await authorizeReplay(ctx, CONTRACT_RESOURCE_KIND, logEntry.resourceId, contractLoader(ctx))
@@ -226,6 +249,7 @@ const updateContractCommand: CommandHandler<Record<string, unknown>, ContractCom
         const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
         row.terms = await storedTerms(em, scope, row.kind, patch.terms ?? {})
       }
+      if (patch.notes !== undefined) row.notes = patch.notes
       await assertNoOverlap(em, row)
       row.updatedAt = new Date()
       return { entity: row, actingRole: authorized.actingRole, before }
@@ -233,16 +257,25 @@ const updateContractCommand: CommandHandler<Record<string, unknown>, ContractCom
     await emitStructure(ctx, result.entity, 'updated', contractEvents)
     return result
   },
-  buildLog: ({ result }) =>
-    structureLog({
+  buildLog: async ({ result }) => ({
+    ...(await structureLog({
       result,
       resourceKind: CONTRACT_RESOURCE_KIND,
       labelKey: 'club_core.audit.contracts.update',
       fallback: 'Change a contract',
       after: contractSnapshot(result.entity),
-    }),
+    })),
+    // The contract id only (#1879): the notes are free text; `redo` rebuilds the input from `snapshotAfter`.
+    redoInput: contractUpdateRedoProjection(result.entity.id),
+  }),
   async authorizeReplay({ ctx, logEntry }) {
     await authorizeReplay(ctx, CONTRACT_RESOURCE_KIND, logEntry.resourceId, contractLoader(ctx))
+  },
+  /** Puts back the period, terms and notes the undo restored, from the entry's `snapshotAfter` (#1879). */
+  async redo({ ctx, logEntry }) {
+    const input = contractUpdateRedoInput(logEntry.snapshotAfter as ContractRedoSnapshot | null | undefined)
+    if (!input) throw new Error('[internal] missing contract snapshot for redo')
+    return updateContractCommand.execute(input, ctx)
   },
   async undo({ ctx, logEntry }) {
     const before = logEntry.snapshotBefore as ContractSnapshot | null | undefined
