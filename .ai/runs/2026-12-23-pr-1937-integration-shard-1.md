@@ -1,0 +1,59 @@
+# Run: PR #1937, gate red and integration shard 1/12 red
+
+- **Trigger:** cezar run `d3ded520` (workflow `vereino-pr`): "the required check gate concluded FAILURE at
+  2026-12-23T16:59Z after the last fix run; read the failing gate log and fix it".
+- **Issue / PR / branch:** #1930 / #1937 / `chore/issue-1930-upgrade-open-mercato-0-11-0` (worked on a detached HEAD
+  at `origin/chore/issue-1930-upgrade-open-mercato-0-11-0`, `95712b572`).
+
+## Steps
+
+1. Duplicate guard: no other queued or running run for #1937 or #1930.
+2. `gate` (job 158749823875): `Install dependencies` and `yarn verify` passed; only `Guard` failed, with the 30
+   `new-lock-package` findings already explained in the PR body. Only the owner adds `guard-approved`. Nothing to fix;
+   `main` had no commits that were not on the branch. I posted this as a PR comment.
+3. While the rest of the CI run continued, `integration (shard 1/12)` failed with 4 tests, each also failing on
+   retry (except ISSUE-628, which runs with `retries: 0`):
+   - `ISSUE-1153-theme-choice`: the panel profile menu's theme toggle is no longer `role="switch"`; 0.11.0
+     `ProfileDropdown` renders it as `role="menuitemcheckbox"` with `aria-checked` (the switch inside is
+     `aria-hidden`). The test now looks for the `menuitemcheckbox` named "Theme".
+   - `TEST-N09-public-header-sign-in`: the 0.11.0 sign-in page shows the brand as plain text in its top bar, and its
+     only heading is `auth.signIn` ("Sign in"). `expectNeutralSignIn` now checks that heading and the visible brand
+     text.
+   - `TEST-T12-club-events-phone`: the "Add place" bottom sheet never opened. `club_core`'s widget
+     `add-external-place` kept `features: ['club_core.places.add_external']` because its spot
+     (`vereino:activities:club-event-form:add-place`) is not a `vereino:club:*` spot, but the phone form on
+     `/club/club-events/*` draws it too. 0.11.0 `InjectionSpot` hides a widget with features on a page without an
+     ACL source (`useWidgetFeatureGrants`: no `BackendChromeProvider` payload, no portal). Removed the features: both
+     forms need `activities.manage`, held only by `coordinator` and `club_admin` (`packages/core/src/roles.ts`), who
+     both hold `club_core.places.add_external`, and the route still requires it.
+   - `ISSUE-628-cross-club-isolation`: `listen EADDRINUSE 127.0.0.1:35329`. The OAuth fake listens on
+     `VEREINO_QA_OAUTH_FAKE_PORT`, which the runner chooses once at start; about 45 minutes later another process on
+     the shared self-hosted machine held it. Infra race, not caused by this PR; no test change.
+
+## Decisions
+
+- Rejected: wrapping `/club` pages in `BackendChromeProvider adminNavApi="/api/auth/admin/nav"`. That would add a
+  nav request on every member page load, and a failed nav call would leave every widget there unready. The PR
+  already removed `metadata.features` from member widgets; this widget is the one the sweep missed.
+
+## Files changed
+
+- `packages/app/.ai/qa/tests/people/ISSUE-1153-theme-choice.spec.ts`
+- `packages/app/.ai/qa/tests/club_core/TEST-N09-public-header-sign-in.spec.ts`
+- `packages/app/src/modules/club_core/widgets/injection/add-external-place/widget.ts`
+- `.ai/lessons/club-spot-widgets-hide-themselves-when-refused.md` (a "Repeated" paragraph: a spot shared with the
+  panel counts as a `/club` spot)
+- this log
+
+## Commands and results
+
+- `yarn typecheck`: ok.
+- `yarn lessons:check`: ok.
+- `yarn test:integration:vereino --filter TEST-T12`: 1 passed (3.0m).
+- `yarn test:integration:vereino --filter TEST-N09`: 1 passed (2.6m).
+- `yarn test:integration:vereino --filter ISSUE-1153`: 1 passed (2.6m).
+
+## Open problems
+
+- `gate` stays red until the owner adds `guard-approved`.
+- `ISSUE-628` port race: the follow-up issue is linked in the PR comment.

@@ -133,9 +133,10 @@ test('ISSUE-1153 members choose System, Light or Dark in the profile and the pan
     await page.goto('/backend')
     await expectDark(page, true)
     await page.getByTestId('profile-dropdown-trigger').click()
+    // Open Mercato 0.11.0 renders the theme toggle as a `menuitemcheckbox` (its switch is aria-hidden).
     const panelSwitch = page
       .getByTestId('profile-dropdown')
-      .getByRole('switch', { name: uiText('ui.profileMenu.theme', { exact: true }) })
+      .getByRole('menuitemcheckbox', { name: uiText('ui.profileMenu.theme', { exact: true }) })
     await expect(panelSwitch).toHaveAttribute('aria-checked', 'true')
     await panelSwitch.click()
     await expectDark(page, false)
