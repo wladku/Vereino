@@ -162,7 +162,10 @@ function NextSessions({
       <ul className="flex flex-col">
         {entries.map((entry) => {
           const { occurrence } = entry
-          const groupLine = [occurrence.groupName, occurrence.sectionName].filter(Boolean).join(' · ')
+          // #1907: the group only when the title does not name it; this row has no SessionCardFacts, so the section stays.
+          const groupLine = [sessionGroupLine(occurrence.activityName, occurrence.groupName), occurrence.sectionName]
+            .filter(Boolean)
+            .join(' · ')
           const day = weekdayAndTime(new Date(occurrence.startAt), locale, timeZone, true).day
           return (
             <li key={occurrence.id} className={ROW_CLASS} data-occurrence-id={occurrence.id}>
