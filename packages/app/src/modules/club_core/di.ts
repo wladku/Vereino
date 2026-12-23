@@ -1,6 +1,6 @@
 import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import type { AppContainer } from '@open-mercato/shared/lib/di/container'
+import { createRequestContainer, type AppContainer } from '@open-mercato/shared/lib/di/container'
 import { createClubCoreClubList } from './services/club-list'
 import { createClubCoreContracts } from './services/contracts'
 import { CLUB_CORE_DATA_EXPORT_CONTRIBUTOR, dataExportContribution } from './services/data-export-contribution'
@@ -28,8 +28,9 @@ import {
 } from './services/access-guards'
 import { restrictionsActive } from './lib/access-state'
 import { PUBLIC_INTAKE_SERVICE } from '@/modules/foundation'
-import { clubStartStepsToken } from '@vereino/core'
+import { clubStartStepsToken, installFrameAncestorsResolver } from '@vereino/core'
 import { clubCoreStartStepsContributor } from './services/start-steps-contributor'
+import { frameAncestorsOfRequest } from './services/frameable-routes'
 
 /** DI token of the club settings service (foundation spec DD-F16): `get({ tenantId, organizationId })`. */
 export const CLUB_CORE_SETTINGS_SERVICE = 'clubCoreSettings' as const
@@ -90,6 +91,12 @@ export { CLUB_CORE_VOCABULARY }
 export { PUBLIC_BLOCK_PROVIDER_TOKENS } from './services/public-blocks'
 
 export function register(container: AppContainer) {
+  // The per-route framing seam (#1895): the resolver `src/proxy.ts` asks, through `@vereino/core`'s global slot, which
+  // origins may frame an `/embed` page. Installed here because the proxy runs before bootstrap and cannot read the
+  // module registry; this runs with every request container this bundle builds (`GET /api/healthz` builds one before a
+  // deployment takes traffic). Until then, and for every request no `clubCore.frameableRoute.<id>` covers, `/embed`
+  // keeps `SAMEORIGIN`.
+  installFrameAncestorsResolver((request) => frameAncestorsOfRequest(request, createRequestContainer))
   registerClubDataContributor(container, 'club_core', CLUB_CORE_CLUB_TABLES)
   // `club_core.pilotSeed.club_core` (pilot club seed spec PL-D04, #968): the club's display data, place and section.
   registerPilotSeedContributor(container, clubCorePilotSeedContributor)
