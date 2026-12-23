@@ -140,6 +140,7 @@ const {
   resolveMemoryTraceIntervalMs,
 } = await import(resolveMemorySamplerImport())
 const { acquireDevSessionWithRecovery: acquireDevSession } = await import(resolveDevSessionRecoveryImport())
+const { shutdownProcessTrees } = await import(new URL('./dev-shutdown-utils.mjs', resolveDevSessionRecoveryImport()).href)
 
 const mercatoInvocation = resolveMercatoInvocation()
 const classic = process.argv.includes('--classic') || isEnabledEnvFlag(process.env.OM_DEV_CLASSIC)
@@ -691,6 +692,8 @@ function spawnMercato(args) {
       ...process.env,
       // Vereino (#1412): plain `node <mercato bin>` needs the module hooks `mercato-cli.mjs` installs (#1374).
       ...cliModuleHooksEnv(process.env),
+      ...devSession.childEnv,
+      OM_DEV_PROCESS_OWNER_PID: String(process.pid),
       OM_CLI_QUIET: rawPassthrough ? process.env.OM_CLI_QUIET : '1',
       DOTENV_CONFIG_QUIET: rawPassthrough ? process.env.DOTENV_CONFIG_QUIET : 'true',
       ...(!rawPassthrough ? { OM_DEV_SPLASH_RUNTIME_WRAPPER: '1' } : {}),
@@ -763,8 +766,8 @@ function readNonEmptyEnvValue(key) {
 
 function resolveWarmupCredentials() {
   return {
-    email: readNonEmptyEnvValue('OM_INIT_SUPERADMIN_EMAIL') ?? 'superadmin@acme.com',
-    password: readNonEmptyEnvValue('OM_INIT_SUPERADMIN_PASSWORD') ?? 'secret',
+    email: readNonEmptyEnvValue('OM_INIT_SUPERADMIN_EMAIL') ?? readNonEmptyEnvValue('OM_INIT_DEV_FALLBACK_EMAIL') ?? 'superadmin@acme.com',
+    password: readNonEmptyEnvValue('OM_INIT_SUPERADMIN_PASSWORD') ?? readNonEmptyEnvValue('OM_INIT_DEV_FALLBACK_PASSWORD') ?? 'secret',
   }
 }
 
@@ -1377,24 +1380,12 @@ function shutdown(exitCode = 0) {
     console.log(message)
   }
 
-  const alive = Array.from(children).filter((child) => !child.killed)
-  if (alive.length === 0) {
-    void finalizeRuntimeProcess(exitCode)
-    return
-  }
-
-  for (const child of alive) {
-    child.kill('SIGTERM')
-  }
-
-  setTimeout(() => {
-    for (const child of children) {
-      if (!child.killed) {
-        child.kill('SIGKILL')
-      }
-    }
-    void finalizeRuntimeProcess(exitCode)
-  }, 3000)
+  void shutdownProcessTrees(children, devSession)
+    .then((stopped) => {
+      if (!stopped) console.warn('Could not confirm all dev processes exited. Check the recorded session before restarting.')
+    })
+    .catch((error) => console.warn('Dev process cleanup failed:', error))
+    .finally(() => finalizeRuntimeProcess(exitCode))
 }
 
 process.on('SIGINT', () => shutdown(130))

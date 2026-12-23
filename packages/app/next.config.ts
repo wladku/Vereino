@@ -11,8 +11,10 @@ import { stripeContentSecurityPolicy } from '@open-mercato/gateway-stripe/conten
 import { resolveDocumentsCollaborationCspOrigins } from '@open-mercato/documents/contentSecurityPolicy'
 import { openMercatoServerExternalPackages } from '@open-mercato/shared/lib/nextjs/server-external-packages'
 import { parseBooleanWithDefault } from '@open-mercato/shared/lib/boolean'
+import { resolveGuidedTourFrameAncestors } from '@open-mercato/shared/lib/guided-tours/frame-ancestors'
 
 const isDevelopment = process.env.NODE_ENV !== 'production'
+const isCiGateBuild = process.env.OM_SKIP_NEXT_BUILD_TYPECHECK === '1'
 const allowedDevOrigins = isDevelopment ? resolveAllowedDevOrigins() : []
 
 // Defensive hardening (refs #6132): `transpilePackages` below makes
@@ -37,14 +39,39 @@ const nodeProtocolResolveAlias = Object.fromEntries(
 // build and Fast Refresh). Extra origins come from `OM_CSP_*_ORIGINS` at build and run time. The local patch of S8.4
 // (#463, production CSP without `'unsafe-eval'`) is upstream now; `src/instrumentation-client.ts` still turns off zod's
 // eval probe in the browser.
-function contentSecurityPolicyFor(allowLoopbackFraming: boolean): string {
+function contentSecurityPolicyFor({ allowLoopbackFraming, extraFrameAncestorOrigins }: SecurityHeadersOptions): string {
   return createContentSecurityPolicy({
     env: process.env,
     ...stripeContentSecurityPolicy,
     connectOrigins: [...stripeContentSecurityPolicy.connectOrigins, ...resolveDocumentsCollaborationCspOrigins()],
-    frameAncestorOrigins: allowLoopbackFraming ? devServerLoopbackFrameAncestorOrigins : [],
+    frameAncestorOrigins: [
+      ...(allowLoopbackFraming ? devServerLoopbackFrameAncestorOrigins : []),
+      ...extraFrameAncestorOrigins,
+    ],
   })
 }
+
+type SecurityHeadersOptions = {
+  allowLoopbackFraming: boolean
+  extraFrameAncestorOrigins: readonly string[]
+}
+
+// Open Mercato 0.11.0: file-serving routes set their own restrictive CSP (sandbox) in the route handler, but the
+// Next.js config layer replaces a CSP set by a handler, so it is re-declared here. Add every new route that streams
+// stored or user/agent-authored bytes to this list (or, for a Vereino route, its own block below).
+const SANDBOXED_FILE_CONTENT_SECURITY_POLICY = "default-src 'none'; sandbox"
+const SANDBOXED_FILE_ROUTE_SOURCES = [
+  '/api/attachments/file/:path*',
+  '/api/agent_orchestrator/artifacts/file/:path*',
+  '/api/branding_profiles/logo/:path*',
+  '/api/documents/:documentId/attachments/:attachmentId',
+  '/api/forms/submissions/:submissionId/attachments/:attachmentId',
+  '/api/forms/public/submissions/:submissionId/attachments/:attachmentId',
+  '/api/forms/public/submissions/:submissionId/pdf',
+  '/api/staff/portal/support-tickets/:ticketId/attachments',
+  '/api/warranty_claims/portal/attachments',
+  '/api/storage-providers/s3/download',
+]
 
 // S8.4 headers added on top of the scaffold's. HSTS only in production: a browser ignores it over plain HTTP, but a
 // development server behind local HTTPS would pin `localhost` for two years. `preload` waits for the production domain
@@ -89,6 +116,9 @@ const nextConfig: NextConfig & { agentRules?: boolean } = {
   // from the template, so let Next 16.3+ leave them alone rather than
   // appending its managed agent-rules block on every `next dev`.
   agentRules: false,
+  // Open Mercato 0.11.0 scaffold: its `yarn ci` sets OM_SKIP_NEXT_BUILD_TYPECHECK=1 for the build step only (the
+  // typecheck ran before). Vereino's gate does not set it, so a plain `yarn build` still type-checks.
+  typescript: { ignoreBuildErrors: isCiGateBuild },
   experimental: {
     serverMinification: false,
     turbopackMinify: false,
@@ -100,6 +130,8 @@ const nextConfig: NextConfig & { agentRules?: boolean } = {
     //   - date-fns: already deep-imported; listed here as defense-in-depth.
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns'],
     proxyClientMaxBodySize,
+    // Writing Turbopack's build cache keeps the compiler's memory alive through static generation (0.11.0 scaffold).
+    ...(isCiGateBuild ? { turbopackFileSystemCacheForBuild: false } : {}),
     ...(isDevelopment
       ? {
           preloadEntriesOnStart: false,
@@ -163,18 +195,24 @@ const nextConfig: NextConfig & { agentRules?: boolean } = {
     OM_DEV_SERVER_LOOPBACK_FRAMING: '',
   },
   async headers() {
-    return buildSecurityHeaders(false)
+    return buildSecurityHeaders({
+      allowLoopbackFraming: false,
+      extraFrameAncestorOrigins: resolveGuidedTourFrameAncestors(process.env),
+    })
   },
 }
 
-function buildSecurityHeaders(allowLoopbackFraming: boolean) {
+function buildSecurityHeaders(options: SecurityHeadersOptions) {
     const originHeaderName = (process.env.CUSTOMER_DOMAIN_ORIGIN_HEADER ?? 'X-Open-Mercato-Origin').trim()
-    const globalFrameOptionsHeaders = allowLoopbackFraming ? [] : [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]
+    const globalFrameOptionsHeaders =
+      options.allowLoopbackFraming || options.extraFrameAncestorOrigins.length > 0
+        ? []
+        : [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }]
     return [
       {
         source: '/:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: contentSecurityPolicyFor(allowLoopbackFraming) },
+          { key: 'Content-Security-Policy', value: contentSecurityPolicyFor(options) },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           ...globalFrameOptionsHeaders,
@@ -187,18 +225,15 @@ function buildSecurityHeaders(allowLoopbackFraming: boolean) {
         has: [marker],
         headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
       })),
-      {
-        // Attachment file downloads set their own restrictive CSP (sandbox)
-        // in the route handler — override the global app CSP so it is not
-        // replaced at the Next.js config layer.
-        source: '/api/attachments/file/:path*',
+      ...SANDBOXED_FILE_ROUTE_SOURCES.map((source) => ({
+        source,
         headers: [
-          { key: 'Content-Security-Policy', value: "default-src 'none'; sandbox" },
+          { key: 'Content-Security-Policy', value: SANDBOXED_FILE_CONTENT_SECURITY_POLICY },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
         ],
-      },
+      })),
       {
         // The files of a training outline (training outline attachments spec DD-OA09, #1732): a PDF opens inline in the
         // browser's viewer, so no script or form inside it may run with the app's origin. Set here, because these
@@ -311,6 +346,10 @@ export default function resolveNextConfig(phase: string): typeof nextConfig {
   return {
     ...nextConfig,
     env: { ...nextConfig.env, OM_DEV_SERVER_LOOPBACK_FRAMING: '1' },
-    headers: async () => buildSecurityHeaders(true),
+    headers: async () =>
+      buildSecurityHeaders({
+        allowLoopbackFraming: true,
+        extraFrameAncestorOrigins: resolveGuidedTourFrameAncestors(process.env),
+      }),
   }
 }

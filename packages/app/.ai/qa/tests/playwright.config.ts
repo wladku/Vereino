@@ -48,6 +48,7 @@ const FOLLOW_DEVICE_THEME_STORAGE = {
 
 export default defineConfig({
   testDir: projectRoot,
+  respectGitIgnore: true,
   testMatch: discoveredSpecPaths.length > 0 ? discoveredSpecPaths : ['.ai/qa/tests/__no_tests__/*.spec.ts'],
   testIgnore: [
     ...STATIC_TEST_IGNORES,

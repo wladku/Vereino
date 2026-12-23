@@ -28,15 +28,15 @@
     "qrcode": "^1.5.4"
   },
   "peerDependencies": {
-    "@open-mercato/shared": "0.10.1",
-    "@open-mercato/ui": "0.10.1",
+    "@open-mercato/shared": "0.11.0",
+    "@open-mercato/ui": "0.11.0",
     "lucide-react": "^1.34.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
-    "@open-mercato/shared": "0.10.1",
-    "@open-mercato/ui": "0.10.1",
+    "@open-mercato/shared": "0.11.0",
+    "@open-mercato/ui": "0.11.0",
     "@storybook/addon-a11y": "10.6.10",
     "@storybook/addon-docs": "10.6.10",
     "@storybook/addon-themes": "10.6.10",

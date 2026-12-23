@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { bootstrap } from '@/bootstrap'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { runInOwnedRequestScope } from '@open-mercato/shared/lib/di/request-scope'
 import { isEmailDeliveryConfigured } from '@open-mercato/shared/lib/email/config'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
@@ -64,6 +65,10 @@ export default async function StartPage() {
   // The platform start page (database counters, the demo password hint) is a local-development aid only: production
   // answers 404 and `/` never leads here (#485; owner decision 4 of epic #479).
   if (process.env.NODE_ENV === 'production') notFound()
+  return runInOwnedRequestScope(renderStartPage)
+}
+
+async function renderStartPage() {
   const { t } = await resolveTranslations()
   const quickLinks = buildHomeQuickLinks(modules)
 
