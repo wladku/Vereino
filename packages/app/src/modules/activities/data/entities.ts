@@ -1291,3 +1291,69 @@ export class CoachSummaryRun extends AppendOnlyEntityBase {
   @Property({ name: 'sent_at', type: Date })
   sentAt!: Date
 }
+
+/**
+ * The squad of a match, sparring or tournament session (match call-up spec *Data Models* → `activities_squads`,
+ * DD-SQ01, DD-SQ02; phase 1, #1927): one row per session with a sent squad — absence means "no squad", which every
+ * reader treats as the whole group (DD-SQ04). Who sent it last (the user, and their person in the club when they have
+ * one, so the coach block can name them) and when. `occurrence_id` is a scalar id; `updated_at` is the version a
+ * change sends (409 `squad_conflict` when stale).
+ */
+@Entity({ tableName: 'activities_squads' })
+@Index({ name: 'activities_squads_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'activities_squads_occurrence_unique',
+  expression:
+    'create unique index "activities_squads_occurrence_unique" on "activities_squads" ("organization_id", "occurrence_id") where deleted_at is null',
+})
+export class Squad extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'sentByPersonId'
+
+  @Property({ name: 'occurrence_id', type: 'uuid' })
+  occurrenceId!: string
+
+  @Property({ name: 'sent_by_user_id', type: 'uuid' })
+  sentByUserId!: string
+
+  /** The sender's person in the club; null for an administrator without one. */
+  @Property({ name: 'sent_by_person_id', type: 'uuid', nullable: true })
+  sentByPersonId?: string | null
+
+  @Property({ name: 'sent_at', type: Date })
+  sentAt!: Date
+}
+
+/**
+ * One called-up participant of a squad (match call-up spec *Data Models* → `activities_squad_members`, DD-SQ03): the
+ * rows are replaced as a set by `activities.squads.set`, kept on a departure (DD-SQ11) and deleted with the person's
+ * erasure and with the club. A person by id (no relation to `people`); `occurrence_id` is denormalised for the calendar.
+ */
+@Entity({ tableName: 'activities_squad_members' })
+@Unique({ name: 'activities_squad_members_squad_person_unique', properties: ['squadId', 'personId'] })
+@Index({ name: 'activities_squad_members_org_person_idx', properties: ['organizationId', 'personId'] })
+@Index({ name: 'activities_squad_members_org_occurrence_idx', properties: ['organizationId', 'occurrenceId'] })
+@Index({ name: 'activities_squad_members_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class SquadMember {
+  [OptionalProps]?: 'createdAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'squad_id', type: 'uuid' })
+  squadId!: string
+
+  @Property({ name: 'occurrence_id', type: 'uuid' })
+  occurrenceId!: string
+
+  @Property({ name: 'person_id', type: 'uuid' })
+  personId!: string
+
+  @Property({ name: 'created_at', type: Date, onCreate: () => new Date() })
+  createdAt: Date = new Date()
+}

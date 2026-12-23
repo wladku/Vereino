@@ -22,6 +22,8 @@ import {
   DeclarationToken,
   Occurrence,
   SubstitutionEntry,
+  Squad,
+  SquadMember,
 } from '../data/entities'
 import { activitiesExportPart, attendedCoachIds, exportSessionIds, type ExportSession } from '../lib/data-export'
 import { findPersons, findUserIds } from './directory'
@@ -58,6 +60,23 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
   // Calendar subscription feed (#1827): the feeds of the subject's account, revoked ones included until purged.
   const userId = (await findUserIds(container, scope, [personId], em)).get(personId)
   const calendarFeeds = userId ? await em.find(CalendarFeed, { ...scope, userId }, byCreation) : []
+  // Match call-up (#1927, REQ-SQ06): the squads the subject is called up in, with when each was last sent.
+  const memberRows = await em.find(SquadMember, { ...scope, personId }, byCreation)
+  const squadRows =
+    memberRows.length > 0
+      ? await em.find(
+          Squad,
+          { ...scope, id: { $in: [...new Set(memberRows.map((row) => row.squadId))] } },
+          { fields: ['id', 'sentAt'] },
+        )
+      : []
+  const sentAtOf = new Map(squadRows.map((row) => [row.id, row.sentAt]))
+  const callUps = memberRows.map((row) => ({
+    id: row.id,
+    occurrenceId: row.occurrenceId,
+    createdAt: row.createdAt,
+    sentAt: sentAtOf.get(row.squadId) ?? null,
+  }))
   const readIds = await contactReadIds(em, scope, personId)
   const contactReads =
     readIds.length > 0 ? await em.find(ContactAccessLog, { ...scope, id: { $in: readIds } }, byCreation) : []
@@ -68,7 +87,14 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
     byCreation,
     scope,
   )
-  const sessionIds = exportSessionIds([...attendances, ...results, ...tokens, ...contactReads, ...substitutions])
+  const sessionIds = exportSessionIds([
+    ...attendances,
+    ...results,
+    ...tokens,
+    ...callUps,
+    ...contactReads,
+    ...substitutions,
+  ])
   const sessionRows =
     sessionIds.length > 0
       ? await em.find(
@@ -130,6 +156,7 @@ async function exportActivities(container: AwilixContainer, em: EntityManager, s
     results,
     tokens,
     calendarFeeds,
+    callUps,
     contactReads,
     substitutions,
     sessions,
