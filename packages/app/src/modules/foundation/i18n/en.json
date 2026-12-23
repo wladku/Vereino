@@ -1,9 +1,4 @@
 {
-  "foundation.account.invitation.body": "Your club sent your invitation again. Click the link below to set your password. This link will expire in 60 minutes.",
-  "foundation.account.invitation.cta": "Set up your password",
-  "foundation.account.invitation.hint": "If you did not expect this invitation, you can safely ignore this e-mail.",
-  "foundation.account.invitation.preview": "Set up your account",
-  "foundation.account.invitation.subject": "Your invitation, sent again",
   "foundation.account.clubInvitation.subject": "Your invitation to {club}",
   "foundation.account.clubInvitation.preview": "Set up your account",
   "foundation.account.clubInvitation.title": "You are the administrator of {club}",
@@ -16,7 +11,6 @@
   "foundation.account.operatorInvitation.body": "A Vereino operator account was created for you. Click the link below to set your password. This link will expire in 48 hours.",
   "foundation.account.operatorInvitation.cta": "Set up your password",
   "foundation.account.operatorInvitation.hint": "If you did not expect this invitation, you can safely ignore this e-mail.",
-  "foundation.account.invitation.title": "Your invitation, sent again",
   "foundation.audit.identity.link": "Link a sign-in identity",
   "foundation.audit.identity.unlink": "Unlink a sign-in identity",
   "foundation.email.action": "Open in Vereino",

@@ -178,7 +178,9 @@ test('TEST-L02 login e-mail, block and unblock, last administrator, closing an a
     const changed = await updateAccount(request, club.adminToken, ewa.personId, { email: newEmail })
     expect(changed.status, JSON.stringify(changed.body)).toBe(200)
     expect(changed.body?.account).toMatchObject({ state: 'invited', email: newEmail })
-    await expect.poll(() => resetLinks(newEmail).length).toBeGreaterThan(0)
+    // The club's personal invitation link, never the platform's reset link (#1897).
+    await expect.poll(() => personalLinks(newEmail).length).toBeGreaterThan(0)
+    expect(resetLinks(newEmail)).toHaveLength(0)
     expect((await person(request, club.adminToken, ewa.personId)).email).toBe(newEmail)
 
     // An address used in the tenant: 409 `email_taken`; a stale version: 409.
