@@ -138,7 +138,7 @@ test('actions render as small buttons with the variant of their tone, disabled w
   )
   assert.match(
     html,
-    /<button[^>]*class="[^"]*border bg-background[^"]*"[^>]*data-action-id="details">Details<\/button>/,
+    /<button[^>]*class="[^"]*border bg-control[^"]*"[^>]*data-action-id="details">Details<\/button>/,
   )
   assert.match(html, /<button[^>]*disabled=""[^>]*data-action-id="closed">Closed<\/button>/)
   assert.equal((html.match(/disabled=""/g) ?? []).length, 1)
