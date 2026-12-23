@@ -14,6 +14,7 @@ export type ClubStartStepKey =
   | 'season'
   | 'groups'
   | 'families'
+  | 'families_invited'
   | 'fees'
   | 'online_payment'
   | 'coaches'
@@ -57,13 +58,17 @@ function step(
   }
 }
 
-/** The ten start steps of `docs/ops/clubs.md` §5, in the runbook's order. Fees and online payment are optional. */
+/**
+ * The ten start steps of `docs/ops/clubs.md` §5, in the runbook's order, and E53's `families_invited` at 5.5 (#1936).
+ * Families invited, fees and online payment are optional.
+ */
 export const CLUB_START_STEPS: readonly ClubStartStep[] = [
   step('settings', 'club_core', 1, true, '/backend/club/settings', ['/backend/club/publication']),
   step('structure', 'club_core', 2, true, '/backend/club/sections', ['/backend/club/places']),
   step('season', 'groups', 3, true, '/backend/groups/seasons', ['/backend/groups/age-categories']),
   step('groups', 'groups', 4, true, '/backend/groups/groups'),
   step('families', 'people', 5, true, '/backend/people/imports'),
+  step('families_invited', 'people', 5.5, false, '/backend/people/invitations'),
   step('fees', 'payments', 6, false, '/backend/payments/fees'),
   step('online_payment', 'payments', 7, false, '/backend/payments/online'),
   step('coaches', 'people', 8, true, '/backend/people/persons'),

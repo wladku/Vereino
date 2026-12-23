@@ -5,9 +5,10 @@
 // under IL-D03, as the server plans them (`GET /api/people/invitations/bulk`) — and **Send**, which sends them in chunks
 // (`sendBulkInvitations`). Shown only after the feature check grants `people.invitations.bulk`, so a coach or a member
 // never reads the plan (no 403 reaches react-query). Full-height sheet at 375 px; Send is the last focusable; Escape
-// closes; the progress is announced politely and the result takes the focus. With nobody to invite, the sheet names the
-// reason its plan and the counter rows support (no participants, the club office's families, joined, invited) with one
-// next step, or says that the reason is not known (#1900).
+// closes; the progress is announced politely and the result takes the focus. Below the counts one line names how many
+// families of the selection IL-D03 leaves to the club office (a number only, hidden at zero; #1902). With nobody to
+// invite, the sheet names the reason its plan and the counter rows support (no participants, the club office's
+// families, joined, invited) with one next step, or says that the reason is not known (#1900).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -33,6 +34,8 @@ type Item = { personId: string; displayName: string; children: { firstName: stri
 type Preview = {
   counts: BulkPlanCounts
   items: { toInvite: Item[] }
+  /** Guardians IL-D03 leaves to the administrator, without an account yet (#1902); absent from an older server. */
+  heldForAdministrator?: number
 }
 
 const EMPTY_TEXTS = {
@@ -146,6 +149,7 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
   }
 
   const counts = preview.data?.counts
+  const held = preview.data?.heldForAdministrator ?? 0
   const emptyReason = counts ? bulkEmptyReason(counts, familiesInSelection(rows, selection)) : null
   const countRows = counts
     ? [
@@ -239,6 +243,11 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
                     </div>
                   ))}
                 </dl>
+                {held > 0 ? (
+                  <p className="text-muted-foreground text-sm" data-testid="club-invitations-bulk-held">
+                    {t('people.invitations.bulk.phone.heldForAdministrator', { count: held })}
+                  </p>
+                ) : null}
                 {emptyReason ? (
                   <div
                     className="flex flex-col gap-1 text-sm"

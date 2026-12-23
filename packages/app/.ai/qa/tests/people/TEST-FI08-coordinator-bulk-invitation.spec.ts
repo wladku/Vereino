@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { addDays } from '../_fixtures/activities'
 import { bulkFamilies, bulkStaff, idsOf, previewBulk, sendBulk } from '../_fixtures/bulk-invitations'
@@ -13,18 +13,31 @@ import {
 } from '../_fixtures/club'
 import { create as createStructure } from '../_fixtures/club-structure'
 import { addMembership, createGroup } from '../_fixtures/groups'
+import { expectNoPageOverflow } from '../_fixtures/axe'
+import { signInBrowser } from '../_fixtures/club-structure'
 import { capturedTo } from '../_fixtures/messaging'
 import { createGuardianship } from '../_fixtures/people'
+import { uiText } from '../_fixtures/ui-text'
 
 // Family invitations after the import spec phase 2 (#1847; REQ-FI03, Q-FI01, IL-D03, AC-FI04): TEST-FI08 — the
 // coordinator of "Piłka nożna" invites the own section's families on the TEST-FI01 fixture, but never Bogdan, whose
 // second child swims in the "Pływanie" section, nor Anna, who is also a coach: both are left out of the coordinator's
 // plan, and their ids sent anyway are skipped `not_in_plan`, while the administrator still plans them. The coordinator
 // invites Ewa only, through `people.persons.create_account` with the coordinator's acting role. The coach of Orliki
-// gets 403 from both bulk routes (no `people.invitations.bulk`).
+// gets 403 from both bulk routes (no `people.invitations.bulk`). The coordinator's preview counts the two families left
+// to the administrator (`heldForAdministrator: 2`, a number only, #1902), never those of another section, and the
+// administrator's is 0; on the phone (375 px, pl and en) the sheet shows that number in one line.
 test.describe.configure({ timeout: 420_000 })
 
-test('TEST-FI08 a coordinator invites only the own sections’ families and a coach cannot send', async ({ request }) => {
+async function setLocale(page: Page, locale: 'en' | 'pl') {
+  const response = await page.request.post('/api/auth/locale', { data: { locale } })
+  expect(response.ok()).toBe(true)
+}
+
+test('TEST-FI08 a coordinator invites only the own sections’ families and a coach cannot send', async ({
+  page,
+  request,
+}) => {
   const club = await createClub(request, 'test-fi08')
   try {
     const admin = club.adminToken
@@ -57,6 +70,8 @@ test('TEST-FI08 a coordinator invites only the own sections’ families and a co
       expect(plan.status, JSON.stringify(plan.body)).toBe(200)
       expect(idsOf(plan.body?.items?.toInvite)).toEqual([ewa.personId])
       expect(plan.body?.counts).toMatchObject({ toInvite: 1, noEmail: 1, noBirthDate: 1, sharedEmail: 1, joined: 1 })
+      // Anna and Bogdan are left to the administrator: counted, never named (#1902).
+      expect(plan.body?.heldForAdministrator).toBe(2)
       const listed = JSON.stringify(plan.body)
       for (const excluded of [anna, bogdan]) expect(listed).not.toContain(excluded.personId)
       // No address of a family; only `email.from` (the club's sender in the invitation e-mail preview, #1899) holds an `@`.
@@ -68,10 +83,11 @@ test('TEST-FI08 a coordinator invites only the own sections’ families and a co
     const foreignSection = await previewBulk(request, coordinator.token, `sectionId=${swimming}`)
     expect(foreignSection.body?.counts?.toInvite).toBe(0)
     expect(foreignSection.body?.items?.joined).toEqual([])
-    // The administrator still plans Anna and Bogdan.
-    expect(idsOf((await previewBulk(request, admin)).body?.items?.toInvite)).toEqual(
-      [anna.personId, bogdan.personId, ewa.personId].sort(),
-    )
+    expect(foreignSection.body?.heldForAdministrator).toBe(0)
+    // The administrator still plans Anna and Bogdan, and holds nobody back.
+    const adminPlan = await previewBulk(request, admin)
+    expect(idsOf(adminPlan.body?.items?.toInvite)).toEqual([anna.personId, bogdan.personId, ewa.personId].sort())
+    expect(adminPlan.body?.heldForAdministrator).toBe(0)
 
     // Sent anyway: Anna and Bogdan are skipped as unknown; Ewa is invited with the coordinator's acting role.
     const sent = await sendBulk(request, coordinator.token, {
@@ -126,6 +142,27 @@ test('TEST-FI08 a coordinator invites only the own sections’ families and a co
       data: { email: String(bogdan.email) },
     })
     expect(perPerson.status).toBe(403)
+
+    // The coordinator on the phone: the sheet shows the number of families left to the club office, pl and en (#1902).
+    // Last: the browser sign-in ends the coordinator's API token (lesson `sign-in-browser-ends-the-api-token`).
+    page.setDefaultTimeout(30_000)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await signInBrowser(page, request, club, coordinator.userId, coordinator.email)
+    for (const locale of ['pl', 'en'] as const) {
+      await setLocale(page, locale)
+      await page.goto('/club/invitations')
+      await expect(page.locator('html')).toHaveAttribute('lang', locale)
+      await page.getByTestId('club-invitations-bulk-open').click()
+      const sheet = page.getByTestId('club-invitations-bulk-sheet')
+      await expect(sheet.getByTestId('club-invitations-bulk-held')).toHaveText(
+        uiText('people.invitations.bulk.phone.heldForAdministrator', { exact: true, params: { count: 2 } }),
+      )
+      await expect(sheet).not.toContainText(anna.lastName)
+      await expect(sheet).not.toContainText(bogdan.lastName)
+      await expectNoPageOverflow(page, 375)
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+    }
   } finally {
     await club.cleanup()
   }
