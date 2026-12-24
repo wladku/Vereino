@@ -7,8 +7,9 @@
 // never reads the plan (no 403 reaches react-query). Full-height sheet at 375 px; Send is the last focusable; Escape
 // closes; the progress is announced politely and the result takes the focus. Below the counts one line names how many
 // families of the selection IL-D03 leaves to the club office (a number only, hidden at zero; #1902). With nobody to
-// invite, the sheet names the reason its plan and the counter rows support (no participants, the club office's
-// families, joined, invited) with one next step, or says that the reason is not known (#1900).
+// invite, the sheet names the reason its plan and the counter rows support (every family left to the club office,
+// #1934; no participants; the club office's families; joined; invited) with one next step, or says that the reason is
+// not known (#1900).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -39,6 +40,10 @@ type Preview = {
 }
 
 const EMPTY_TEXTS = {
+  held_by_office: {
+    title: 'people.invitations.bulk.phone.emptyReason.heldByOffice',
+    next: 'people.invitations.bulk.phone.emptyReason.heldByOfficeNext',
+  },
   no_participants: {
     title: 'people.invitations.bulk.phone.emptyReason.noParticipants',
     next: 'people.invitations.bulk.phone.emptyReason.noParticipantsNext',
@@ -150,7 +155,7 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
 
   const counts = preview.data?.counts
   const held = preview.data?.heldForAdministrator ?? 0
-  const emptyReason = counts ? bulkEmptyReason(counts, familiesInSelection(rows, selection)) : null
+  const emptyReason = counts ? bulkEmptyReason(counts, familiesInSelection(rows, selection), held) : null
   const countRows = counts
     ? [
         { key: 'toInvite', label: t('people.invitations.bulk.tabs.toInvite'), value: counts.toInvite },
