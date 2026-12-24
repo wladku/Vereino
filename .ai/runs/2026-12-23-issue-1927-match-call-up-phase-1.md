@@ -2,7 +2,7 @@
 
 - **Trigger:** cezar run `d0bdcffb-df10-4bc0-96c2-4b1e3001d8ba` (workflow `vereino-issue`), issue labeled `cezar` on 2026-12-23.
 - **Issue:** [#1927](https://github.com/wladku/Vereino/issues/1927). Ask First items Q-SQ01 (two tables in `activities`, one additive migration) and Q-SQ02 (routes, command, event, calendar field, `lifts.calledUp` registration, DD-SQ10) approved by the owner on PR #1886 (2026-12-22).
-- **Spec:** `.ai/specs/2026-12-22-vereino-match-call-up.md`, phase 1 (REQ-SQ01–SQ04, REQ-SQ06; TEST-SQ01…SQ05). Changelog file `2026-12-23-issue-1927-phase-1.md`; status line set to `In progress`.
+- **Spec:** `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`, phase 1 (REQ-SQ01–SQ04, REQ-SQ06; TEST-SQ01…SQ05). Changelog file `2026-12-23-issue-1927-phase-1.md`; status line set to `In progress`.
 - **Branch:** `feat/issue-1927-coach-sends-match-squad`.
 
 ## Goal

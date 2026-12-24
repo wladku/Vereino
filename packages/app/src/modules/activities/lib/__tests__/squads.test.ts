@@ -1,13 +1,19 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  CALLED_UP_TYPE,
+  CALL_UP_WITHDRAWN_TYPE,
   SQUAD_MAX_MEMBERS,
+  SQUAD_PUSH_ENTRIES,
   calledUpAmong,
   calledUpStatus,
   isSquadActivityType,
   sameMembers,
   squadClosed,
   squadDiff,
+  squadNoticeKey,
+  squadNotices,
   squadProblem,
+  squadPushToken,
   squadVersionMatches,
   uniqueIds,
 } from '../squads'
@@ -113,5 +119,49 @@ describe('squadVersionMatches', () => {
     expect(squadVersionMatches(version, '2026-12-23T09:00:00.000Z')).toBe(false)
     expect(squadVersionMatches(version, null)).toBe(false)
     expect(squadVersionMatches(version, 'not a date')).toBe(false)
+  })
+})
+
+// Match call-up spec phase 2 (#1928): the call-up notices of a send.
+describe('squadNotices', () => {
+  it('calls up each added person once and withdraws each removed one once', () => {
+    expect(squadNotices(['a', 'b', 'a'], ['c', 'c'])).toEqual([
+      { personId: 'a', type: CALLED_UP_TYPE },
+      { personId: 'b', type: CALLED_UP_TYPE },
+      { personId: 'c', type: CALL_UP_WITHDRAWN_TYPE },
+    ])
+  })
+  it('sends nothing for an unchanged send and never both notices to one person', () => {
+    expect(squadNotices([], [])).toEqual([])
+    expect(squadNotices(['a'], ['a'])).toEqual([{ personId: 'a', type: CALLED_UP_TYPE }])
+  })
+})
+
+describe('squadNoticeKey', () => {
+  it('holds the session, the person, the kind and the send', () => {
+    const sentAt = '2026-12-23T10:00:00.000Z'
+    expect(squadNoticeKey({ personId: 'p', type: CALLED_UP_TYPE }, 'o', sentAt)).toBe(
+      `activities.called_up:o:p:${sentAt}`,
+    )
+    expect(squadNoticeKey({ personId: 'p', type: CALL_UP_WITHDRAWN_TYPE }, 'o', sentAt)).not.toBe(
+      squadNoticeKey({ personId: 'p', type: CALLED_UP_TYPE }, 'o', sentAt),
+    )
+  })
+})
+
+describe('SQUAD_PUSH_ENTRIES', () => {
+  it('are attendance entries whose texts read only their own, non-personal parameters', () => {
+    expect(SQUAD_PUSH_ENTRIES.map((entry) => entry.type)).toEqual([CALLED_UP_TYPE, CALL_UP_WITHDRAWN_TYPE])
+    for (const entry of SQUAD_PUSH_ENTRIES) {
+      expect(entry.category).toBe('attendance')
+      expect(entry.template.key.startsWith('activities.push.')).toBe(true)
+      expect(entry.params).not.toEqual(expect.arrayContaining(['name', 'lastName', 'reason', 'note']))
+      for (const text of [entry.template.title, entry.template.body]) {
+        const placeholders = [...text.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1])
+        expect(entry.params).toEqual(expect.arrayContaining(placeholders))
+      }
+      // `web_push`'s registration token (`pushAllowListToken`).
+      expect(squadPushToken(entry.type)).toBe(`web_push.allowList.${entry.type}`)
+    }
   })
 })

@@ -1,6 +1,9 @@
-// The match call-up's pure rules (match call-up spec `.ai/specs/2026-12-22-vereino-match-call-up.md`, *Domain
-// Vocabulary and Business Rules*, DD-SQ04, DD-SQ06; phase 1, #1927): which sessions take a squad, the change window,
-// the size and candidate checks of a send, the added/removed diff and the "called up" status of a person.
+// The match call-up's pure rules (match call-up spec `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`,
+// *Domain Vocabulary and Business Rules*, DD-SQ04, DD-SQ06; phase 1, #1927): which sessions take a squad, the change
+// window, the size and candidate checks of a send, the added/removed diff and the "called up" status of a person; and
+// (phase 2, #1928) the call-up notices of a send with their push allow-list entries.
+
+import type { RegisteredAllowListEntry } from '../../web_push/lib/categories'
 
 /** The activity types played with a squad (Q-SQ05): a match, a sparring and a tournament. */
 export const SQUAD_ACTIVITY_TYPES: readonly string[] = ['match', 'sparring', 'tournament']
@@ -92,6 +95,67 @@ export function calledUpAmong(
 ): string[] {
   if (!members) return [...rosterParticipantIds]
   return rosterParticipantIds.filter((id) => members.has(id))
+}
+
+// --- The call-up notice (match call-up spec phase 2, REQ-SQ05, Q-SQ03; #1928) ---
+
+export const CALLED_UP_TYPE = 'activities.called_up'
+export const CALL_UP_WITHDRAWN_TYPE = 'activities.call_up_withdrawn'
+
+export type SquadNoticeType = typeof CALLED_UP_TYPE | typeof CALL_UP_WITHDRAWN_TYPE
+
+/** One notice a send causes: a called-up notice per added person, a withdrawal per removed one, each once. */
+export type SquadNotice = { personId: string; type: SquadNoticeType }
+
+/** The notices of one `activities.squad.sent` event: the added persons first, then the removed (ids once each). */
+export function squadNotices(added: readonly string[], removed: readonly string[]): SquadNotice[] {
+  const calledUp = uniqueIds(added)
+  const taken = new Set(calledUp)
+  return [
+    ...calledUp.map((personId): SquadNotice => ({ personId, type: CALLED_UP_TYPE })),
+    ...uniqueIds(removed)
+      .filter((personId) => !taken.has(personId))
+      .map((personId): SquadNotice => ({ personId, type: CALL_UP_WITHDRAWN_TYPE })),
+  ]
+}
+
+/** The group key of a notice — its dedupe key `(occurrenceId, personId, kind, sentAt)` (spec *Events*). */
+export function squadNoticeKey(notice: SquadNotice, occurrenceId: string, sentAt: string): string {
+  return `${notice.type}:${occurrenceId}:${notice.personId}:${sentAt}`
+}
+
+/**
+ * The push allow-list entries of the two notices (category `attendance`; Q-SQ03), registered from `di.ts` under
+ * `web_push.allowList.<type>` as plain values, so `activities` imports nothing from `web_push` (which reads
+ * `activities`); `web_push` checks each entry before use. "Called up · Kuba · Sat 10:00": the child's first name and the
+ * session's day and time, never the surname (as `activities.absence_notice_reported`).
+ */
+export const SQUAD_PUSH_ENTRIES = [
+  {
+    type: CALLED_UP_TYPE,
+    category: 'attendance',
+    template: { key: 'activities.push.calledUp', title: 'Called up', body: '{firstName} · {date} {time}' },
+    params: ['firstName', 'date', 'time'],
+    sessionChange: false,
+    topic: 'session',
+  },
+  {
+    type: CALL_UP_WITHDRAWN_TYPE,
+    category: 'attendance',
+    template: {
+      key: 'activities.push.callUpWithdrawn',
+      title: 'No longer called up',
+      body: '{firstName} · {date} {time}',
+    },
+    params: ['firstName', 'date', 'time'],
+    sessionChange: false,
+    topic: 'session',
+  },
+] as const satisfies readonly RegisteredAllowListEntry[]
+
+/** The DI token `web_push` reads a registered allow-list entry from (`web_push/lib/categories.ts` `pushAllowListToken`). */
+export function squadPushToken(type: SquadNoticeType): string {
+  return `web_push.allowList.${type}`
 }
 
 /** Whether the version a client sent matches the squad it replaces (none yet: the client must send null). */

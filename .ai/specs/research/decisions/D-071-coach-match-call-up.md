@@ -3,7 +3,7 @@ number: D-071
 date: 2026-12-22
 owner: Władek Kuć
 source: gap analysis round 2 (`.ai/analysis/2026-12-22-gap-analysis-round-2.md`, PR #1861, item P18); the owner approved it on 2026-12-22 (decision on #1859) and asked for the decision record and the spec now, with the build after E53 and E54; recorded on #1878
-status: confirmed (direction; the design and every Ask First item approved by the owner on 2026-12-22 in the spec `.ai/specs/2026-12-22-vereino-match-call-up.md`, PR #1886)
+status: confirmed (direction; the design and every Ask First item approved by the owner on 2026-12-22 in the spec `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`, PR #1886)
 supersedes: none
 ---
 # D-071 The coach calls up the squad for a match
@@ -32,12 +32,12 @@ supersedes: none
 
 ## Not decided here
 
-The data model, the routes, the notice texts, what happens to a declaration or a lift of a child left out, a reserve list, and the phases are settled in the spec `.ai/specs/2026-12-22-vereino-match-call-up.md`. Whether "not called up" may be shown to the child and the guardian only (point 4) and the R15 reading of point 5 go to the batched lawyer list as a light item.
+The data model, the routes, the notice texts, what happens to a declaration or a lift of a child left out, a reserve list, and the phases are settled in the spec `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md`. Whether "not called up" may be shown to the child and the guardian only (point 4) and the R15 reading of point 5 go to the batched lawyer list as a light item.
 
 ## Applied in
 
 - The product brief: row D71.
-- The spec `.ai/specs/2026-12-22-vereino-match-call-up.md` (#1878).
+- The spec `.ai/specs/implemented/2026-12-22-vereino-match-call-up.md` (#1878).
 
 **To change:** a superseding record approved by the owner.
 
