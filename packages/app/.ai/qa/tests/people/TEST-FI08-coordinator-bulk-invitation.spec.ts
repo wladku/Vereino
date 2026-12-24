@@ -26,7 +26,8 @@ import { uiText } from '../_fixtures/ui-text'
 // invites Ewa only, through `people.persons.create_account` with the coordinator's acting role. The coach of Orliki
 // gets 403 from both bulk routes (no `people.invitations.bulk`). The coordinator's preview counts the two families left
 // to the administrator (`heldForAdministrator: 2`, a number only, #1902), never those of another section, and the
-// administrator's is 0; on the phone (375 px, pl and en) the sheet shows that number in one line.
+// administrator's is 0; on the phone (375 px, pl and en) the sheet shows that number in one line, and for a group whose
+// only family is left to the club office it names that reason instead of an unknown one (#1934).
 test.describe.configure({ timeout: 420_000 })
 
 async function setLocale(page: Page, locale: 'en' | 'pl') {
@@ -143,6 +144,31 @@ test('TEST-FI08 a coordinator invites only the own sections’ families and a co
     })
     expect(perPerson.status).toBe(403)
 
+    // "Trampkarze" of the coordinator's section holds one child, Hania, whose only guardian is Anna (a coach): every
+    // family of that group is left to the club office (#1934).
+    const trampkarze = await createGroup(request, admin, {
+      sectionId: families.section,
+      name: 'Trampkarze',
+      kind: 'team',
+    })
+    const hania = await createPerson(request, admin, {
+      firstName: 'Hania',
+      lastName: 'Hajduk',
+      birthDate: birthDateTurning(11),
+    })
+    await addMembership(request, admin, { groupId: trampkarze, personId: hania, role: 'participant', validFrom: since })
+    await createGuardianship(request, admin, {
+      guardianPersonId: anna.personId,
+      wardPersonId: hania,
+      isPrimaryPayer: false,
+      consents: { regulations: true },
+      validFrom: since,
+    })
+    const heldOnly = await previewBulk(request, coordinator.token, `groupId=${trampkarze}`)
+    expect(heldOnly.status, JSON.stringify(heldOnly.body)).toBe(200)
+    expect(heldOnly.body?.counts).toMatchObject({ toInvite: 0, invited: 0, joined: 0, noEmail: 0, sharedEmail: 0 })
+    expect(heldOnly.body?.heldForAdministrator).toBe(1)
+
     // The coordinator on the phone: the sheet shows the number of families left to the club office, pl and en (#1902).
     // Last: the browser sign-in ends the coordinator's API token (lesson `sign-in-browser-ends-the-api-token`).
     page.setDefaultTimeout(30_000)
@@ -162,6 +188,23 @@ test('TEST-FI08 a coordinator invites only the own sections’ families and a co
       await expectNoPageOverflow(page, 375)
       await page.keyboard.press('Escape')
       await expect(sheet).toHaveCount(0)
+
+      // A group whose every family is the club office's: the sheet names that reason, never "not known" (#1934).
+      await page.goto(`/club/invitations?groupId=${trampkarze}`)
+      await page.getByTestId('club-invitations-bulk-open').click()
+      const heldSheet = page.getByTestId('club-invitations-bulk-sheet')
+      await expect(heldSheet.getByTestId('club-invitations-bulk-held')).toHaveText(
+        uiText('people.invitations.bulk.phone.heldForAdministrator', { exact: true, params: { count: 1 } }),
+      )
+      const reason = heldSheet.getByTestId('club-invitations-bulk-empty')
+      await expect(reason).toHaveAttribute('data-reason', 'held_by_office')
+      await expect(reason).toContainText(uiText('people.invitations.bulk.phone.emptyReason.heldByOffice'))
+      await expect(reason).toContainText(uiText('people.invitations.bulk.phone.emptyReason.heldByOfficeNext'))
+      await expect(heldSheet).not.toContainText(uiText('people.invitations.bulk.phone.emptyReason.unknown'))
+      await expect(heldSheet).not.toContainText(anna.lastName)
+      await expectNoPageOverflow(page, 375)
+      await page.keyboard.press('Escape')
+      await expect(heldSheet).toHaveCount(0)
     }
   } finally {
     await club.cleanup()
