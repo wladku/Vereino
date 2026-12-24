@@ -160,6 +160,8 @@ export type CalendarPerson = {
   canDeclare: boolean
   needsGuardianConfirmation: boolean
   guardianOnly: boolean
+  /** Match call-up (#1927): true or false once a squad was sent; null or absent without one. */
+  calledUp?: boolean | null
 }
 
 /** The club event a part session belongs to; `publicPath` is null until the event and the club page are public. */
@@ -447,6 +449,66 @@ export async function saveAttendance(
   return call.result ?? null
 }
 
+// --- The match squad (`GET`, `PUT /api/activities/occurrences/{id}/squad`, match call-up spec phase 1, #1927) ---
+
+export type SquadView = { personIds: string[]; sentAt: string; sentBy: { name: string | null }; updatedAt: string }
+export type SquadRead = { squad: SquadView | null; allowed: boolean; closed: boolean }
+export type SquadLoad = { status: 'ok'; read: SquadRead } | { status: 'not_found' } | { status: 'forbidden' }
+
+export const SQUAD_QUERY_KEY = 'activities-squad'
+
+class SquadLoadError extends Error {}
+
+function squadUrl(id: string): string {
+  return `/api/activities/occurrences/${encodeURIComponent(id)}/squad`
+}
+
+/** The session's squad; a 403 (a coach of another group) is a state, never the platform's toast. */
+export function useSquad(id: string, enabled = true) {
+  return useQuery({
+    queryKey: [SQUAD_QUERY_KEY, id],
+    enabled,
+    retry: false,
+    queryFn: async (): Promise<SquadLoad> => {
+      const call = await apiCall<SquadRead>(squadUrl(id), OWN_FORBIDDEN_STATE)
+      if (call.status === 404) return { status: 'not_found' }
+      if (call.status === 403) return { status: 'forbidden' }
+      if (!call.ok || !call.result) throw new SquadLoadError(String(call.status))
+      return { status: 'ok', read: call.result }
+    },
+  })
+}
+
+export type SquadSendOutcome =
+  | { status: 'ok'; read: SquadRead }
+  | { status: 'conflict'; squad: SquadView | null }
+  | { status: 'closed' }
+  | { status: 'problem'; code: string; message: string; personIds: string[] }
+  | { status: 'error' }
+
+/** Sends the whole squad against the version it replaces; 409 and 422 come back as outcomes, never thrown. */
+export async function sendSquad(id: string, personIds: string[], updatedAt: string | null): Promise<SquadSendOutcome> {
+  const call = await apiCall(squadUrl(id), {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-om-forbidden-redirect': '0' },
+    body: JSON.stringify({ personIds, updatedAt }),
+  })
+  const body = call.result ?? {}
+  if (call.ok) return { status: 'ok', read: body as unknown as SquadRead }
+  const code = typeof body.code === 'string' ? body.code : ''
+  if (code === 'squad_conflict') return { status: 'conflict', squad: (body.squad as SquadView | null) ?? null }
+  if (code === 'squad_closed') return { status: 'closed' }
+  if (call.status === 422) {
+    return {
+      status: 'problem',
+      code,
+      message: typeof body.error === 'string' ? body.error : '',
+      personIds: Array.isArray(body.personIds) ? body.personIds.filter((v): v is string => typeof v === 'string') : [],
+    }
+  }
+  return { status: 'error' }
+}
+
 // --- The consenting guardians' contacts (`GET /api/activities/{occurrences|groups}/{id}/guardian-contacts`, #34, #1801) ---
 
 export type GuardianContactPerson = { personId: string; firstName: string; lastName: string }
@@ -720,6 +782,18 @@ export function toCalendarItem(
       tone: state.tone,
     }
   })
+  // Match call-up (#1927, REQ-SQ02): "Called up" / "Not called up" per own child once a squad was sent.
+  if (occurrence.status !== 'cancelled') {
+    for (const person of entry.persons) {
+      if (typeof person.calledUp !== 'boolean') continue
+      const label = t(person.calledUp ? 'activities.club.squad.calledUp' : 'activities.club.squad.notCalledUp')
+      badges.push({
+        id: `called-up-${person.personId}`,
+        label: many || as === 'guardian' ? `${person.firstName}: ${label}` : label,
+        tone: person.calledUp ? 'success' : 'neutral',
+      })
+    }
+  }
   if (isStaffPerspective(as) && entry.summary)
     badges.push({ id: 'summary', label: summaryLine(t, entry.summary), tone: 'neutral' })
   if (occurrence.isDetached) badges.push({ id: 'moved', label: t('activities.occurrences.flags.moved'), tone: 'info' })

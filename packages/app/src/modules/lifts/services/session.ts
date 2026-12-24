@@ -4,7 +4,9 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { countsAsMinorOn, type CalendarDate } from '@vereino/core'
 import { liftsErrors } from '../api/errors'
-import { callerView, composeCircle, type CallerView, type Circle } from '../lib/circle'
+import { LiftOffer, LiftPassenger, LiftRequest } from '../data/entities'
+import { callerView, composeCircle, keepLiftParties, type CallerView, type Circle } from '../lib/circle'
+import { ACTIVE_REQUEST_STATUSES } from '../lib/rules'
 import {
   clubDate,
   clubLiftsSettings,
@@ -53,7 +55,8 @@ export async function loadSession(
   if (!session) return null
   const directory = personDirectory(container)
   const roster = await rosterOn(container, scope, session.groupId, session.occurrenceDate, em)
-  const participantIds = await sessionParticipants(container, scope, session, roster)
+  const narrowedIds = await sessionParticipants(container, scope, session, roster)
+  const participantIds = await keepingLiftParties(container, scope, session, roster, narrowedIds, em)
   const staff = new Set(
     roster.filter((entry) => entry.role === 'coach' || entry.role === 'assistant').map((entry) => entry.personId),
   )
@@ -68,6 +71,42 @@ export async function loadSession(
   const consented = await directory.liftsConsents(scope, candidates, em)
   const circle = composeCircle({ participants, guardiansOf, staff: [...staff], consented })
   return { session, circle, timeZone, today: clubDate(now, timeZone) }
+}
+
+/**
+ * DD-SQ10 of the match call-up spec (#1927): when a call-up narrowed the participants, the roster's participants left
+ * out stay when they or their active guardians already hold an open offer, an active request or a seat on the session
+ * — read from the lifts tables only, so `activities` never reads lifts records.
+ */
+async function keepingLiftParties(
+  container: AwilixContainer,
+  scope: LiftsScope,
+  session: OccurrenceFact,
+  roster: Awaited<ReturnType<typeof rosterOn>>,
+  narrowedIds: string[],
+  em?: EntityManager,
+): Promise<string[]> {
+  const rosterIds = [...new Set(roster.filter((entry) => entry.role === 'participant').map((entry) => entry.personId))]
+  const narrowed = new Set(narrowedIds)
+  const leftOut = rosterIds.filter((id) => !narrowed.has(id))
+  if (leftOut.length === 0) return narrowedIds
+  const reader = em ?? container.resolve<EntityManager>('em').fork()
+  const where = { ...scope, occurrenceId: session.id, deletedAt: null }
+  const offers = await reader.find(LiftOffer, { ...where, status: 'open' }, { fields: ['driverPersonId'] })
+  const requests = await reader.find(
+    LiftRequest,
+    { ...where, status: { $in: [...ACTIVE_REQUEST_STATUSES] } },
+    { fields: ['requesterPersonId'] },
+  )
+  const seats = await reader.find(LiftPassenger, { ...where, active: true }, { fields: ['passengerPersonId'] })
+  const partyIds = new Set([
+    ...offers.map((row) => row.driverPersonId),
+    ...requests.map((row) => row.requesterPersonId),
+    ...seats.map((row) => row.passengerPersonId),
+  ])
+  if (partyIds.size === 0) return narrowedIds
+  const guardiansOf = await personDirectory(container).activeGuardians(scope, leftOut, session.occurrenceDate, em)
+  return keepLiftParties({ rosterParticipantIds: rosterIds, narrowedIds, partyIds, guardiansOf })
 }
 
 /** The caller on the session; 404 when they may not read it at all (REQ-LF06: not eligible reads as unknown). */

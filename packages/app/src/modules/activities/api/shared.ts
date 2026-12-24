@@ -581,6 +581,13 @@ const calendarPersonSchema = z.object({
   canDeclare: z.boolean(),
   needsGuardianConfirmation: z.boolean(),
   guardianOnly: z.boolean(),
+  calledUp: z
+    .boolean()
+    .nullable()
+    .optional()
+    .describe(
+      'Match call-up (#1927): true or false once a squad of a match, sparring or tournament was sent; null without a squad (the whole group is called up); absent in the calendar feed',
+    ),
 })
 
 export const calendarEntrySchema = z.object({
@@ -660,6 +667,21 @@ export const calendarEntrySchema = z.object({
     .describe(
       'GET /calendar/{id}?as=coach|coordinator: the caller (a coordinator of the section or the club administrator) may correct the coach of the done session; its month is the club’s current or previous one (#1582)',
     ),
+})
+
+/** `GET`, `PUT /api/activities/occurrences/{id}/squad` (match call-up spec, #1927): the session's squad. */
+export const squadReadSchema = z.object({
+  squad: z
+    .object({
+      personIds: z.array(z.uuid()).describe('The called-up participants'),
+      sentAt: z.string(),
+      sentBy: z.object({ name: z.string().nullable() }).describe('The last sender; no name for one without a person'),
+      updatedAt: z.string().describe('The version a change sends back'),
+    })
+    .nullable()
+    .describe('null while no squad was sent: the whole group is called up'),
+  allowed: z.boolean().describe('The session is a match, a sparring or a tournament'),
+  closed: z.boolean().describe('The session started or is not planned: the squad can no longer change'),
 })
 
 /** `GET`, `PUT /api/activities/occurrences/{id}/attendance` (#33): the coach's attendance list. */

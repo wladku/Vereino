@@ -58,6 +58,8 @@ import {
   type ActivitiesScope,
 } from './directory'
 import { activityLabels, activityTeams, nameMaps } from './read'
+import { sentSquads } from './squads'
+import { calledUpAmong, calledUpStatus, isSquadActivityType } from '../lib/squads'
 import {
   closedByOf,
   substituteForOf,
@@ -93,6 +95,11 @@ export type CalendarPersonView = {
   needsGuardianConfirmation: boolean
   /** Only the guardian declares for this minor (`guardian_only`). */
   guardianOnly: boolean
+  /**
+   * Match call-up (#1927, REQ-SQ02): true or false once a squad of a match, sparring or tournament was sent, null
+   * without one (the whole group is called up). The calendar feed leaves it out.
+   */
+  calledUp?: boolean | null
 }
 
 export type CalendarOccurrenceView = {
@@ -443,9 +450,23 @@ export async function memberCalendar(
         }),
   ])
   const declarationByKey = new Map(declarations.map((row) => [`${row.occurrenceId}:${row.personId}`, row]))
+  // Match call-up (#1927, DD-SQ04): the sent squads of the visible match, sparring and tournament sessions; a session
+  // without one calls up the whole group, as before. The feed shows no call-up and reads none.
+  const squadRows = feed
+    ? []
+    : visible.filter((row) => isSquadActivityType(names.activities.get(row.activityId)?.type ?? null))
+  const squads = new Map(
+    [
+      ...(await sentSquads(
+        em,
+        scope,
+        squadRows.map((row) => row.id),
+      )),
+    ].map(([id, squad]) => [id, squad.members]),
+  )
   const calledUp =
     !feed && as === 'guardian' && settings.showCalledUpChildren === 'consented'
-      ? await calledUpChildren(ctx, scope, visible, personIds)
+      ? await calledUpChildren(ctx, scope, visible, personIds, squads)
       : null
   return visible.map((row) => {
     const activity = names.activities.get(row.activityId)
@@ -480,6 +501,8 @@ export async function memberCalendar(
         canDeclare: open && !guardianOnly,
         needsGuardianConfirmation: as === 'self' && selfOutcome.kind === 'pending_guardian',
         guardianOnly,
+        // A concerned person is a participant of the group on the session's date, so on its roster.
+        calledUp: calledUpStatus({ activityType, members: squads.get(row.id), personId, onRoster: true }),
       }
     })
     return {
@@ -494,22 +517,27 @@ export async function memberCalendar(
 
 /**
  * The other called-up children a guardian may see (REQ-006, R15, A09): the session's participants other than the
- * caller's own wards whose active guardian gave `share_presence_with_guardians_at` — first and last names only.
+ * caller's own wards whose active guardian gave `share_presence_with_guardians_at` — first and last names only. A
+ * session with a sent squad (match call-up spec REQ-SQ03, #1927) shows only its members: a child left out never appears.
  */
 async function calledUpChildren(
   ctx: CalendarReadContext,
   scope: ActivitiesScope,
   rows: Occurrence[],
   ownWardIds: readonly string[],
+  squads: ReadonlyMap<string, ReadonlySet<string>>,
 ): Promise<Map<string, { personId: string; firstName: string; lastName: string }[]>> {
   const own = new Set(ownWardIds)
   const rosters = await Promise.all(
     rows.map(async (row) => ({
       occurrenceId: row.id,
       date: row.occurrenceDate,
-      participants: (await rosterOn(ctx.container, scope, row.groupId, row.occurrenceDate))
-        .filter((member) => member.role === 'participant' && !own.has(member.personId))
-        .map((member) => member.personId),
+      participants: calledUpAmong(
+        (await rosterOn(ctx.container, scope, row.groupId, row.occurrenceDate))
+          .filter((member) => member.role === 'participant' && !own.has(member.personId))
+          .map((member) => member.personId),
+        squads.get(row.id),
+      ),
     })),
   )
   const childIds = [...new Set(rosters.flatMap((roster) => roster.participants))]

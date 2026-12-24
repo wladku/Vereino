@@ -100,3 +100,26 @@ export function decidersFor(circle: Circle, passengerIds: readonly string[]): Se
   for (const id of passengerIds) if (circle.adultParticipants.has(id) && circle.members.has(id)) deciders.add(id)
   return deciders
 }
+
+/**
+ * DD-SQ10 of the match call-up spec (#1927): after a call-up narrowed the participants (`lifts.calledUp`), the roster's
+ * participants left out stay in the circle when they, or one of their active guardians, already hold an open offer, an
+ * active request or a seat on the session — otherwise the circle check would answer 404 on a lift the family agreed.
+ * Returns the participants in roster order.
+ */
+export function keepLiftParties(input: {
+  rosterParticipantIds: readonly string[]
+  narrowedIds: readonly string[]
+  /** Drivers of open offers, requesters of active requests and active passengers of the session. */
+  partyIds: ReadonlySet<string>
+  /** The active guardians of the participants left out, by ward id. */
+  guardiansOf: ReadonlyMap<string, readonly string[]>
+}): string[] {
+  const narrowed = new Set(input.narrowedIds)
+  return input.rosterParticipantIds.filter(
+    (id) =>
+      narrowed.has(id) ||
+      input.partyIds.has(id) ||
+      (input.guardiansOf.get(id) ?? []).some((guardian) => input.partyIds.has(guardian)),
+  )
+}

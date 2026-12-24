@@ -32,6 +32,9 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // who is not eligible on the session, gets no "Lifts" section and makes no lifts read (#1908).
 test.describe.configure({ timeout: 600_000 })
 
+// The guardians' phones set below (with or without the spaces) and the pickup places of the lifts fixture.
+const HIDDEN_DETAILS = /\+?48[\s-]?600[\s-]?(?:300[\s-]?400|100[\s-]?200)|Parking|Brama/
+
 test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian is refused', async ({
   page,
   request,
@@ -119,7 +122,9 @@ test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian 
       ])
       // Tola (no answer) is not present but named as not answered; nothing carries a phone, a pickup place or a message.
       expect(transport.body?.attendance).toEqual({ present: 5, unanswered: ['Tola K.'] })
-      expect(JSON.stringify(transport.body)).not.toMatch(/600|Parking|Brama/)
+      // #1940: match the hidden values themselves (both phones, stored or normalised, and the pickup places), never a
+      // bare `600`, which a random id in the body (`6002daa2-…`) contains.
+      expect(JSON.stringify(transport.body)).not.toMatch(HIDDEN_DETAILS)
       // #974: nobody answered the second match: nobody present, nobody "without a lift", six children without answer.
       const nobody = await sessionTransport(request, token, unconfirmed)
       expect(nobody.status, JSON.stringify(nobody.body)).toBe(200)

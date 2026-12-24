@@ -126,6 +126,9 @@ const events = [
     entity: 'absence_notice',
     category: 'custom',
   },
+  // Match call-up spec phase 1 (#1927, Q-SQ02): a coach sent or changed a session's squad — the session and squad ids,
+  // the person ids added and removed by this send, and when it was sent. Ids only.
+  { id: 'activities.squad.sent', label: 'Squad sent', entity: 'squad', category: 'custom' },
 ] as const
 
 export const eventsConfig = createModuleEvents({ moduleId: 'activities', events })
