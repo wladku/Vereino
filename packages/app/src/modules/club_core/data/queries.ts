@@ -187,3 +187,24 @@ export async function lockContractParty(em: EntityManager, organizationId: strin
     partyId,
   ])
 }
+
+/**
+ * The club's own organization with its creation time (the `club_created` milestone, #1950): the row whose id is the
+ * organization and whose tenant is the club's, a deleted one included. At most one row; ids and the instant only.
+ */
+export async function clubOrganizationCreatedAt(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+): Promise<Array<{ tenantId: string; organizationId: string; createdAt: Date | string }>> {
+  const rows = await em.execute<Array<{ tenant_id: string; organization_id: string; created_at: Date | string }>>(
+    `select o.tenant_id, o.id as organization_id, o.created_at
+       from organizations o
+      where o.id = ? and o.tenant_id = ?`,
+    [scope.organizationId, scope.tenantId],
+  )
+  return rows.map((row) => ({
+    tenantId: row.tenant_id,
+    organizationId: row.organization_id,
+    createdAt: row.created_at,
+  }))
+}

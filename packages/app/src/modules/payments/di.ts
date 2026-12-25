@@ -1,7 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { clubStartStepsToken, clubUsageCountsToken } from '@vereino/core'
+import { clubMilestonesToken, clubStartStepsToken, clubUsageCountsToken } from '@vereino/core'
 import { registerGatewayAdapter, registerWebhookHandler } from '@open-mercato/shared/modules/payment_gateways/types'
 import {
   createTokenLinkService,
@@ -37,6 +37,7 @@ import { PAYMENTS_PUBLIC_PRICES, createPublicPrices } from './services/public-pr
 import { PAYMENTS_COURSE_QUOTE, createCourseQuote } from './services/course-quote'
 import { PAYMENTS_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { paymentsUsageContributor } from './services/usage-contributor'
+import { paymentsMilestonesContributor } from './services/milestones-contributor'
 import { createPaymentsStartStepsContributor } from './services/start-steps-contributor'
 import { TEST_GATEWAY_PROVIDER, readTestGatewaySessionId, testGatewayAdapter } from './services/test-gateway'
 import { INVARIANTS_JOB_KEY, PAYMENTS_CLUB_JOBS } from './lib/club-jobs'
@@ -152,6 +153,9 @@ export function register(container: AppContainer) {
     // recorded on a club day, which `pilot_register`'s daily club job reads with `hasRegistration`. Integers only;
     // stateless, in the caller's `em`.
     [clubUsageCountsToken('payments')]: asValue(paymentsUsageContributor),
+    // `clubMilestones.payments` (#1950): the creation time of the club's first payment, for a consumer that reads it
+    // with `hasRegistration`. The instant only (no amount, no payer); stateless, in the caller's `em`.
+    [clubMilestonesToken('payments')]: asValue(paymentsMilestonesContributor),
     // `clubStartSteps.payments` (club start checklist spec DD-CS02, DD-CS04; #1845): the optional fees and online
     // payment steps of the "Start of the club" widget, which `club_core`'s start checklist reads with
     // `hasRegistration`. Booleans only, in the caller's `em`; the keys through `readStripeKeys`.

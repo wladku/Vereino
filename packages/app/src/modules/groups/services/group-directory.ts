@@ -54,6 +54,18 @@ export type GroupParticipantPeriods = {
   seasons: Map<string, GroupSeasonRange | null>
 }
 
+/**
+ * When a `coach` or `assistant` membership was recorded and from which day it runs (the coach milestones of a club's
+ * first steps, #1950), with the scope it was read in. Deleted memberships included; no group id or name.
+ */
+export type LeaderMembershipStart = {
+  tenantId: string
+  organizationId: string
+  personId: string
+  validFrom: CalendarDate
+  createdAt: Date
+}
+
 export type GroupDirectory = {
   /** The live groups of the organization among `ids`, by id. */
   findGroups(scope: GroupsScope, ids: readonly string[], em?: EntityManager): Promise<Map<string, GroupDirectoryEntry>>
@@ -96,6 +108,11 @@ export type GroupDirectory = {
    * picker of the activity wizard, #93). Ids only.
    */
   leaderIdsOn(scope: GroupsScope, date: CalendarDate, em?: EntityManager): Promise<string[]>
+  /**
+   * Every `coach` or `assistant` membership the organization ever recorded, deleted ones included: the person, the
+   * first day and the creation time (the coach milestones of a club's first steps, #1950).
+   */
+  leaderMembershipStarts(scope: GroupsScope, em?: EntityManager): Promise<LeaderMembershipStart[]>
   /**
    * The persons with a live `participant` membership of any group active on `date` (the participant sign-ins of the
    * operator usage statistics, #1396). Ids only.
@@ -295,6 +312,21 @@ export async function leaderIdsOn(em: EntityManager, scope: GroupsScope, date: C
   return memberIdsOn(em, scope, date, COACHING_ROLES)
 }
 
+export async function leaderMembershipStarts(em: EntityManager, scope: GroupsScope): Promise<LeaderMembershipStart[]> {
+  const rows = await em.find(
+    GroupMembership,
+    { tenantId: scope.tenantId, organizationId: scope.organizationId, role: { $in: [...COACHING_ROLES] } },
+    { fields: ['id', 'tenantId', 'organizationId', 'personId', 'validFrom', 'createdAt'] },
+  )
+  return rows.map((row) => ({
+    tenantId: row.tenantId,
+    organizationId: row.organizationId,
+    personId: row.personId,
+    validFrom: row.validFrom as CalendarDate,
+    createdAt: row.createdAt,
+  }))
+}
+
 export async function participantIdsOn(em: EntityManager, scope: GroupsScope, date: CalendarDate): Promise<string[]> {
   return memberIdsOn(em, scope, date, ['participant'])
 }
@@ -383,6 +415,7 @@ export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory
       participantPeriodsOf(em ?? getEm().fork(), scope, groupIds, window),
     listGroups: (scope, filter, em) => listGroups(em ?? getEm().fork(), scope, filter),
     leaderIdsOn: (scope, date, em) => leaderIdsOn(em ?? getEm().fork(), scope, date),
+    leaderMembershipStarts: (scope, em) => leaderMembershipStarts(em ?? getEm().fork(), scope),
     participantIdsOn: (scope, date, em) => participantIdsOn(em ?? getEm().fork(), scope, date),
     publicGroups: (scope, sectionIds, em) => publicGroups(em ?? getEm().fork(), scope, sectionIds),
     findExternalTeams: (scope, ids, em) => findExternalTeams(em ?? getEm().fork(), scope, ids),
