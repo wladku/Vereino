@@ -107,7 +107,7 @@ export function BankImportPanel({ onImported }: { onImported: (summary: BankImpo
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.format}>{t('payments.bank.import.format')}</Label>
           <Select value={format} onValueChange={setFormat} disabled={pending}>
-            <SelectTrigger id={ids.format} className="w-48" data-testid="bank-import-format">
+            <SelectTrigger id={ids.format} className="w-full sm:w-64" data-testid="bank-import-format">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
