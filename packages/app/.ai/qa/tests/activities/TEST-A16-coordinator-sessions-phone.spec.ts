@@ -185,6 +185,9 @@ test('TEST-A16 a section coordinator sees the counts, assigns a substitute from 
       expect((await countLink('unassigned').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await expect(countLink('reschedule')).toHaveCount(1)
       await expect(countLink('unsettled')).toHaveCount(0)
+      // The linked number is in the primary colour, the plain zero is not.
+      await expect(count('unassigned')).toHaveClass(/(^|\s)text-primary(\s|$)/)
+      await expect(count('unsettled')).not.toHaveClass(/(^|\s)text-primary(\s|$)/)
       // A coordinator who coaches no group gets no coach tile.
       await expect(page.getByTestId('club-tile-coach')).toHaveCount(0)
       Object.assign(

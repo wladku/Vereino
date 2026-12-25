@@ -31,6 +31,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
+import { cn } from '@open-mercato/shared/lib/utils'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { Alert } from '@open-mercato/ui/primitives/alert'
@@ -339,7 +340,7 @@ function SectionCount({ view, today }: { view: SectionListView; today: string })
       <span className="text-sm">{label}</span>
       <span className="flex items-center gap-1">
         <span
-          className={`text-lg font-semibold tabular-nums${href ? 'text-primary' : ''}`}
+          className={cn('text-lg font-semibold tabular-nums', href && 'text-primary')}
           data-testid="club-today-section-count-value"
         >
           {value}

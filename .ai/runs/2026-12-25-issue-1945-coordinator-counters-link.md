@@ -57,3 +57,27 @@
 
 - No screenshots attached; TEST-A16 covers the tile at 375 px in en and pl, light and dark, with axe.
 - Next: review (`om-auto-review-pr`), merge train.
+
+## Second run: PR #1964 after `merge-train-failed` (om-auto-fix-pr, cezar task 345fe3ce)
+
+- Trigger: the train's CI run 51758255918 failed `integration (shard 3/12)`. Log: `67 passed (50.0m)`, `2 did not run`,
+  `Timed out waiting 3000s for the test suite to run`. The shard hit the 50-minute Playwright budget
+  (`PW_GLOBAL_TIMEOUT_MINUTES`); no test failed on an assertion. Every test ran about twice as slowly as on main's
+  last green shard 3 (25.2 min, run 51483637671), and `ISSUE-1210 E38 push at 375 px in Polish` (a guardian, web
+  push) went silent for 9.9 minutes until the cut. E38 never renders the coordinator's section tile, and main's own
+  run of 7eee7848f also failed shard 3 (every test, infrastructure). Classified as infra/budget, not this change.
+- Base: the branch already contained `origin/main` (7eee7848f); nothing to merge.
+- Review finding fixed: `SectionCount` built the count's class as ``tabular-nums${href ? 'text-primary' : ''}``,
+  which renders `tabular-numstext-primary` and drops both classes, so the linked number was neither tabular nor in
+  the primary colour the PR promises. A hand-added space was trimmed again by `yarn format`
+  (`prettier-plugin-tailwindcss`; `yarn verify` first failed at `format:check`, and the format reverted the fix), so
+  the class is now `cn('text-lg font-semibold tabular-nums', href && 'text-primary')`. TEST-A16 now asserts
+  `text-primary` on the linked count and its absence on the plain zero, so the axe contrast scans cover the coloured
+  number. The existing lesson `tailwind-class-strings-in-constants` gets this repeat (its second occurrence: by the
+  AGENTS.md rule it is a candidate for promotion to a hard rule; left to the owner).
+- `jest coordinator-sessions.test.ts` — 8 passed. `yarn typecheck` — passed. `yarn guard` — no blocking findings.
+- `yarn test:integration:vereino --filter TEST-A16` (with the space) — 1 passed (3.7 min).
+- `--filter ISSUE-493` (also renders the section tile at 375 px) — 1 passed (3.7 min).
+- `--filter ISSUE-1210` (the file whose E38 hung in CI) — 4 passed (5.5 min), E38 in 27.6 s.
+- `yarn verify` — first run failed at `format:check` (above); after the `cn` change all 28 steps passed.
+- `--filter TEST-A16` on the final code (`cn`) — 1 passed (4.1 min).
