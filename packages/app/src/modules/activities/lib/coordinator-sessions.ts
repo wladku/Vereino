@@ -54,6 +54,14 @@ export function sectionCalendarHref(view: SectionView, sectionId?: string | null
   return `${CLUB_CALENDAR_PATH}?${params.toString()}`
 }
 
+/**
+ * Where a Today count links (#1945): the section calendar in that view when the count is above zero; `null` (plain
+ * text) for zero and for a count not read yet or not readable, so the coordinator never taps into an empty list.
+ */
+export function sectionCountHref(view: SectionListView, count: number | null | undefined): string | null {
+  return typeof count === 'number' && count > 0 ? sectionCalendarHref(view) : null
+}
+
 /** The most sessions one view lists on the phone; the panel's sessions list pages through more. */
 export const SECTION_LIST_PAGE_SIZE = 100
 

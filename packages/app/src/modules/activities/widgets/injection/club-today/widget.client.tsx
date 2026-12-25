@@ -29,6 +29,7 @@
 // it shows only their own sessions, with a link to the club's sessions in the panel.
 import * as React from 'react'
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -86,7 +87,12 @@ import { sessionGroupLine, sessionTitle } from '../../../lib/session-title'
 import { formatDeadline } from '../../../lib/confirm-by'
 import { coachesAGroup, staffWithoutGroup } from '../../../lib/member-session'
 import { unsettledEntries } from '../../../lib/substitutions'
-import { SECTION_COUNT_VIEWS, sectionCalendarHref, type SectionListView } from '../../../lib/coordinator-sessions'
+import {
+  SECTION_COUNT_VIEWS,
+  sectionCalendarHref,
+  sectionCountHref,
+  type SectionListView,
+} from '../../../lib/coordinator-sessions'
 
 /** The slice of `people`'s member profile the Today page passes as the spot context. */
 export type ClubTodayContext = {
@@ -314,26 +320,55 @@ function CoachSessions({
   )
 }
 
-/** One count of the section tile: "Needing a coach (2)", opening the section calendar in that view. */
+/**
+ * One count of the section tile: "Needing a coach (2)". A count above zero links to the section calendar in that view
+ * (#1945: the same list read, so the number and the list agree); zero, a count still loading or a failed read stay
+ * plain text, so the coordinator never taps into an empty list.
+ */
 function SectionCount({ view, today }: { view: SectionListView; today: string }) {
   const t = useT()
   const count = useSectionCount(view, today, true)
+  const label = t(`activities.club.section.view.${view}`)
+  const href = sectionCountHref(view, count.data)
   let value: React.ReactNode
   if (count.data !== undefined) value = count.data
   else if (count.isError) value = null
   else value = <span className="bg-muted inline-block h-5 w-6 animate-pulse rounded" aria-hidden="true" />
-  return (
-    <li className="flex items-center gap-2" data-testid="club-today-section-count" data-view={view}>
-      <Link
-        href={sectionCalendarHref(view)}
-        className={`${LINK_CLASS} flex-1 flex-row items-center justify-between gap-2`}
-        aria-busy={count.data === undefined && !count.isError ? true : undefined}
-      >
-        <span className="text-sm">{t(`activities.club.section.view.${view}`)}</span>
-        <span className="text-lg font-semibold tabular-nums" data-testid="club-today-section-count-value">
+  const content = (
+    <>
+      <span className="text-sm">{label}</span>
+      <span className="flex items-center gap-1">
+        <span
+          className={`text-lg font-semibold tabular-nums${href ? 'text-primary' : ''}`}
+          data-testid="club-today-section-count-value"
+        >
           {value}
         </span>
-      </Link>
+        {href ? (
+          <>
+            <span className="sr-only">{t('activities.club.section.countLinkHint')}</span>
+            <ChevronRight className="text-primary size-4" aria-hidden="true" />
+          </>
+        ) : null}
+      </span>
+    </>
+  )
+  const rowClass = 'flex min-h-11 flex-1 flex-row items-center justify-between gap-2 rounded-md px-2 py-1'
+  return (
+    <li className="flex items-center gap-2" data-testid="club-today-section-count" data-view={view}>
+      {href ? (
+        <Link
+          href={href}
+          className={`hover:bg-accent focus-visible:focus-indicator outline-none ${rowClass}`}
+          data-testid="club-today-section-count-link"
+        >
+          {content}
+        </Link>
+      ) : (
+        <div className={rowClass} aria-busy={count.data === undefined && !count.isError ? true : undefined}>
+          {content}
+        </div>
+      )}
       {count.isError ? (
         <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => void count.refetch()}>
           {t('activities.club.actions.retry')}

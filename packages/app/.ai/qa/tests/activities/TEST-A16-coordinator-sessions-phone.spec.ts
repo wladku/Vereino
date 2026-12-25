@@ -175,6 +175,16 @@ test('TEST-A16 a section coordinator sees the counts, assigns a substitute from 
       await expect(count('unassigned')).toHaveText('1')
       await expect(count('reschedule')).toHaveText('1')
       await expect(count('unsettled')).toHaveText('0')
+      // #1945: a count above zero is a link named by its view, its count and what it shows, with a 44 px hit area;
+      // zero stays plain text.
+      const countLink = (view: string) =>
+        page.locator(`[data-testid="club-today-section-count"][data-view="${view}"]`).getByRole('link')
+      await expect(countLink('unassigned')).toHaveAccessibleName(uiText('activities.club.section.view.unassigned'))
+      await expect(countLink('unassigned')).toHaveAccessibleName(/1/)
+      await expect(countLink('unassigned')).toHaveAccessibleName(uiText('activities.club.section.countLinkHint'))
+      expect((await countLink('unassigned').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect(countLink('reschedule')).toHaveCount(1)
+      await expect(countLink('unsettled')).toHaveCount(0)
       // A coordinator who coaches no group gets no coach tile.
       await expect(page.getByTestId('club-tile-coach')).toHaveCount(0)
       Object.assign(
@@ -194,6 +204,8 @@ test('TEST-A16 a section coordinator sees the counts, assigns a substitute from 
       await expect(page.locator(`[data-testid="calendar-item"][data-item-id="${unassigned}"]`)).toBeVisible()
       await expect(page.locator(`[data-testid="calendar-item"][data-item-id="${flagged}"]`)).toHaveCount(0)
       await expect(page.locator(`[data-testid="calendar-item"][data-item-id="${poolSession}"]`)).toHaveCount(0)
+      // The number on Today and the list agree.
+      await expect(page.getByTestId('calendar-item')).toHaveCount(1)
       Object.assign(
         violations,
         await scanInColorSchemes(page, testInfo, `/club/calendar section view (${locale})`, async () => {
