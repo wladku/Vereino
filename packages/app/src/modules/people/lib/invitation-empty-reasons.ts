@@ -79,3 +79,27 @@ export function bulkEmptyReason(
   if (counts.invited > 0) return 'all_invited'
   return 'unknown'
 }
+
+/** The tabs of the panel page that list guardians held back by their data (#1985). */
+export type BulkDataTab = 'noEmail' | 'noBirthDate' | 'sharedEmail'
+
+/**
+ * Why the administrator's panel page (`/backend/people/invitations`) has nobody to invite (#1985). The administrator
+ * is the club office, so nothing is held for anybody else, and the plan's counts cover every guardian of the
+ * selection: no guardian at all in the counts means no participant with a guardian in the selection.
+ */
+export function panelEmptyReason(counts: BulkPlanCounts): BulkEmptyReason | null {
+  const guardians = Object.values(counts).reduce((sum, count) => sum + count, 0)
+  return bulkEmptyReason(counts, guardians)
+}
+
+/**
+ * The first tab that lists guardians held back by their data, in the page's tab order (the "no birth date" tab also
+ * lists the guardians below the account age), or `null` when no guardian is held back.
+ */
+export function firstDataTab(counts: BulkPlanCounts): BulkDataTab | null {
+  if (counts.noEmail > 0) return 'noEmail'
+  if (counts.noBirthDate + counts.belowAge > 0) return 'noBirthDate'
+  if (counts.sharedEmail > 0) return 'sharedEmail'
+  return null
+}

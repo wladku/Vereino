@@ -4,6 +4,8 @@ import {
   bulkEmptyReason,
   counterEmptyReason,
   familiesInSelection,
+  firstDataTab,
+  panelEmptyReason,
   type BulkPlanCounts,
 } from '../invitation-empty-reasons'
 
@@ -79,5 +81,34 @@ describe('bulkEmptyReason', () => {
     expect(bulkEmptyReason(zero, 3)).toBe('unknown')
     expect(bulkEmptyReason(zero, null)).toBe('unknown')
     expect(bulkEmptyReason(zero, 3, 0)).toBe('unknown')
+  })
+})
+
+describe('panelEmptyReason (#1985)', () => {
+  it('is null when somebody can be invited', () => {
+    expect(panelEmptyReason({ ...zero, toInvite: 1, noEmail: 2 })).toBeNull()
+  })
+  it('is no participants when the plan counts no guardian', () => {
+    expect(panelEmptyReason(zero)).toBe('no_participants')
+  })
+  it('names the missing data before the invited and joined families', () => {
+    expect(panelEmptyReason({ ...zero, noEmail: 16, joined: 2 })).toBe('needs_office')
+  })
+  it('says invited or joined only when that is true', () => {
+    expect(panelEmptyReason({ ...zero, invited: 3 })).toBe('all_invited')
+    expect(panelEmptyReason({ ...zero, joined: 1 })).toBe('all_joined')
+    expect(panelEmptyReason({ ...zero, invited: 1, blocked: 1 })).toBe('invited_or_joined')
+  })
+})
+
+describe('firstDataTab (#1985)', () => {
+  it('is null when no guardian is held back by data', () => {
+    expect(firstDataTab({ ...zero, invited: 2 })).toBeNull()
+  })
+  it('follows the tab order', () => {
+    expect(firstDataTab({ ...zero, noEmail: 1, noBirthDate: 1, sharedEmail: 1 })).toBe('noEmail')
+    expect(firstDataTab({ ...zero, noBirthDate: 1, sharedEmail: 1 })).toBe('noBirthDate')
+    expect(firstDataTab({ ...zero, belowAge: 1 })).toBe('noBirthDate')
+    expect(firstDataTab({ ...zero, sharedEmail: 1 })).toBe('sharedEmail')
   })
 })

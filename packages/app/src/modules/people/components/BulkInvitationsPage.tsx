@@ -29,6 +29,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError, useClubVocabularyT, type StatusTagStatus } from '@vereino/ui'
+import { firstDataTab, panelEmptyReason, type BulkEmptyReason } from '../lib/invitation-empty-reasons'
 import { sendBulkInvitations, type BulkSendFailure } from './bulk-invitation-send'
 import type { TableColumns, Translate } from './client-helpers'
 import { InvitationEmailPreviewDialog, type InvitationEmail } from './InvitationEmailPreviewDialog'
@@ -67,6 +68,21 @@ const TAB_STATUS: Record<Tab, StatusTagStatus> = {
 }
 
 type Row = Item & { reason: 'noBirthDate' | 'belowAge' | null }
+
+/**
+ * The notice of an empty plan names the actual reason (#1985): "already invited or joined" only when that is true, and
+ * guardians held back by their data point to their tab. `held_by_office` never shows here (the administrator is the
+ * club office) and `unknown` cannot follow from the panel's counts; both keep a neutral text.
+ */
+const EMPTY_TEXTS = {
+  held_by_office: 'people.invitations.bulk.emptyReason.unknown',
+  no_participants: 'people.invitations.bulk.emptyReason.noParticipants',
+  needs_office: 'people.invitations.bulk.emptyReason.needsData',
+  all_joined: 'people.invitations.bulk.emptyReason.allJoined',
+  all_invited: 'people.invitations.bulk.emptyReason.allInvited',
+  invited_or_joined: 'people.invitations.bulk.empty',
+  unknown: 'people.invitations.bulk.emptyReason.unknown',
+} as const satisfies Record<BulkEmptyReason, string>
 
 const PERSON_HREF = (personId: string) => `/backend/people/persons/${encodeURIComponent(personId)}`
 
@@ -195,6 +211,8 @@ export function BulkInvitationsPage() {
   const busy = send.phase === 'sending'
   const data = preview.data
   const toInvite = data?.items.toInvite ?? []
+  const emptyReason = data ? panelEmptyReason(data.counts) : null
+  const dataTab = data ? firstDataTab(data.counts) : null
 
   const runSend = async () => {
     if (toInvite.length === 0) return
@@ -337,13 +355,29 @@ export function BulkInvitationsPage() {
       {data ? (
         <>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {data.counts.toInvite === 0 ? (
+            {emptyReason ? (
               <Notice>
-                <AlertDescription data-testid="people-bulk-empty">
-                  {t('people.invitations.bulk.empty')}{' '}
-                  <Link className="underline underline-offset-4" href="/backend">
-                    {t('people.invitations.bulk.emptyLink')}
-                  </Link>
+                <AlertDescription data-testid="people-bulk-empty" data-reason={emptyReason}>
+                  {t(EMPTY_TEXTS[emptyReason])}{' '}
+                  {emptyReason === 'needs_office' && dataTab ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0 align-baseline text-current underline underline-offset-4"
+                      data-testid="people-bulk-empty-tab"
+                      onClick={() => {
+                        setTab(dataTab)
+                      }}
+                    >
+                      {t('people.invitations.bulk.emptyReason.showTab', {
+                        tab: t(`people.invitations.bulk.tabs.${dataTab}`),
+                      })}
+                    </Button>
+                  ) : (
+                    <Link className="underline underline-offset-4" href="/backend">
+                      {t('people.invitations.bulk.emptyLink')}
+                    </Link>
+                  )}
                 </AlertDescription>
               </Notice>
             ) : (
