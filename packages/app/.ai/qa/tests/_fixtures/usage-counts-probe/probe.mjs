@@ -28,9 +28,9 @@ for (const run of input.runs ?? []) {
     rolling: run.rolling,
   }
   const counts = {}
-  for (const module of MODULES) {
-    const token = `clubUsageCounts.${module}`
-    counts[module] = container.hasRegistration(token)
+  for (const moduleId of MODULES) {
+    const token = `clubUsageCounts.${moduleId}`
+    counts[moduleId] = container.hasRegistration(token)
       ? await container.resolve(token).count(em.fork(), scope, request)
       : null
   }
