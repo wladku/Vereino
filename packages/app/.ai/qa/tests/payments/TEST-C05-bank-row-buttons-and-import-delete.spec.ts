@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
+import { expectNoPageOverflow } from '../_fixtures/axe'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { birthDateTurning, calendarDate, createClub, createPerson } from '../_fixtures/club'
 import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
@@ -26,8 +27,10 @@ import { uiText } from '../_fixtures/ui-text'
 // after its transfer is undone. Statement C records the code transfer automatically again, A's transfer is confirmed
 // by hand: only C's reads "recorded automatically". Statement B (nothing booked) is deletable: a stale lock token
 // answers 409 and keeps it; with its token 204 removes its transactions, the import and its file, and the same file
-// imports again; an import stored before #294 (two file assignments) loses its rows but keeps the file. In the browser at 1280 px the decisions are buttons in the row (folded into the menu at 375 px), the
-// history is a table with the eight columns, and an import is deleted through the confirmation.
+// imports again; an import stored before #294 (two file assignments) loses its rows but keeps the file. In the browser at 1280 px the decisions are buttons in the row, the
+// history is a table with the eight columns, and an import is deleted through the confirmation. At 375 px (#1981) each
+// transfer on To confirm and Unmatched is a card whose day, amount, sender, title and decision buttons sit inside the
+// viewport, and nothing on the page scrolls sideways.
 test.describe.configure({ timeout: 300_000 })
 
 function byTitle(items: readonly BankTransferItem[], fragment: string): BankTransferItem {
@@ -240,14 +243,38 @@ ${today};40,00;Ktoś inny;Stary import
       ((await bankImports(request, club.adminToken)).body?.items ?? []).some((item) => item.fileName === 'b.csv'),
     ).toBe(false)
 
-    // Under 640 px the decisions fold into the row menu.
+    // At 375 px each transfer is a card: its day, amount, sender, title and decision are inside the viewport (#1981).
     await page.setViewportSize({ width: 375, height: 800 })
     await page.getByRole('tab', { name: uiText('payments.bank.perspectives.suggested') }).click()
-    const narrowRow = page.getByRole('row').filter({ hasText: 'Składka Ola' })
-    await expect(
-      narrowRow.getByRole('button', { name: uiText('payments.bank.actions.confirm', { exact: true }) }),
-    ).toBeHidden()
-    await expect(narrowRow.getByRole('button', { name: uiText('ui.rowActions.openActions') })).toBeVisible()
+    const insideViewport = async (locator: Locator) => {
+      await expect(locator).toBeVisible()
+      const box = await locator.boundingBox()
+      if (!box) throw new Error('the element has no box')
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(375)
+    }
+    await expect(page.getByRole('table')).toHaveCount(1) // only the import history stays a table
+    const suggestedCard = page.getByTestId('bank-transfer-card').filter({ hasText: 'Składka Ola' })
+    await expect(suggestedCard).toHaveCount(1)
+    await expect(suggestedCard).toContainText(today)
+    await expect(suggestedCard).toContainText('Anna Lis')
+    await insideViewport(suggestedCard.getByTestId('bank-transfer-title'))
+    for (const action of ['confirm', 'change', 'ignore']) {
+      await insideViewport(
+        suggestedCard.getByRole('button', { name: uiText(`payments.bank.actions.${action}`, { exact: true }) }),
+      )
+    }
+    await expect(suggestedCard.getByRole('button', { name: uiText('ui.rowActions.openActions') })).toHaveCount(0)
+    await page.getByRole('tab', { name: uiText('payments.bank.perspectives.unmatched') }).click()
+    const unmatchedCard = page.getByTestId('bank-transfer-card').filter({ hasText: 'Darowizna na klub' })
+    await expect(unmatchedCard).toContainText('Firma XYZ')
+    await insideViewport(unmatchedCard.getByTestId('bank-transfer-title'))
+    for (const action of ['assign', 'ignore']) {
+      await insideViewport(
+        unmatchedCard.getByRole('button', { name: uiText(`payments.bank.actions.${action}`, { exact: true }) }),
+      )
+    }
+    await expectNoPageOverflow(page, 375)
   } finally {
     await club.cleanup()
   }
