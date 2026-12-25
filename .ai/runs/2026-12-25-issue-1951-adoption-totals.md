@@ -30,8 +30,8 @@
 - `yarn workspace @vereino/core test` — pass, 100 % coverage.
 - `npx jest src/modules/people/lib/__tests__/usage-adoption.test.ts …usage-signins.test.ts` — 8 passed.
 - `yarn typecheck` — exit 0.
-- `yarn test:integration:vereino --filter ISSUE-1951` — see the PR body.
-- `yarn verify` — see the PR body.
+- `yarn test:integration:vereino --filter ISSUE-1951` — first run failed (`chargesTotal` expected 1, received 2: the staff phone rental also creates a charge through `payments.chargeService`); the test now expects every charge of the club not cancelled, as `GET /api/payments/charges` lists them. Second run: `1 passed (3.4m)`. Rerun after the probe's lint fix: `1 passed (3.1m)`. `yarn guard`: no blocking findings.
+- `yarn verify` — first run: every step up to `typecheck:qa` passed, `lint` failed (`@next/next/no-assign-module-variable` in the probe's loop variable `module`); renamed to `moduleId`, `yarn verify --from lint`: `all 23 step(s) passed`.
 
 ## Open problems / next steps
 
