@@ -46,6 +46,10 @@ unread announcement may stay while they are still a member of that club.
 - `yarn workspace @vereino/app jest src/modules/account_links/lib/__tests__/all-clubs.test.ts`: 14 passed.
 - `yarn typecheck`: exit 0.
 - `yarn lessons:check`: valid.
+- `yarn verify`: the first run stopped at `lint` (`@typescript-eslint/require-await` on the unit test's fake
+  methods); after the fix `yarn verify --from lint`: `[verify] all 23 step(s) passed` (the steps before `lint` had
+  passed in the first run).
+- `yarn guard` (compared with `7eee7848f`): no blocking findings.
 
 ## Open problems / next steps
 
