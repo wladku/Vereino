@@ -20,6 +20,7 @@ import {
   cancellationRecipients,
   needsCoach,
   permittedCancelRole,
+  cancelledAfterEnd,
   generationWindow,
   horizonEnd,
   isPinnedSession,
@@ -416,6 +417,22 @@ describe('cancelling under coach_may_cancel (#199)', () => {
   it('leaves coordinators and the administrator unaffected', () => {
     expect(permittedCancelRole(false, 'coordinator', null)).toBe('coordinator')
     expect(permittedCancelRole(false, 'club_admin', null)).toBe('club_admin')
+  })
+})
+
+describe('cancelledAfterEnd (#1948)', () => {
+  const endAt = new Date('2026-12-20T18:00:00Z')
+
+  it('settles a session as not held once its end has passed', () => {
+    expect(cancelledAfterEnd(endAt, new Date('2026-12-20T18:00:01Z'))).toBe(true)
+  })
+
+  it('counts the very end as ended', () => {
+    expect(cancelledAfterEnd(endAt.toISOString(), new Date('2026-12-20T18:00:00Z'))).toBe(true)
+  })
+
+  it('keeps a session that has not ended as a cancellation in advance', () => {
+    expect(cancelledAfterEnd(endAt, new Date('2026-12-20T17:59:59Z'))).toBe(false)
   })
 })
 

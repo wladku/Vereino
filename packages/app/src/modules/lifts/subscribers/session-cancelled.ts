@@ -1,7 +1,8 @@
 // `lifts:session-cancelled` (parent lifts spec REQ-LF07, *Events* row `activities.occurrence.cancelled`; #922): every
 // offer and request of the cancelled session is cancelled and both sides of each are told, through
 // `lifts.session.cancelled` run with a session-less job context in the session's club. Persistent and repeat-safe (a
-// redelivered event finds nothing open); a restored session does not restore lifts.
+// redelivered event finds nothing open); a restored session does not restore lifts. A session settled as not held
+// after its end (`afterEnd`, #1948) ends its open lifts quietly: nobody is told.
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -13,7 +14,12 @@ export const metadata = {
   id: 'lifts:session-cancelled',
 }
 
-const payloadSchema = z.object({ id: z.uuid(), tenantId: z.uuid(), organizationId: z.uuid() })
+const payloadSchema = z.object({
+  id: z.uuid(),
+  tenantId: z.uuid(),
+  organizationId: z.uuid(),
+  afterEnd: z.boolean().optional(),
+})
 
 type SubscriberContext = { tenantId?: string | null; organizationId?: string | null }
 
@@ -26,7 +32,7 @@ export default async function handle(payload: unknown, ctx: SubscriberContext): 
     organizationId: ctx.organizationId ?? parsed.data.organizationId,
   }
   await container.resolve<CommandBus>('commandBus').execute('lifts.session.cancelled', {
-    input: { occurrenceId: parsed.data.id },
+    input: { occurrenceId: parsed.data.id, ...(parsed.data.afterEnd === true ? { quiet: true } : {}) },
     ctx: jobCommandContext(container, scope),
   })
 }

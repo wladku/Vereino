@@ -3,7 +3,9 @@
 // session record and the "Cancel" row action of the sessions list: a reason of at least 3 characters is required, the
 // request sends the session's lock token, a stale token surfaces the conflict, and a session that was cancelled or
 // done meanwhile (409 `invalid_transition`) closes the dialog and refreshes the caller. The dialog names the session it
-// cancels and the toast how many people were told (`notified` of the answer; #268, REQ-A05).
+// cancels and the toast how many people were told (`notified` of the answer; #268, REQ-A05). A session whose end has
+// passed is settled as not held (#1948): its own title, text and confirmation, and the toast says nobody was told
+// whenever the server answers `afterEnd`.
 import * as React from 'react'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
@@ -16,6 +18,7 @@ import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { CANCEL_REASON_MAX_LENGTH, isCancelReasonValid } from '../lib/occurrence-list'
+import { cancelledAfterEnd } from '../lib/activities-rules'
 import { dateLabel, errorMessage, instantDate, timeRangeOfInstants } from './client-helpers'
 import { DialogContent } from '@/components/ui/dialog'
 
@@ -45,6 +48,7 @@ export function CancelOccurrenceDialog({
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
   const [reasonInvalid, setReasonInvalid] = React.useState(false)
+  const ended = occurrence.endAt ? cancelledAfterEnd(occurrence.endAt, new Date()) : false
 
   const submit = async () => {
     if (!isCancelReasonValid(reason)) {
@@ -57,7 +61,7 @@ export function CancelOccurrenceDialog({
     setReasonInvalid(false)
     try {
       const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(occurrence.updatedAt), () =>
-        apiCallOrThrow<{ notified?: number }>(
+        apiCallOrThrow<{ notified?: number; afterEnd?: boolean }>(
           `/api/activities/occurrences/${encodeURIComponent(occurrence.id)}/cancel`,
           {
             method: 'POST',
@@ -67,7 +71,12 @@ export function CancelOccurrenceDialog({
           { errorMessage: t('activities.occurrences.errors.cancel') },
         ),
       )
-      flash(t('activities.occurrences.flash.cancelledNotified', { count: call.result?.notified ?? 0 }), 'success')
+      flash(
+        call.result?.afterEnd === true
+          ? t('activities.club.notHeld.done')
+          : t('activities.occurrences.flash.cancelledNotified', { count: call.result?.notified ?? 0 }),
+        'success',
+      )
       setReason('')
       onOpenChange(false)
       await onDone()
@@ -98,7 +107,9 @@ export function CancelOccurrenceDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{t('activities.occurrences.cancel.title')}</DialogTitle>
+          <DialogTitle>
+            {t(ended ? 'activities.club.notHeld.title' : 'activities.occurrences.cancel.title')}
+          </DialogTitle>
           <DialogDescription>
             {occurrence.startAt ? (
               <span className="text-foreground block font-medium" data-testid="occurrence-cancel-session">
@@ -109,7 +120,7 @@ export function CancelOccurrenceDialog({
                 })}
               </span>
             ) : null}
-            {t('activities.occurrences.cancel.help')}
+            {t(ended ? 'activities.club.notHeld.warning' : 'activities.occurrences.cancel.help')}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
@@ -159,7 +170,7 @@ export function CancelOccurrenceDialog({
               void submit()
             }}
           >
-            {t('activities.occurrences.cancel.confirm')}
+            {t(ended ? 'activities.club.notHeld.confirm' : 'activities.occurrences.cancel.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -10,7 +10,8 @@
 // credited; Ctrl/Cmd+Enter starts the close; a closed save names the present count and returns to Today; an empty list
 // links a coordinator to the group roster; on a phone the actions stay in a sticky bar above the bottom navigation.
 // #139: a planned session is also cancelled from here ("the session will not take place"), with M-04's dialog — unless
-// the club setting `coach_may_cancel` is off and the caller only coaches the session (`mayCancel: false`, #199).
+// the club setting `coach_may_cancel` is off and the caller only coaches the session (`mayCancel: false`, #199). A
+// session whose end has passed is settled as not held instead ("The session did not take place", no notice; #1948).
 // E06-S13 (#95): the assigned coach reports an absence here before the session starts; "Needs a coach" marks a
 // session without one. E10-S07 (#272, REQ-A14): the quick fill follows the declaration kind — a training fills the
 // expected participants — and says why when nothing is left to fill; the list opens 30 minutes before the start
@@ -63,7 +64,7 @@ import { formatDeadline } from '../../lib/confirm-by'
 import { sessionTitle } from '../../lib/session-title'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { AttendanceNoticeTag, ReportForRowLink } from './AttendanceAbsenceNotice'
-import { CancelSessionDialog } from './CoachSessionBlock'
+import { CancelSessionDialog, hasEnded } from './CoachSessionBlock'
 import { GuardianContacts } from './GuardianContacts'
 import { ClosedByLine } from '../ClosedByLine'
 import { ReportAbsence } from './ReportAbsence'
@@ -683,14 +684,15 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
             disabled={busy}
             aria-describedby="club-attendance-cancel-hint"
             data-testid="club-session-cancel"
+            data-after-end={hasEnded(occurrence) ? 'true' : undefined}
             onClick={() => {
               setCancelling(true)
             }}
           >
-            {t('activities.club.session.cancel')}
+            {t(hasEnded(occurrence) ? 'activities.club.session.notHeld' : 'activities.club.session.cancel')}
           </Button>
           <p id="club-attendance-cancel-hint" className="text-muted-foreground text-xs">
-            {t('activities.club.session.cancelHint')}
+            {t(hasEnded(occurrence) ? 'activities.club.session.notHeldHint' : 'activities.club.session.cancelHint')}
           </p>
           <CancelSessionDialog
             occurrence={occurrence}
