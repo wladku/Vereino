@@ -129,8 +129,10 @@ test('E07-S01 fees, discounts, coaches and payments, and Generate period with it
       )
     }
     await expect(page.getByTestId('generation-summary')).toContainText(/(without payer|bez płatnika) 0/)
-    await expect(page.getByText('Rodzeństwo 30%').first()).toBeVisible()
-    await expect(page.getByTestId('charge-payer-missing')).toHaveCount(1)
+    // At 375 px each charge is a card (#1983): the discount and the missing payer show there.
+    const cards = page.getByTestId('charge-cards')
+    await expect(cards.getByText('Rodzeństwo 30%').first()).toBeVisible()
+    await expect(cards.getByTestId('charge-payer-missing')).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     const charges = await listCharges(request, club.adminToken, `&period=${period}`)
     expect(charges).toHaveLength(3)

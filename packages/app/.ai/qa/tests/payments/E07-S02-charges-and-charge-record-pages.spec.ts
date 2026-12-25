@@ -84,8 +84,10 @@ test('E07-S02 charges by perspective, record payment, reverse and cancel with a 
     expect(listViolations).toEqual([])
     await expectNoPageOverflow(page)
 
-    // B-22: PLN 100 in cash, then PLN 50 by transfer.
-    await page.getByTestId('charge-open').click()
+    // B-22: PLN 100 in cash, then PLN 50 by transfer. The overflow check left a phone width, where the charge is a card
+    // (#1983).
+    await expect(page.getByTestId('charge-card')).toHaveCount(1)
+    await page.getByTestId('charge-card-open').click()
     await expect(page).toHaveURL(new RegExp(`/backend/payments/charges/${pastCharge.id}$`))
     await expect(page.getByTestId('charge-title')).toHaveText('Żaki')
     await expect(page.getByTestId('charge-payments-empty')).toBeVisible()

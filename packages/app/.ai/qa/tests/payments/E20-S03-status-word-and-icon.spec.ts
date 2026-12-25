@@ -91,9 +91,10 @@ test('E20-S03 every status shows its word and its icon', async ({ page, request 
         for (const colorScheme of ['light', 'dark'] as const) {
           await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
           await page.goto('/backend/payments/charges?perspective=all')
-          const table = page.getByTestId('charge-open').first()
-          await expect(table).toBeVisible()
-          const main = page.locator('main')
+          // From `md` the table's rows, below it one card per charge (#1983): the visible list is the scope.
+          const phone = width < 768
+          await expect(page.getByTestId(phone ? 'charge-card-open' : 'charge-open').first()).toBeVisible()
+          const main = phone ? page.getByTestId('charge-cards') : page.locator('main')
           await expect(main.getByTestId('charge-overdue')).toHaveCount(1)
           await expect(main.getByTestId('charge-overdue')).toContainText(uiText('payments.charges.overdue'))
           // Three charge statuses plus "Overdue".
