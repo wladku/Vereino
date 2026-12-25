@@ -48,8 +48,15 @@
 - `yarn workspace @vereino/core test` — pass, `club-milestones.ts` 100/100/100.
 - `npx jest src/modules/*/lib/__tests__/milestones.test.ts` — 5 suites, 18 tests pass; each `lib/milestones.ts` 100 % lines/branches/functions.
 - `yarn generate && yarn typecheck` — pass.
-- `yarn test:integration:vereino --filter ISSUE-1950` — see below.
-- `yarn verify` — see below.
+- `yarn test:integration:vereino --filter ISSUE-1950` — first run failed (test bug, not product):
+  `Error: first_session_with_attendance … expect(received).toBeGreaterThanOrEqual(expected) Expected: >= 1798188505572 Received: 1798186728117`
+  — `startNow` moves the session to a window that began ~30 min before the test, so that key may predate the test's
+  start; it is asserted exactly against the session's start instead. Rerun: `1 passed (3.4m)`; on the final commit
+  `1 passed (2.6m)`.
+- `yarn verify` — first run failed at `lint` with three errors of this change (two unnecessary `as` assertions in
+  `group-directory.ts` and `milestones-contributor.ts`, `@next/next/no-assign-module-variable` in the probe); fixed,
+  `yarn verify --from lint`: `all 23 step(s) passed` (the 5 steps before `lint` passed in the first run).
+- `yarn guard` — `No blocking findings.`
 
 ## Open problems / next steps
 

@@ -110,7 +110,7 @@ export function firstSignInOf(
   return earliestInstant(signIns)
 }
 
-/** The persons of `scope` among `personIds`, as a set. */
+/** The person ids of the rows of `scope`, as a set. */
 function personSet(rows: Iterable<ScopedEvidence & { personId: string }>, scope: Scope): Set<string> {
   const persons = new Set<string>()
   for (const row of rows) if (inClubScope(row, scope)) persons.add(row.personId)
