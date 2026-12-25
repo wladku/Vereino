@@ -176,6 +176,7 @@
   "people.club.password.back": "‹ Profile",
   "people.club.password.title": "Change password",
   "people.club.password.lead": "Enter your current password, then the new one twice.",
+  "people.club.password.calendarNote": "A new password signs you out on your other devices and turns off your calendar link, if you have one. Add the calendar again with a new link from your profile.",
   "people.club.password.current": "Current password",
   "people.club.password.new": "New password",
   "people.club.password.repeat": "Repeat the new password",
