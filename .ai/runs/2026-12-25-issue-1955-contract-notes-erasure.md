@@ -46,7 +46,11 @@ departure flow.
   (2.7m)**.
 - Regression oracle: the same test with a no-op `erase` fails at the `notes: null` assertion (1 failed).
 - `yarn lessons:check`: valid.
-- `yarn verify`: see the PR.
+- `yarn verify`: `lint` failed first on minified Playwright report assets left in the ignored
+  `packages/app/.ai/qa/test-results/` by the local integration runs (149 `react-hooks/rules-of-hooks` errors in
+  `trace/*.js`); after deleting that folder `yarn verify --from lint`: **all 23 steps passed** (the first five passed in
+  the first run).
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
