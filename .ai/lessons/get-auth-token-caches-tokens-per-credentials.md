@@ -18,7 +18,9 @@ cached token names a session (`sid`) that no longer exists, and the platform ref
 before the deletion and an empty `sessions` table for the user are the tell.
 
 **Rule**: After a step that ends a user's sessions — deleting or restoring the user's club, closing the account, a
-password change through `signInBrowser` (see `sign-in-browser-ends-the-api-token`) — call `clearAuthTokenCache()`
-from the same helper module before the next `getAuthToken` for that user, or sign in with new credentials.
+password change through `signInBrowser` (see `sign-in-browser-ends-the-api-token`), or a role sync that grants a role
+with the staff second factor (DD-2F10; e.g. `club_admin` back after its assignment ended, ISSUE-1975, #1975) — call
+`clearAuthTokenCache()` from the same helper module before the next `getAuthToken` for that user, sign in uncached with
+`signInWithPassword` of `_fixtures/auth` (it also completes the second factor), or sign in with new credentials.
 
 **Applies to**: `packages/app/.ai/qa/tests/**` using `getAuthToken`.
