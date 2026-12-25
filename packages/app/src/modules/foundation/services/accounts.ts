@@ -420,6 +420,29 @@ export async function activeAccountSignIns(em: EntityManager, scope: AccountScop
 }
 
 /**
+ * The ids of the club's users (not deleted) whose account was created in `[from, to)` — the adoption counts of the
+ * usage statistics (#1951). One query in the caller's `em`; only ids, no e-mail.
+ */
+export async function accountIdsCreatedBetween(
+  em: EntityManager,
+  scope: AccountScope,
+  from: Date,
+  to: Date,
+): Promise<Set<string>> {
+  const users = await em.find(
+    User,
+    {
+      tenantId: scope.tenantId,
+      organizationId: scope.organizationId,
+      deletedAt: null,
+      createdAt: { $gte: from, $lt: to },
+    },
+    { fields: ['id'] },
+  )
+  return new Set(users.map((user) => user.id))
+}
+
+/**
  * The platform's request-origin check of a security e-mail, with the origin of `linkBase` (a club's address) allowed
  * as well (#1329); a refused origin is 403 `origin_rejected`, never the platform error's 500. Exported for a caller
  * that makes its own link before `sendInvitationAgain` (#1872): it checks first, so a refused host makes no link.

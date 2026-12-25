@@ -1,7 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { audienceProviderToken, clubStartStepsToken } from '@vereino/core'
+import { audienceProviderToken, clubStartStepsToken, clubUsageCountsToken } from '@vereino/core'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNTS, createActiveParticipantCounts } from './services/active-participant-counts'
 import { GROUPS_ACTIVE_PARTICIPANT_NAMES, createActiveParticipantNames } from './services/active-participant-names'
@@ -24,6 +24,7 @@ import { GROUPS_PERSON_FILTER, personFilter } from './services/person-filter'
 import { GROUPS_PERSON_SECTIONS, createPersonSections } from './services/person-sections'
 import { GROUPS_PUBLIC_CATALOG, createPublicCatalog } from './services/public-catalog'
 import { GROUPS_SECTION_USAGE, sectionUsage } from './services/section-usage'
+import { groupsUsageContributor } from './services/usage-contributor'
 import { registerClubDataContributor } from '@/modules/foundation'
 import { registerPilotSeedContributor } from '@/modules/foundation'
 import { groupsPilotSeedContributor } from './services/pilot-seed-contributor'
@@ -121,6 +122,8 @@ export function register(container: AppContainer) {
     [GROUPS_DISCIPLINE_USAGE]: asValue(disciplineUsage),
     [GROUPS_PERSON_FILTER]: asValue(personFilter),
     [GROUPS_ACTIVE_PARTICIPANT_COUNT]: asValue(activeParticipantCount),
+    // `clubUsageCounts.groups` (#1951): participants and groups, totals and the day's additions; counts only.
+    [clubUsageCountsToken('groups')]: asValue(groupsUsageContributor),
     [GROUPS_DEPARTURE_CONTRIBUTOR]: asValue(departureContribution),
     [GROUPS_SECTION_LEVELS]: asFunction(() => createSectionLevels(container)).scoped(),
     [GROUPS_PUBLIC_CATALOG]: asFunction(() => createPublicCatalog(container)).scoped(),
