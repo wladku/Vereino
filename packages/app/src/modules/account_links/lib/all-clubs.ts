@@ -17,6 +17,30 @@ export function allClubsContributorToken(module: AllClubsModule): string {
   return `account_links.allClubs.${module}`
 }
 
+/** The part of the platform RBAC service the grant check of one club uses (structural, so this file stays pure). */
+export type CurrentGrantReader<Em> = {
+  userHasAllFeaturesWithEntityManager(
+    em: Em,
+    userId: string,
+    required: string[],
+    scope: { tenantId: string; organizationId: string },
+  ): Promise<boolean>
+}
+
+/**
+ * Whether one club's user holds every feature in that club (BR-GA9), read from that club's current grants: the
+ * platform's uncached check on the entity manager it is given, never a cached ACL.
+ */
+export function holdsCurrentGrant<Em>(
+  rbac: CurrentGrantReader<Em>,
+  em: Em,
+  userId: string,
+  features: readonly string[],
+  scope: { tenantId: string; organizationId: string },
+): Promise<boolean> {
+  return rbac.userHasAllFeaturesWithEntityManager(em, userId, [...features], scope)
+}
+
 /** What needs action, per kind (each module contributes its own kinds; the page words them). */
 export const ACTION_KINDS = [
   'consents_missing',

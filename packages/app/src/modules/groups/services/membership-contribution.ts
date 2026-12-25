@@ -43,14 +43,17 @@ async function activeGroupIds(
   return groups.map((row) => row.id).sort()
 }
 
-/** The live participant groups of the filter on `today` (#868); an empty id list in the filter matches nothing. */
+/**
+ * The live participant groups of the filter on `today` (#868), or with `includeLater` of every membership not ended by
+ * `today`; an empty id list in the filter matches nothing.
+ */
 async function participantGroups(
   em: EntityManager,
   scope: { tenantId: string; organizationId: string },
   filter: ParticipantGroupFilter,
   today: CalendarDate,
 ): Promise<ParticipantGroup[]> {
-  const { personIds, groupIds, sectionIds } = filter
+  const { personIds, groupIds, sectionIds, includeLater } = filter
   if (personIds?.length === 0 || groupIds?.length === 0 || sectionIds?.length === 0) return []
   const groups = await em.find(
     Group,
@@ -72,7 +75,7 @@ async function participantGroups(
       ...(personIds ? { personId: { $in: [...personIds] } } : {}),
       role: 'participant',
       deletedAt: null,
-      validFrom: { $lte: today },
+      ...(includeLater ? {} : { validFrom: { $lte: today } }),
       $or: [{ validTo: null }, { validTo: { $gte: today } }],
     },
     { fields: ['id', 'groupId', 'personId'] },

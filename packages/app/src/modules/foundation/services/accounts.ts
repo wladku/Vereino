@@ -743,7 +743,8 @@ export type UpdateAccountInput = { email?: string; password?: string; blocked?: 
 /**
  * Changes the login e-mail (and, for the own change, the password) and/or blocks (`isConfirmed = false`, which ends the user's sessions and refuses sign-in)
  * or unblocks the platform user through `auth.users.update`; roles and data stay. A duplicate e-mail in the tenant
- * becomes 409 `email_taken`.
+ * becomes 409 `email_taken`. A new login e-mail ends every unused password-setup and password-reset link of the user
+ * in the same transaction: a link stays bound to the address it was sent to.
  */
 export async function updateAccount(
   ctx: CommandRuntimeContext,
@@ -751,16 +752,26 @@ export async function updateAccount(
   input: UpdateAccountInput,
 ): Promise<void> {
   const commandBus = ctx.container.resolve<CommandBus>('commandBus')
-  try {
-    await commandBus.execute('auth.users.update', {
+  const update = (runCtx: CommandRuntimeContext) =>
+    commandBus.execute('auth.users.update', {
       input: {
         id: userId,
         ...(input.email !== undefined ? { email: input.email } : {}),
         ...(input.password !== undefined ? { password: input.password } : {}),
         ...(input.blocked !== undefined ? { isConfirmed: !input.blocked } : {}),
       },
-      ctx,
+      ctx: runCtx,
     })
+  try {
+    if (input.email === undefined) {
+      await update(ctx)
+    } else {
+      const em = ctx.transactionalEm ?? ctx.container.resolve<EntityManager>('em').fork()
+      await em.transactional(async (tem) => {
+        await update({ ...ctx, transactionalEm: tem })
+        await tem.nativeUpdate(PasswordReset, { user: userId, usedAt: null }, { usedAt: new Date() })
+      })
+    }
   } catch (error: unknown) {
     if (isDuplicateEmailError(error)) return foundationErrors.throw('email_taken')
     throw error

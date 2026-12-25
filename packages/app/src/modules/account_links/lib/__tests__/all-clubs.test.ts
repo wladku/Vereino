@@ -8,6 +8,7 @@ import {
   allClubsWindow,
   calendarEntryOf,
   checkedList,
+  holdsCurrentGrant,
   mergeAgenda,
   pendingCount,
 } from '../all-clubs'
@@ -168,5 +169,30 @@ describe('pendingCount', () => {
       ]),
     ).toBe(3)
     expect(pendingCount([])).toBe(0)
+  })
+})
+
+describe('all clubs — the grant check of one club', () => {
+  const scope = { tenantId: 't-b', organizationId: 'o-b' }
+
+  it('reads the current grants through the uncached check, on the entity manager it is given', async () => {
+    const calls: unknown[][] = []
+    const rbac = {
+      userHasAllFeaturesWithEntityManager: (...args: unknown[]) => {
+        calls.push(args)
+        return Promise.resolve(true)
+      },
+      userHasAllFeatures: () => Promise.reject(new Error('the cached check is never used')),
+    }
+    const em = { fork: 'em-b' }
+    const features = ['payments.view_own'] as const
+    await expect(holdsCurrentGrant(rbac, em, 'user-b', features, scope)).resolves.toBe(true)
+    expect(calls).toEqual([[em, 'user-b', ['payments.view_own'], scope]])
+    expect(calls[0]?.[2]).not.toBe(features)
+  })
+
+  it('answers false when the current grants lack a feature', async () => {
+    const rbac = { userHasAllFeaturesWithEntityManager: () => Promise.resolve(false) }
+    await expect(holdsCurrentGrant(rbac, {}, 'user-b', ['communication.view'], scope)).resolves.toBe(false)
   })
 })
