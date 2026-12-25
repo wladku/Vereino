@@ -31,11 +31,11 @@ const em = container.resolve('em')
 const milestones = []
 for (const club of input.clubs ?? []) {
   const scope = { tenantId: club.tenantId, organizationId: club.organizationId }
-  const registered = MODULES.filter((module) => container.hasRegistration(`clubMilestones.${module}`))
+  const registered = MODULES.filter((moduleId) => container.hasRegistration(`clubMilestones.${moduleId}`))
   const answer = {}
-  for (const module of registered) {
-    const contributor = container.resolve(`clubMilestones.${module}`)
-    Object.assign(answer, { [module]: await contributor.earliest(em.fork(), scope, club.keys ?? ALL_KEYS) })
+  for (const moduleId of registered) {
+    const contributor = container.resolve(`clubMilestones.${moduleId}`)
+    Object.assign(answer, { [moduleId]: await contributor.earliest(em.fork(), scope, club.keys ?? ALL_KEYS) })
   }
   milestones.push({ registered, answer })
 }

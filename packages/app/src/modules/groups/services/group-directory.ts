@@ -322,7 +322,7 @@ export async function leaderMembershipStarts(em: EntityManager, scope: GroupsSco
     tenantId: row.tenantId,
     organizationId: row.organizationId,
     personId: row.personId,
-    validFrom: row.validFrom as CalendarDate,
+    validFrom: row.validFrom,
     createdAt: row.createdAt,
   }))
 }

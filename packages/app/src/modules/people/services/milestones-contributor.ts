@@ -39,7 +39,7 @@ function periodOf(
     tenantId: row.tenantId,
     organizationId: row.organizationId,
     personId: row.personId,
-    validFrom: row.validFrom as RolePeriodEvidence['validFrom'],
+    validFrom: row.validFrom,
     createdAt: row.createdAt,
   }
 }
