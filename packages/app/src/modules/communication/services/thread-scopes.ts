@@ -59,6 +59,25 @@ export async function threadScopeAccess(
   return normalizeThreadScopeAccess(await provider.access(ctx, caller))
 }
 
+/**
+ * The persons among `persons` whom the provider lets read the scope's threads now (#1997), asked one by one with their
+ * user (null without an account). A provider that throws for a person, or answers anything but a literal `true`, has
+ * not let them read: they are left out (fail closed), and the others are still asked.
+ */
+export async function threadScopeReaders(
+  provider: ThreadScopeProvider,
+  ctx: ThreadScopeContext,
+  scopeId: string,
+  persons: ReadonlyArray<{ personId: string; userId: string | null }>,
+): Promise<Set<string>> {
+  const readers = new Set<string>()
+  for (const { personId, userId } of persons) {
+    const access = await threadScopeAccess(provider, ctx, { scopeId, userId, personId }).catch(() => null)
+    if (access?.read) readers.add(personId)
+  }
+  return readers
+}
+
 /** The participants of a module scope, checked (`normalizeThreadScopeParticipants`). */
 export async function threadScopeParticipants(
   provider: ThreadScopeProvider,

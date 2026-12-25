@@ -1,7 +1,7 @@
 import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { audienceProviderToken, clubStartStepsToken } from '@vereino/core'
+import { audienceProviderToken, clubMilestonesToken, clubStartStepsToken } from '@vereino/core'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNT, activeParticipantCount } from './services/active-participant-count'
 import { GROUPS_ACTIVE_PARTICIPANT_COUNTS, createActiveParticipantCounts } from './services/active-participant-counts'
 import { GROUPS_ACTIVE_PARTICIPANT_NAMES, createActiveParticipantNames } from './services/active-participant-names'
@@ -28,6 +28,7 @@ import { registerClubDataContributor } from '@/modules/foundation'
 import { registerPilotSeedContributor } from '@/modules/foundation'
 import { groupsPilotSeedContributor } from './services/pilot-seed-contributor'
 import { createGroupsStartStepsContributor } from './services/start-steps-contributor'
+import { groupsMilestonesContributor } from './services/milestones-contributor'
 import { GROUPS_CLUB_TABLES } from './lib/club-tables'
 
 /**
@@ -144,6 +145,9 @@ export function register(container: AppContainer) {
     // `clubStartSteps.groups` (club start checklist spec DD-CS02; #1843): the season and groups steps of the "Start of
     // the club" widget, which `club_core`'s route reads with `hasRegistration`. Booleans only, in the caller's `em`.
     [clubStartStepsToken('groups')]: asFunction(() => createGroupsStartStepsContributor(container)).scoped(),
+    // `clubMilestones.groups` (#1950): the creation time of the club's first group, for a consumer that reads it with
+    // `hasRegistration`. The instant only; stateless, in the caller's `em`.
+    [clubMilestonesToken('groups')]: asValue(groupsMilestonesContributor),
     [audienceProviderToken('section')]: asValue(sectionAudienceProvider),
     [audienceProviderToken('group')]: asValue(groupAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

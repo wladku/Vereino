@@ -158,3 +158,39 @@ export function deleteCalendarFeedsOfUserIn(
 ): Promise<number> {
   return deleteCalendarFeedsOfUser(container.resolve<EntityManager>('em').fork(), scope, userId)
 }
+
+/**
+ * The club's earliest session that has attendance rows, is not cancelled and started by `now` (the
+ * `first_session_with_attendance` milestone, #1950); deleted sessions and rows included. At most one row: the scope,
+ * the start and the status, no id.
+ */
+export async function earliestSessionWithAttendance(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  now: Date,
+): Promise<Array<{ tenantId: string; organizationId: string; startAt: Date | string; status: string }>> {
+  const rows = await em.execute<
+    Array<{ tenant_id: string; organization_id: string; start_at: Date | string; status: string }>
+  >(
+    `select o.tenant_id, o.organization_id, o.start_at, o.status
+       from activities_occurrences o
+      where o.tenant_id = ? and o.organization_id = ?
+        and o.status <> 'cancelled'
+        and o.start_at <= ?
+        and exists (
+          select 1
+            from activities_attendances a
+           where a.tenant_id = o.tenant_id and a.organization_id = o.organization_id
+             and a.occurrence_id = o.id
+        )
+      order by o.start_at asc
+      limit 1`,
+    [scope.tenantId, scope.organizationId, now],
+  )
+  return rows.map((row) => ({
+    tenantId: row.tenant_id,
+    organizationId: row.organization_id,
+    startAt: row.start_at,
+    status: row.status,
+  }))
+}

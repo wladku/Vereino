@@ -2,7 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { audienceProviderToken, clubUsageCountsToken } from '@vereino/core'
+import { audienceProviderToken, clubMilestonesToken, clubUsageCountsToken } from '@vereino/core'
 import {
   createTokenLinkService,
   declareClubJobs,
@@ -41,6 +41,7 @@ import { ACTIVITIES_SCHEDULE_DIRECTORY, createScheduleDirectory } from './servic
 import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
 import { activitiesUsageContributor } from './services/usage-contributor'
+import { activitiesMilestonesContributor } from './services/milestones-contributor'
 import {
   ACTIVITIES_SQUADS,
   LIFTS_CALLED_UP_TOKEN,
@@ -146,6 +147,9 @@ export function register(container: AppContainer) {
     // cancelled, family declarations and club events of a club day, which `pilot_register`'s daily club job reads with
     // `hasRegistration`. Integers only; stateless, in the caller's `em`.
     [clubUsageCountsToken('activities')]: asValue(activitiesUsageContributor),
+    // `clubMilestones.activities` (#1950): the start of the club's first session with attendance, for a consumer that
+    // reads it with `hasRegistration`. The instant only; stateless, in the caller's `em`.
+    [clubMilestonesToken('activities')]: asValue(activitiesMilestonesContributor),
     [audienceProviderToken('activity')]: asValue(activityAudienceProvider),
     [audienceProviderToken('occurrence')]: asValue(occurrenceAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

@@ -20,6 +20,8 @@
 // `resolveAudience`, and the provider's access replaces the grant rules for reading and posting: the reply, the edit,
 // the deletion and the read marker then accept the caller's own person only (`self`) and ask the provider; marking a
 // case keeps the built-in rule and also needs the provider's read access. An unregistered module scope is refused.
+// A reply there reaches only the participants who may read the thread at the moment of sending, with the reasons the
+// provider gives today (#1997, `currentParticipantsOf`).
 import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { registerCommand, type CommandHandler, type CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -96,16 +98,19 @@ import {
 } from '../lib/direct-rules'
 import { rescheduleLines, type ReschedulePoint, type RescheduleNotice } from '../lib/reschedule'
 import {
+  currentScopeParticipants,
   isBuiltInThreadScope,
   joiningParticipantRow,
   participantsAmong,
   scopeParticipantRows,
+  unnamedParticipantIds,
   type ThreadScopeParticipant,
 } from '../lib/thread-scopes'
 import {
   resolveThreadScope,
   threadScopeAccess,
   threadScopeParticipants,
+  threadScopeReaders,
   threadScopeSection,
   type ThreadScopeContext,
   type ThreadScopeProvider,
@@ -225,6 +230,43 @@ async function scopeParticipantsOf(
   )
   const contacts = new Map(found.map((contact) => [contact.personId, contact]))
   return { participants: participantsAmong(listed, new Set(contacts.keys())), contacts }
+}
+
+/**
+ * The stored participants of a module scope's thread whom a message may reach now (#1997, `currentScopeParticipants`):
+ * those the provider names today (`named`, already narrowed to this club's persons) with today's reasons, and those it
+ * does not name but still lets read, asked one by one (`threadScopeReaders`, fail closed); the caller passed the post
+ * check already. A stored row alone reaches nobody, and the rows stay as they are.
+ */
+async function currentParticipantsOf(
+  provider: ThreadScopeProvider,
+  ctx: CommandRuntimeContext,
+  scopeCtx: ThreadScopeContext & { scopeId: string },
+  thread: Thread,
+  named: readonly ThreadScopeParticipant[],
+  callerPersonId: string,
+  grants: Scope,
+): Promise<Array<{ personId: string; reasons: string[] }>> {
+  const stored = await participantsOf(scopeCtx.em, scopeOf(thread), thread.id)
+  const unnamed = unnamedParticipantIds(stored, named, new Set([callerPersonId]))
+  const found =
+    unnamed.length > 0
+      ? await contactResolver(ctx.container).contacts(unnamed, {
+          container: ctx.container,
+          tenantId: scopeCtx.tenantId,
+          organizationId: scopeCtx.organizationId,
+          scope: grants,
+          em: scopeCtx.em,
+        })
+      : []
+  const readers = await threadScopeReaders(
+    provider,
+    scopeCtx,
+    scopeCtx.scopeId,
+    found.map((contact) => ({ personId: contact.personId, userId: contact.userId })),
+  )
+  readers.add(callerPersonId)
+  return currentScopeParticipants(stored, named, readers, thread.authorPersonId ?? null)
 }
 
 async function participantsOf(
@@ -694,6 +736,8 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
       const authorPersonId = access.selfPersonId
       if (!authorPersonId) return foundationErrors.throw(scopeDenialCode(authorized.scope))
       let reasons = access.reasons
+      // A module scope's thread: the participants who may read it now, with today's reasons (#1997).
+      let current: Array<{ personId: string; reasons: string[] }> | null = null
       if (provider) {
         // The provider's participants of today join the thread (a newcomer is reached), and so does a caller the
         // provider lets post without naming them, as a member.
@@ -712,7 +756,8 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
           thread.id,
           named || reasons ? rows : [...rows, joiningParticipantRow(authorPersonId)],
         )
-        reasons = reasons ?? named?.reasons ?? joiningParticipantRow(authorPersonId).reasons
+        current = await currentParticipantsOf(provider, ctx, scopeCtx, thread, rows, authorPersonId, authorized.scope)
+        reasons = current.find((row) => row.personId === authorPersonId)?.reasons ?? null
       }
       // A module scope's thread has no staff grant: its staff are the participants the provider names as such.
       const staffRole = provider ? null : findActingRole(authorized.scope, THREAD_READ_KINDS, threadTarget(thread))
@@ -736,7 +781,7 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
       if (!provider && !access.reasons) {
         await insertParticipants(em, scope, thread.id, [{ personId: authorPersonId, reasons: ['staff'] }])
       }
-      const participants = await participantsOf(em, scope, thread.id)
+      const participants = current ?? (await participantsOf(em, scope, thread.id))
       const addressed = staff ? participants : staffParticipants(participants)
       const contacts = await contactResolver(ctx.container).contacts(
         addressed.map((participant) => participant.personId),

@@ -2,7 +2,13 @@ import { asFunction, asValue } from 'awilix'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
-import { CONTACT_RESOLVER_TOKEN, audienceProviderToken, clubStartStepsToken, clubUsageCountsToken } from '@vereino/core'
+import {
+  CONTACT_RESOLVER_TOKEN,
+  audienceProviderToken,
+  clubMilestonesToken,
+  clubStartStepsToken,
+  clubUsageCountsToken,
+} from '@vereino/core'
 import {
   SCOPE_PROVIDER_TOKEN,
   createTokenLinkService,
@@ -42,6 +48,7 @@ import { PEOPLE_CLUB_TABLES } from './lib/club-tables'
 import { peoplePilotSeedContributor } from './services/pilot-seed-contributor'
 import { PEOPLE_ALL_CLUBS_CONTRIBUTOR, createPeopleAllClubsContributor } from './services/all-clubs-contribution'
 import { createPeopleUsageContributor } from './services/usage-contributor'
+import { createPeopleMilestonesContributor } from './services/milestones-contributor'
 import { createPeopleStartStepsContributor } from './services/start-steps-contributor'
 
 /** `people.scopeService` (club spec DD-06): the record-scope provider, also registered as `vereino.scopeProvider`. */
@@ -137,5 +144,9 @@ export function register(container: AppContainer) {
     // `clubStartSteps.people` (club start checklist spec DD-CS02; #1844): the families, coaches and first coach sign-in
     // steps of the "Start of the club" widget, which `club_core`'s start checklist reads with `hasRegistration`.
     [clubStartStepsToken('people')]: asFunction(() => createPeopleStartStepsContributor(container)).scoped(),
+    // `clubMilestones.people` (#1950): the administrator, coach and family milestones of a club's first steps and the
+    // sign-in milestones a sign-in reaches, for a consumer that reads them with `hasRegistration`. Instants only, in the
+    // caller's `em`; the coach memberships through the optional `groups.directory`.
+    [clubMilestonesToken('people')]: asFunction(() => createPeopleMilestonesContributor(container)).scoped(),
   })
 }
