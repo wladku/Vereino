@@ -48,7 +48,10 @@
   /zaję(?:cia|…)/ ("Pokaż te zajęcia"); write "termin"`. Fixed to "Pokaż te terminy"; `yarn verify --from
   glossary:check` passed, then one full `yarn verify`: all 28 steps passed.
 - `yarn guard` — no blocking findings.
-- `yarn test:integration:vereino --filter TEST-A16`, third run after the Polish wording change — see the PR.
+- `yarn test:integration:vereino --filter TEST-A16`, third run after the Polish wording change — failed in setup:
+  `Error: listen EADDRINUSE: address already in use :::5490` (a `next-server` of another run held the port), then
+  `Failed to obtain auth token (status 401)` at line 46. Not this change; the port was free 30 s later.
+- Fourth run — 1 passed (3.9 min).
 
 ## Open problems and next steps
 
