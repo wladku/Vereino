@@ -4,7 +4,8 @@
 // participant not known to be an adult, and the coaches (the session's coach and the group's coaches and assistants on
 // the session date) — never the user who cancelled. Persistent and idempotent: the notification's group key is the
 // session id, so a retried delivery refreshes the same notification instead of adding one. A coach's cancellation also
-// tells the section's coordinators, and the notice names who cancelled and in which role (#139).
+// tells the section's coordinators, and the notice names who cancelled and in which role (#139). A session settled as
+// not held after its end (`afterEnd`, #1948) is announced to nobody.
 import { z } from 'zod'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { notifyOccurrenceCancelled } from '../services/cancellation-notice'
@@ -22,13 +23,14 @@ const payloadSchema = z.object({
   actorUserId: z.uuid().nullable().optional(),
   actorPersonId: z.uuid().nullable().optional(),
   actingRole: z.string().min(1).max(40).nullable().optional(),
+  afterEnd: z.boolean().optional(),
 })
 
 type SubscriberContext = { tenantId?: string | null; organizationId?: string | null }
 
 export default async function handle(payload: unknown, ctx: SubscriberContext): Promise<void> {
   const parsed = payloadSchema.safeParse(payload)
-  if (!parsed.success) return
+  if (!parsed.success || parsed.data.afterEnd === true) return
   // The emitter's trusted scope wins over the payload's (the payload only repeats it).
   const scope = {
     tenantId: ctx.tenantId ?? parsed.data.tenantId,

@@ -222,7 +222,11 @@ const sessionCancelledCommand = systemCommand({
       status: 'open',
     })
     const bySession = await endAll(em, scope, requests, offers, 'cancelled', 'cancelled', 'session_cancelled', now)
-    return { counts: { requests: requests.length, offers: offers.length }, bySession }
+    // #1948: a session settled as not held after its end tells nobody that its lifts are cancelled.
+    return {
+      counts: { requests: requests.length, offers: offers.length },
+      bySession: parsed.quiet === true ? new Map<string, LiftNotice[]>() : bySession,
+    }
   },
 })
 

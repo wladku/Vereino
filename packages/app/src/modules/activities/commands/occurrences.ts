@@ -9,7 +9,8 @@
 //   `invalid_transition`) — also by a coach of the session's group; `activities.occurrence.cancelled` after commit
 //   sends the in-app notice (`subscribers/notify-occurrence-cancelled.ts`). Where the club setting `coach_may_cancel`
 //   is off (#199), a coach cancels only through a coordinator or administrator grant they also hold; otherwise 403
-//   `coach_cancel_disabled`;
+//   `coach_cancel_disabled`. A session whose end has passed is settled as not held (#1948): the event carries
+//   `afterEnd: true`, decided here by the session's end, and its consumers announce nothing;
 // - restoring a cancelled session that has not ended (`cancelled → planned`) — by the club administrator only (#268);
 // - reopening a done session (`done → planned`) with a reason — by the club administrator only (AC-G02, #588).
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -27,7 +28,7 @@ import {
   occurrenceRestoreSchema,
   occurrenceUpdateSchema,
 } from '../data/validators'
-import { permittedCancelRole, sessionTransitions } from '../lib/activities-rules'
+import { cancelledAfterEnd, permittedCancelRole, sessionTransitions } from '../lib/activities-rules'
 import { coachMayCancel } from '../services/directory'
 import { sessionChangeOf, type SessionChange } from '../lib/session-change'
 import {
@@ -73,6 +74,8 @@ export {
 export type OccurrenceCommandResult = ActivitiesCommandResult<Occurrence, OccurrenceSnapshot> & {
   /** The announced change of a move or a restore (REQ-A09), null when nothing is announced. */
   change?: SessionChange | null
+  /** A cancellation of a session that had already ended (#1948): it did not take place, and nobody is told. */
+  afterEnd?: boolean
 }
 
 function restoreOccurrence(row: Occurrence, before: OccurrenceSnapshot): void {
@@ -335,17 +338,20 @@ const cancelOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
       row.cancelReason = authorized.parsed.reason
       row.updatedAt = new Date()
       row.cancelledAt = row.updatedAt
+      const afterEnd = cancelledAfterEnd(row.endAt, row.cancelledAt)
       // #1581 (BR-CS4): a cancelled session needs no cover; a restore does not revive the request.
       await supersedeCoverRequests(em, { tenantId: row.tenantId, organizationId: row.organizationId }, [row.id])
       return {
         entity: row,
         actingRole,
         before,
+        afterEnd,
         actorPersonId: selfPersonId(authorized.scope),
       }
     })
     const row = result.entity
     // #139: the payload names who cancelled and in which role (R01), for the coordinators' notice and the thread.
+    // #1948: `afterEnd` tells the consumers that the session did not take place: they end what is open, quietly.
     await emitAfterCommit(
       'activities.occurrence.cancelled',
       { tenantId: row.tenantId, organizationId: row.organizationId },
@@ -357,9 +363,10 @@ const cancelOccurrenceCommand: CommandHandler<Record<string, unknown>, Occurrenc
         actorPersonId: result.actorPersonId,
         actingRole: result.actingRole,
         updatedAt: row.updatedAt.toISOString(),
+        afterEnd: result.afterEnd,
       },
     )
-    return { entity: result.entity, actingRole: result.actingRole, before: result.before }
+    return { entity: result.entity, actingRole: result.actingRole, before: result.before, afterEnd: result.afterEnd }
   },
   buildLog: ({ result }) =>
     activitiesLog({

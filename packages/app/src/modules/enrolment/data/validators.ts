@@ -89,7 +89,8 @@ export const markTrialSchema = z
   .strict()
 
 /** `enrolment.applications.trial_session_cancelled` (the `activities.occurrence.cancelled` subscriber). */
-export const trialSessionCancelledSchema = z.object({ occurrenceId: z.uuid() }).strict()
+/** `quiet` (#1948): the session was settled as not held after its end, so the applicant gets no e-mail. */
+export const trialSessionCancelledSchema = z.object({ occurrenceId: z.uuid(), quiet: z.boolean().optional() }).strict()
 
 /** `enrolment.applications.accept` (BR-J6, DD-J10, Q-J08; phase 3, #800). A person id reuses a possible duplicate. */
 export const acceptSchema = z

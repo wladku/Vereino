@@ -422,6 +422,16 @@ export function permittedCancelRole(
   return actingRole !== 'coach' || coachMayCancel ? actingRole : plannerRole
 }
 
+/**
+ * Whether a cancellation at `at` settles a session that has already ended as not held (#1948): its end is at or before
+ * `at`. Such a cancellation says "the session did not take place" and announces nothing — no in-app, push or e-mail
+ * notice that it "will not take place". The command decides it on the server, at the time it cancels; the member pages
+ * use it only to pick the wording.
+ */
+export function cancelledAfterEnd(endAt: Date | string, at: Date): boolean {
+  return new Date(endAt).getTime() <= at.getTime()
+}
+
 /** A session "needing a coach" (README M-02, B-15): planned, with no coach assigned. */
 export function needsCoach(occurrence: { status: OccurrenceStatus; coachPersonId: string | null }): boolean {
   return occurrence.status === 'planned' && occurrence.coachPersonId === null

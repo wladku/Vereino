@@ -189,7 +189,7 @@ function EventView({ event, timeZone, t }: { event: ClubEventDetail; timeZone: s
   /** The part's session as it is now: its lock token is the session's, not the part's. */
   const loadSession = async (part: ClubEventPart): Promise<CancellableSession | null> => {
     if (!part.occurrenceId) return null
-    const call = await apiCall<{ id: string; updatedAt: string }>(
+    const call = await apiCall<{ id: string; updatedAt: string; endAt?: string | null }>(
       `/api/activities/occurrences/${encodeURIComponent(part.occurrenceId)}`,
       OWN_FORBIDDEN_STATE,
     )
@@ -197,7 +197,7 @@ function EventView({ event, timeZone, t }: { event: ClubEventDetail; timeZone: s
       flash(t('activities.occurrences.errors.loadOne'), 'error')
       return null
     }
-    return { id: call.result.id, updatedAt: call.result.updatedAt }
+    return { id: call.result.id, updatedAt: call.result.updatedAt, endAt: call.result.endAt ?? null }
   }
 
   const startCancel = async (part: ClubEventPart) => {

@@ -69,6 +69,8 @@ export const sessionEventSchema = z
     occurrenceId: z.uuid(),
     now: z.string().optional(),
     kinds: z.array(z.enum(['time', 'place', 'gathering', 'restored'])).optional(),
+    /** #1948: the session was settled as not held after its end, so its lifts end without a notice. */
+    quiet: z.boolean().optional(),
   })
   .strict()
 
