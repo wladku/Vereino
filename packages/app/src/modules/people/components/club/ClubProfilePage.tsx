@@ -24,6 +24,8 @@
 // Phone review #1468: the jump list under the title (`ProfileJumpList`); an adult who takes part in no group keeps
 // "My consents" and the own medical block open (owner decision 2026-12-12), but a missing or expired certificate
 // shows a neutral tag there, not a red one.
+// Phone review #1903 (#1946): each ward's consents are collapsed to one summary line (`WardConsentsDisclosure`); a ward
+// with a consent that needs the guardian's answer starts open, and a link to the section opens it.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -61,6 +63,7 @@ import { MedicalSection } from './MedicalSection'
 import { OwnConsentsSection } from './OwnConsentsSection'
 import { PROFILE_SECTION_IDS, ProfileJumpList } from './ProfileJumpList'
 import { ThemeSection } from './ThemeSection'
+import { WardConsentsDisclosure } from './WardConsentsDisclosure'
 import {
   CHANGE_PASSWORD_HREF,
   CLUB_DELETE_ACCOUNT_HREF,
@@ -482,7 +485,8 @@ function WardEntry({
       <WardNotices ward={ward} />
       <InjectionSpot spotId="vereino:club:ward:groups" context={{ personId: ward.personId, variant: 'compact' }} />
       {ward.medical ? <WardMedicalChip personId={ward.personId} medical={ward.medical} /> : null}
-      <ConsentList
+      <WardConsentsDisclosure
+        wardPersonId={ward.personId}
         consents={ward.guardianship.consents}
         timeZone={timeZone}
         texts={texts}

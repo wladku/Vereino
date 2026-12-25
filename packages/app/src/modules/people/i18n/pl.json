@@ -197,6 +197,8 @@
   "people.club.profile.wards.medical": "Orzeczenie lekarskie (sport):",
   "people.club.profile.wards.age": "Wiek: {age}",
   "people.club.profile.wards.changeHint": "Otwórz podopiecznego, aby udzielić lub wycofać zgodę.",
+  "people.club.profile.wards.consentsNeedAnswer": "Czeka na odpowiedź: {count}",
+  "people.club.profile.wards.consentsSummary": "Zgody: udzielone {given} z {total}",
   "people.club.profile.wards.noAccount": "Bez konta",
   "people.club.profile.wards.title": "Podopieczni i zgody",
   "people.club.tiles.calendar.empty": "Twoje terminy pojawią się tutaj, gdy klub opublikuje harmonogram.",

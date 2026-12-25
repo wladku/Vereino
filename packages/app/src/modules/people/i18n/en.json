@@ -197,6 +197,8 @@
   "people.club.profile.wards.medical": "Sports medical certificate:",
   "people.club.profile.wards.age": "Age {age}",
   "people.club.profile.wards.changeHint": "Open a ward to give or withdraw a consent.",
+  "people.club.profile.wards.consentsNeedAnswer": "Needs an answer: {count}",
+  "people.club.profile.wards.consentsSummary": "Consents: {given} of {total} given",
   "people.club.profile.wards.noAccount": "No account",
   "people.club.profile.wards.title": "Wards and consents",
   "people.club.tiles.calendar.empty": "Your sessions will appear here once the club publishes its schedule.",
