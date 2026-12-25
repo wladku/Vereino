@@ -141,7 +141,7 @@ read 2026-11-25. The ASVS is © OWASP Foundation under CC BY-SA 4.0; this file c
 | Req | L | Topic | Vereino control and evidence | State | Owner |
 |---|---|---|---|---|---|
 | V5.1.1 | 2 | Documented types and sizes per upload | Per-upload formats and sizes in `club_core/README.md`, `activities/README.md`, S8.11. Gap: no single inventory (bank statements, import file, incident photos scattered) | partial | #743 |
-| V5.2.1 | 1 | Size limits on accepted files | `checkFileBytes` max bytes per kind (`packages/core/src/file-format.ts`, `file-format.test.mjs`); import 5 MB, statements 2 MB (`payments/lib/bank-statement.ts`); bounded `readUploadForm` | met | — |
+| V5.2.1 | 1 | Size limits on accepted files | `checkFileBytes` max bytes per kind (`packages/core/src/file-format.ts`, `file-format.test.mjs`); import 5 MB, statements 2 MB (`packages/core/src/bank-statement.ts`); bounded `readUploadForm` | met | — |
 | V5.2.2 | 1 | Extension and content type match | Format read from magic bytes, stored extension set from the format (`file-format.ts` `storedFileName`; `file-format.test.mjs`); used by `club_core/api/uploads.ts` and others | met | — |
 | V5.2.3 | 2 | Archive size and entry-count limits | XLSX import: 500 entries, 30 MB inflated budget, streamed (`packages/core/src/import-sheet/xlsx.ts`); tests in `packages/core/src/import-sheet/__tests__/import-sheet.test.mjs` | met | — |
 | V5.3.1 | 1 | Uploads never executed server-side | All Vereino uploads in the `privateAttachments` partition (`*_PARTITION` constants), served only through route handlers with `nosniff` (`club_core/api/public-shared.ts`) | met | — |
