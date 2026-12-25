@@ -13,6 +13,9 @@
 //   `updatedAt` of the last step that answered one in the optimistic-lock header. The provider lets a reader read and
 //   a poster read and post (any other person neither), names `participants` and files new threads under `sectionId`.
 //   The last stdout line is the JSON result `{ steps: [{ status, body }], calls: { access, participants, section } }`.
+//   A failing provider (#1997): `provider.participants` is answered as given, whatever it is (an invalid answer too);
+//   `provider.throwParticipants: true` makes `participants` throw, and `provider.accessThrows: personId[]` makes
+//   `access` throw for those persons.
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asValue } from 'awilix'
@@ -35,11 +38,13 @@ const provider = {
   async participants(ctx) {
     if (!ctx?.tenantId || !ctx?.organizationId || !ctx?.em) throw new Error('[probe] no trusted context')
     calls.participants += 1
+    if (settings.throwParticipants === true) throw new Error('[probe] participants unavailable')
     return settings.participants ?? []
   },
   async access(ctx, caller) {
     if (!ctx?.tenantId || !ctx?.organizationId || !ctx?.em) throw new Error('[probe] no trusted context')
     calls.access += 1
+    if ((settings.accessThrows ?? []).includes(caller.personId)) throw new Error('[probe] access unavailable')
     const post = (settings.posters ?? []).includes(caller.personId)
     return { read: post || (settings.readers ?? []).includes(caller.personId), post }
   },
