@@ -60,6 +60,7 @@ export const DROP_REASONS = {
   'left-queue': 'a PR of the batch left the queue',
   'head-moved': 'a PR head moved since the batch was built',
   stale: 'its checks gave no verdict in time',
+  cancelled: 'a required check of its head was cancelled',
 }
 
 /**

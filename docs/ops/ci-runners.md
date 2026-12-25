@@ -8,7 +8,8 @@ The switch is off until the owner turns it on, and it can be turned off at any t
 
 | Event | `integration (shard N/12)` with N ≤ `CI_SELF_HOSTED_SHARDS` (default 4) | Every other job: the other shards, `gate`, `browser-smoke`, `image-smoke`, `perf`, … |
 |---|---|---|
-| `push` to `main` or `merge-train/**`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
+| `push` to `main`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
+| `push` to `merge-train/**` (a merge-train batch, #2008) | `ubuntu-latest` | `ubuntu-latest` |
 | `pull_request` whose head branch is in `wladku/Vereino`, with `CI_SELF_HOSTED=true` | self-hosted, label `vereino-ci` | `ubuntu-latest` |
 | `pull_request` from a fork | `ubuntu-latest` | `ubuntu-latest` |
 | any other event (`pull_request_target`, `workflow_run`, `schedule`, …) and every other workflow | `ubuntu-latest` | `ubuntu-latest` |
@@ -21,7 +22,7 @@ tailnet or on an address list, and the factory server never holds a host's deplo
 Only the `integration-shard` job of `.github/workflows/ci.yml` may leave `ubuntu-latest`. Its `runs-on` expression is an allow-list of trusted events, narrowed to the first shards of the matrix:
 
 ```yaml
-runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
+runs-on: ${{ vars.CI_SELF_HOSTED == 'true' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && !startsWith(github.ref, 'refs/heads/merge-train/') && !startsWith(github.head_ref, 'renovate/') && !startsWith(github.head_ref, 'dependabot/') && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.actor) && !contains(fromJSON('["renovate[bot]","dependabot[bot]"]'), github.triggering_actor) && matrix.shard <= fromJSON(vars.CI_SELF_HOSTED_SHARDS || '4') && fromJSON('["self-hosted","vereino-ci"]') || 'ubuntu-latest' }}
 ```
 
 `yarn ci-runners:check` (a step of `yarn verify`, `scripts/check-ci-runners.mjs`) fails when any workflow uses another runner value, when another workflow than `ci.yml` or another job than `integration-shard` uses the expression, when `integration-shard` does not, when any other line names `self-hosted` or `vereino-ci`, or when `scripts/ci-runner-setup.sh` loses one of the lines that keep runner instances apart (see "Another repository on the same machine"). Required check names do not change, so the `main` ruleset and the merge train keep working.
@@ -34,6 +35,31 @@ So every run now splits its work:
 
 - **On cezar-ws:** shards 1 to `CI_SELF_HOSTED_SHARDS` (default **4**). Two runs at a time fit in the 8 slots.
 - **On GitHub:** the remaining shards, `gate`, `browser-smoke`, `image-smoke`, `perf` and the light jobs: about 12 heavy jobs per run with the default since the twelfth shard (#1868; 14 with `CI_SELF_HOSTED_SHARDS=2`), so two runs at a time pass the 20-job limit and the last jobs of the second run queue behind the first; raising `CI_SELF_HOSTED_SHARDS` moves shards back to the server.
+
+### Merge-train batches stay on GitHub (#2008)
+
+Every shard of a `merge-train/**` push runs on `ubuntu-latest` (`!startsWith(github.ref, 'refs/heads/merge-train/')` in the expression). On 2026-12-25 batch run 51764509281 waited more than three hours: its shard 4/12 got a server slot only at 13:03, three hours after the job was queued at 09:58, and only after eleven PR runs were cancelled by hand. Neither pool gives a job a place in a queue. Over the week 2026-12-18 to 12-25 (466 CI runs, 9,111 jobs), 63 % of the GitHub-hosted jobs that queued and 42 % of the server jobs that queued were overtaken by a job queued later.
+
+The same week, measured (minutes from a job's queue time to its start; median / p90 / max):
+
+| Run | GitHub-hosted shards | Server shards |
+|---|---|---|
+| merge-train | 18.4 / 52.8 / 164 | 0.0 / 13.7 / 105 |
+| `main` | 45.9 / 125 / 329 | 0.0 / 26.8 / 94 |
+| PR | 25.7 / 83.7 / 309 | 0.0 / 33.9 / 139 |
+
+GitHub's pool ran 148k job-minutes (`main` 51k, PR 64k, train 33k): on average 14 of its 20 jobs, and at least 19 jobs at once for about 95 of the 141 busy hours. The server ran 27k job-minutes, about 54 % of its 8 slots. A shard takes a median 42 minutes on GitHub and 31 on the server.
+
+A replay of that week puts every job back into its pool at its real queue time, with its real run time (× 0.73 on the server), 20 GitHub and 8 server slots, and a random pick from the queue. For today's rule it gives what happened: 11.8 % of batches had a shard wait over 60 minutes, against 11.4 % measured. Each cell below is the wait of a run's slowest shard, as median / p90 / share over 60 minutes:
+
+| Server shards per run (batch, PR, `main`) | Batch | PR | `main` |
+|---|---|---|---|
+| 4, 4, 4 (before #2008) | 6.5 / 67 / 11.8 % | 21 / 130 / 29 % | 24 / 88 / 25 % |
+| 0, 4, 4 (batch moved only) | 14.8 / 86 / 21.5 % | 24 / 123 / 32 % | 35 / 96 / 31 % |
+| **0, 5, 5** | 12.6 / 70 / 13.0 % | 32 / 164 / 33 % | 36 / 97 / 31 % |
+| 0, 6, 6 | 9.4 / 56 / 6.1 % | 57 / 235 / 48 % | 64 / 155 / 53 % |
+
+Moving the batch alone adds four shards per batch to a GitHub pool that is already full, so PR and `main` runs must give GitHub room back through the server. With **`CI_SELF_HOSTED_SHARDS=5`** batches wait about as long as before, but none waits hours behind PR shards on the server, and PR runs wait a little longer. With 6, batches wait less but PR and `main` waits about double. With 7 or more the server saturates. Starting fewer shards per PR run at once (`max-parallel` 6–8) did not shorten the batch's waits in the replay, because `main` and the PR jobs other than shards still fill GitHub's pool. Re-measure a week after any change. The variable applies to PR runs and to pushes to `main` only.
 
 **Tuning.** *Settings → Secrets and variables → Actions → Variables*: set the repository variable `CI_SELF_HOSTED_SHARDS` to a whole number from `0` to `12` (`0` sends no shard to the server, `12` all of them). Unset, it means 4. The next run uses the new value; no code change. A value that is not a number makes every run fail to start with an expression error, so change it with care. `CI_SELF_HOSTED` stays the main switch: while it is not `true`, the shard variable is ignored and every job runs on `ubuntu-latest`.
 
@@ -53,7 +79,7 @@ Why fork PRs never reach the server: the repository is public (owner, 2026-11-26
 
 1. **Repository setting:** *Settings → Actions → General → Fork pull request workflows from outside collaborators* = **Require approval for all external contributors** (`docs/ops/github-settings.md`). No fork run starts before a maintainer has read it.
 2. **The runner refuses it:** every slot runs the root-owned job-started hook `/usr/local/libexec/vereino-ci/job-started.sh` (`ACTIONS_RUNNER_HOOK_JOB_STARTED`, set in the systemd unit and in the slot's `.env`; the runner runs a hook only from a path ending in `.sh`, `.ps1` or `.js`, #1336). It fails the job before its first step unless `GITHUB_REPOSITORY` is `wladku/Vereino` and the event is a `push`, or a `pull_request` whose `head.repo.full_name` in the event payload is `wladku/Vereino`. A PR cannot change the hook: it is not in any checkout and the runner user cannot write it.
-3. **Nothing survives a job:** before every job, `reset-slot` (as root) rebuilds the slot directory from the root-owned runner release, gives it a fresh copy of the root-owned Node and an empty `HOME`, so a job cannot plant a tool, a cache or a runner file that a later trusted job (a push to `main`, a merge-train batch) would use. Docker images are the exception: they stay in the shared rootless Docker daemon, so the jobs pin the images they depend on by digest, and the Docker state of a dependency-bot job is removed when it ends (see *Bot branches* below).
+3. **Nothing survives a job:** before every job, `reset-slot` (as root) rebuilds the slot directory from the root-owned runner release, gives it a fresh copy of the root-owned Node and an empty `HOME`, so a job cannot plant a tool, a cache or a runner file that a later trusted job (a push to `main`) would use. Docker images are the exception: they stay in the shared rootless Docker daemon, so the jobs pin the images they depend on by digest, and the Docker state of a dependency-bot job is removed when it ends (see *Bot branches* below).
 
 What the jobs do differently on a self-hosted runner, so they work when several jobs share one host:
 

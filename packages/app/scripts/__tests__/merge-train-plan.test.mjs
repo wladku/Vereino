@@ -51,6 +51,14 @@ describe('checksState', () => {
     assert.equal(checksState(runs, REQUIRED), 'failure')
   })
 
+  it('is cancelled, not failure, when a required check was cancelled and none failed (#2008)', () => {
+    const runs = [done('gate', 'success'), done('integration', 'cancelled'), done('browser-smoke', 'success')]
+    assert.equal(checksState(runs, REQUIRED), 'cancelled')
+    assert.equal(checksState([...runs, done('gate', 'failure', 2)], REQUIRED), 'failure')
+    assert.equal(checksState(runs.slice(0, 2), REQUIRED), 'pending')
+    assert.equal(checksState([...runs, done('integration', 'success', 2)], REQUIRED), 'success')
+  })
+
   it('is pending when a required check has not started or still runs', () => {
     assert.equal(checksState([done('gate', 'success')], REQUIRED), 'pending')
   })
@@ -86,6 +94,15 @@ describe('checksState', () => {
 })
 
 describe('planMergeTrain', () => {
+  it('never labels a PR merge-train-failed for a cancelled check, and clears the label it had (#2008)', () => {
+    const plan = planMergeTrain([pr(4, { checks: 'cancelled' })])
+    assert.deepEqual(plan, { type: 'idle', labels: [], held: [] })
+    const cleared = planMergeTrain([pr(4, { checks: 'cancelled', labels: [FAILED_LABEL] })])
+    assert.deepEqual(cleared.labels, [{ pr: 4, label: FAILED_LABEL, add: false }])
+    const behind = planMergeTrain([pr(4, { checks: 'cancelled', behindBy: 1 })])
+    assert.deepEqual(behind, { type: 'update', pr: 4, labels: [], held: [] })
+  })
+
   it('merges an up-to-date green PR before anything else', () => {
     const plan = planMergeTrain([pr(1, { behindBy: 2 }), pr(2, { checks: 'success' })])
     assert.deepEqual(plan, { type: 'merge', pr: 2, labels: [], held: [] })
