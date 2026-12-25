@@ -83,6 +83,7 @@ describe('the register row as the club access state (club access state spec DD-A
         contactEmail: null,
         banner: null,
         restrictionStage: 'grace',
+        restrictionCause: 'pilot_ended',
         readOnlyFrom: '2027-04-29',
         deletionDate: '2027-07-28',
       }),

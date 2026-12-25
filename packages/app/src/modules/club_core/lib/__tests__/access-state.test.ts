@@ -6,6 +6,7 @@ import {
   daysFromTo,
   instanceMayAct,
   nextAccessState,
+  restrictionCauseOf,
   restrictionSwitchOn,
   restrictionsActive,
   stageRestricts,
@@ -99,11 +100,13 @@ describe('the read model', () => {
       contactEmail: 'contact@example.org',
       banner: 'ended',
       restrictionStage: null,
+      restrictionCause: null,
       readOnlyFrom: null,
       deletionDate: null,
     })
     expect(accessStateView(state, '2027-05-20', true)).toMatchObject({
       restrictionStage: 'read_only',
+      restrictionCause: 'pilot_ended',
       readOnlyFrom: '2027-05-16',
       deletionDate: '2027-08-14',
     })
@@ -183,5 +186,58 @@ describe('nextAccessState', () => {
     ]) {
       expect(nextAccessState(current, { ...base, ...patch }).changed).toBe(true)
     }
+  })
+})
+
+describe('the cause of a restriction (#1953)', () => {
+  const overdue = { ...RESTRICTION, cause: 'payment_overdue' as const }
+
+  it('reads a missing cause as a pilot that ended', () => {
+    expect(restrictionCauseOf(RESTRICTION)).toBe('pilot_ended')
+    expect(restrictionCauseOf({ ...RESTRICTION, cause: 'pilot_ended' })).toBe('pilot_ended')
+    expect(restrictionCauseOf(overdue)).toBe('payment_overdue')
+  })
+
+  it('shows the cause with the stage only', () => {
+    const state = { ...INPUT, status: 'paid' as const, termEndsOn: null, restriction: overdue }
+    expect(accessStateView(state, '2027-05-20', true)).toMatchObject({
+      banner: null,
+      restrictionStage: 'read_only',
+      restrictionCause: 'payment_overdue',
+      readOnlyFrom: '2027-05-16',
+      deletionDate: '2027-08-14',
+    })
+    expect(accessStateView(state, '2027-05-20', false).restrictionCause).toBeNull()
+    expect(accessStateView(INPUT, '2027-05-20', true).restrictionCause).toBeNull()
+  })
+
+  it('treats a missing and an explicit pilot_ended cause as the same restriction', () => {
+    const plan = nextAccessState(stored({ restriction: RESTRICTION }), {
+      ...INPUT,
+      restriction: { ...RESTRICTION, cause: 'pilot_ended' },
+    })
+    expect(plan.changed).toBe(false)
+  })
+
+  it('starts a new restriction (notices unsent) when the cause changes, whatever the dates', () => {
+    const plan = nextAccessState(stored({ restriction: RESTRICTION }), { ...INPUT, restriction: overdue })
+    expect(plan).toMatchObject({
+      changed: true,
+      next: {
+        restriction: overdue,
+        readOnlyNoticeSentAt: null,
+        graceNoticeSentAt: null,
+        deletion30SentAt: null,
+        deletion7SentAt: null,
+        ending30SentAt: SENT,
+      },
+    })
+    const back = nextAccessState(stored({ restriction: overdue }), { ...INPUT, restriction: RESTRICTION })
+    expect(back).toMatchObject({ changed: true, next: { readOnlyNoticeSentAt: null } })
+  })
+
+  it('keeps the notices of the same overdue payment', () => {
+    const plan = nextAccessState(stored({ restriction: overdue }), { ...INPUT, restriction: overdue })
+    expect(plan).toMatchObject({ changed: false, next: { readOnlyNoticeSentAt: SENT } })
   })
 })

@@ -5,10 +5,17 @@
 // - an end reminder at `end − 30` days (while more than 7 remain) and `end − 7` days, while the status is `trial` or
 //   `deciding`, once per end date; a late run sends only the reminder that still fits; only while the instance may act;
 // - a restriction notice at the grace start, the read-only start, and 30 and 7 days before the deletion date, once per
-//   restriction; only while restrictions are active (switch on, instance may act).
+//   restriction; only while restrictions are active (switch on, instance may act). A pilot that ended needs the term
+//   end (its notice names it); an overdue payment does not (#1953) and has its own dispatch key.
 // Pure.
 import type { CalendarDate } from '@vereino/core'
-import { daysFromTo, type AccessNoticeStamps, type StoredAccessState } from './access-state'
+import {
+  daysFromTo,
+  restrictionCauseOf,
+  type AccessNoticeStamps,
+  type RestrictionCause,
+  type StoredAccessState,
+} from './access-state'
 
 export const ENDING_NOTICES = ['ending_30', 'ending_7'] as const
 
@@ -57,11 +64,13 @@ export function dueEndingNotice(state: StoredAccessState, today: CalendarDate): 
 /**
  * The restriction notice due on `today`, or null: the stage's own notice first (grace start, read-only start); then,
  * while read-only, the 7-day notice from 7 days before the deletion date and the 30-day one from 30 days before while
- * more than 7 remain. A club due for deletion gets nothing more. Needs the term end (the notice names it).
+ * more than 7 remain. A club due for deletion gets nothing more. A pilot that ended needs the term end (the notice
+ * names it); an overdue payment does not.
  */
 export function dueRestrictionNotice(state: StoredAccessState, today: CalendarDate): RestrictionNotice | null {
   const restriction = state.restriction
-  if (!restriction || !state.termEndsOn) return null
+  if (!restriction) return null
+  if (restrictionCauseOf(restriction) === 'pilot_ended' && !state.termEndsOn) return null
   if (restriction.stage === 'grace') return state.graceNoticeSentAt ? null : 'grace'
   if (restriction.stage !== 'read_only') return null
   if (!state.readOnlyNoticeSentAt) return 'read_only'
@@ -92,11 +101,20 @@ export function endingNoticeKey(clubOrganizationId: string, termEndsOn: Calendar
   return `pilot:${clubOrganizationId}:${termEndsOn}:${String(endingDays(kind))}`
 }
 
-/** The restriction notice's dispatch key `pilot-lapse:<club org>:<start>:<notice>` (unchanged). */
+const RESTRICTION_KEY_PREFIXES: Record<RestrictionCause, string> = {
+  pilot_ended: 'pilot-lapse',
+  payment_overdue: 'payment-overdue',
+}
+
+/**
+ * The restriction notice's dispatch key `<prefix>:<club org>:<start>:<notice>`: `pilot-lapse` for a pilot that ended
+ * (unchanged from the pilot register), `payment-overdue` for an overdue payment (#1953).
+ */
 export function restrictionNoticeKey(
   clubOrganizationId: string,
   startedOn: CalendarDate,
   kind: RestrictionNotice,
+  cause: RestrictionCause = 'pilot_ended',
 ): string {
-  return `pilot-lapse:${clubOrganizationId}:${startedOn}:${kind}`
+  return `${RESTRICTION_KEY_PREFIXES[cause]}:${clubOrganizationId}:${startedOn}:${kind}`
 }

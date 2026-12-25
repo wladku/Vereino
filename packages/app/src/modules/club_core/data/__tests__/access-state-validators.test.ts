@@ -29,3 +29,24 @@ describe('club_core.access_state.set input (club access state spec, #1529)', () 
     expect(accessStateSetSchema.safeParse({ source: 'Pilot Register', state: null }).success).toBe(false)
   })
 })
+
+describe('the cause of a restriction (#1953)', () => {
+  it('accepts both causes and a missing one, which stays absent', () => {
+    for (const cause of ['pilot_ended', 'payment_overdue']) {
+      const parsed = accessStateSetSchema.parse({
+        source: 'pilot_register',
+        state: { ...STATE, restriction: { ...STATE.restriction, cause } },
+      })
+      expect(parsed.state?.restriction?.cause).toBe(cause)
+    }
+    const parsed = accessStateSetSchema.parse({ source: 'pilot_register', state: STATE })
+    expect(parsed.state?.restriction).not.toHaveProperty('cause')
+  })
+
+  it('refuses an unknown cause', () => {
+    const restriction = { ...STATE.restriction, cause: 'unpaid' }
+    expect(accessStateSetSchema.safeParse({ source: 'pilot_register', state: { ...STATE, restriction } }).success).toBe(
+      false,
+    )
+  })
+})

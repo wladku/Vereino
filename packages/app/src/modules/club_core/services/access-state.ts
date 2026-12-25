@@ -7,6 +7,7 @@ import type { AwilixContainer } from 'awilix'
 import { scopeContract } from '@/modules/foundation'
 import { ClubAccessState } from '../data/entities'
 import {
+  DEFAULT_RESTRICTION_CAUSE,
   RESTRICTION_STAGES,
   accessStateView,
   clubTodayIn,
@@ -15,6 +16,7 @@ import {
   stageRestricts,
   type AccessStatus,
   type ClubAccessStateView,
+  type RestrictionCause,
   type RestrictionStage,
   type StoredAccessState,
 } from '../lib/access-state'
@@ -43,12 +45,13 @@ export type ClubCoreAccessState = {
 
 const RESTRICTING_STAGES = RESTRICTION_STAGES.filter((stage) => stageRestricts(stage))
 
-/** A stored row as the pure rules see it. */
+/** A stored row as the pure rules see it; a restriction without a stored cause reads as `pilot_ended`. */
 export function storedStateOf(row: ClubAccessState): StoredAccessState {
   const restriction =
     row.restrictionStage && row.restrictionStartedOn && row.readOnlyFrom && row.deletionDate
       ? {
           stage: row.restrictionStage as RestrictionStage,
+          cause: (row.restrictionCause as RestrictionCause | null | undefined) ?? DEFAULT_RESTRICTION_CAUSE,
           startedOn: row.restrictionStartedOn,
           readOnlyFrom: row.readOnlyFrom,
           deletionDate: row.deletionDate,

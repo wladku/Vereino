@@ -720,6 +720,7 @@ export class ClubAccessState extends ScopedEntityBase {
     | 'priceGuaranteedUntil'
     | 'contactEmail'
     | 'restrictionStage'
+    | 'restrictionCause'
     | 'restrictionStartedOn'
     | 'readOnlyFrom'
     | 'deletionDate'
@@ -755,6 +756,13 @@ export class ClubAccessState extends ScopedEntityBase {
   /** `grace`, `read_only` or `due_for_deletion`; set together with the three dates below, or all null. */
   @Property({ name: 'restriction_stage', type: 'text', nullable: true })
   restrictionStage?: string | null
+
+  /**
+   * `pilot_ended` or `payment_overdue` (`lib/access-state.ts`, #1953), set with the stage; null without a restriction.
+   * A row stored before #1953 has null with a stage, which reads as `pilot_ended`.
+   */
+  @Property({ name: 'restriction_cause', type: 'text', nullable: true })
+  restrictionCause?: string | null
 
   @Property({ name: 'restriction_started_on', type: 'date', nullable: true })
   restrictionStartedOn?: string | null
