@@ -17,6 +17,10 @@ Prove in an integration test the parts of AC-2F01, AC-2F04 and AC-2F05 of the st
    TEST-S06, the platform `jsonfile` cache strategy, the cache service's key hashing and `sendEmail`'s test capture.
 3. Wrote `packages/app/.ai/qa/tests/foundation/second-factor/ISSUE-1968-second-factor-refusals.spec.ts`.
 4. `yarn test:integration:vereino --filter ISSUE-1968`: 2 passed (3.9 min) on the first run.
+5. `yarn guard`: no blocking findings. `yarn verify` failed at `lint` with three errors in the new file
+   (`restrict-template-expressions`, `no-unnecessary-type-assertion`, `require-await`); fixed them, `yarn verify --from
+   lint`: all 23 steps passed.
+6. Integration test again after the lint fix: 2 passed (2.6 min).
 
 ## Decisions
 
@@ -42,7 +46,8 @@ Prove in an integration test the parts of AC-2F01, AC-2F04 and AC-2F05 of the st
 
 ## Results
 
-- `yarn test:integration:vereino --filter ISSUE-1968`: `2 passed (3.9m)`.
+- `yarn test:integration:vereino --filter ISSUE-1968`: `2 passed (3.9m)`, and after the lint fix `2 passed (2.6m)`.
+- `yarn guard`: no blocking findings. `yarn verify`: lint failed first (fixed), then `--from lint`: all 23 steps passed.
 - No defect found: every refusal answered as the spec says.
 
 ## Open problems / next steps
