@@ -212,7 +212,12 @@ describe('currentScopeParticipants (#1997)', () => {
   })
 
   it("takes today's reasons, so a narrowed former coach is a member", () => {
-    const rows = currentScopeParticipants([{ personId: A }], [{ personId: A, reasons: ['participant'] }], new Set(), null)
+    const rows = currentScopeParticipants(
+      [{ personId: A }],
+      [{ personId: A, reasons: ['participant'] }],
+      new Set(),
+      null,
+    )
     expect(rows).toEqual([{ personId: A, reasons: ['participant'] }])
   })
 
@@ -221,7 +226,9 @@ describe('currentScopeParticipants (#1997)', () => {
       { personId: A, reasons: ['author', 'participant'] },
       { personId: B, reasons: ['direct'] },
     ])
-    expect(currentScopeParticipants(stored, [], new Set([A]), A)).toEqual([{ personId: A, reasons: ['author', 'direct'] }])
+    expect(currentScopeParticipants(stored, [], new Set([A]), A)).toEqual([
+      { personId: A, reasons: ['author', 'direct'] },
+    ])
     expect(currentScopeParticipants(stored, [], new Set(), A)).toEqual([])
   })
 
