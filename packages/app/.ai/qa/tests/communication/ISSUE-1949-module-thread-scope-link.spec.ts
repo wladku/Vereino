@@ -18,6 +18,7 @@ import { awaitEmails } from '../_fixtures/communication'
 test.describe.configure({ timeout: 600_000 })
 
 const PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', 'communication', 'thread-scope-probe', 'probe.mjs')
+const RESULT_MARKER = 'PROBE_RESULT '
 
 type ProbeAnswer = { status: number; body: Record<string, unknown> | null }
 type ProbeResult = { steps: ProbeAnswer[]; calls: { href?: number } }
@@ -32,13 +33,17 @@ function runProbe(input: Record<string, unknown>): ProbeResult {
       maxBuffer: 64 * 1024 * 1024,
       timeout: 300_000,
     })
-    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
-    if (run.status !== 0 || !last.startsWith('{')) {
+    // The marked result line, not the last one: an app log line (JSON too) may be flushed after it (#1949).
+    const result = run.stdout
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith(RESULT_MARKER))
+      .pop()
+    if (run.status !== 0 || !result) {
       throw new Error(
         `[internal] the thread scope probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
       )
     }
-    return JSON.parse(last) as ProbeResult
+    return JSON.parse(result.slice(RESULT_MARKER.length)) as ProbeResult
   } finally {
     fs.rmSync(queueDir, { recursive: true, force: true })
   }

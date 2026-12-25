@@ -16,7 +16,8 @@
 //   returns `returns`, in which a string's `{thread}` and `{scope}` are the thread and the scope id. `drain: true`
 //   (#1949) runs the dispatch jobs the steps queued with the real `foundation:dispatch-deliver` worker after the last
 //   step, so their e-mails and in-app notices are sent (the queue is private: the running app's workers never see it).
-//   The last stdout line is the JSON result `{ steps: [{ status, body }], calls: { access, participants, section, href? } }`.
+//   The result is the stdout line `PROBE_RESULT <json>`, the JSON `{ steps: [{ status, body }], calls: { access,
+//   participants, section, href? } }` (#1949: a marker, since a log line of the app may follow it on stdout).
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -159,4 +160,4 @@ if (input.drain) {
   }
 }
 
-process.stdout.write(`\n${JSON.stringify({ steps, calls })}\n`, () => process.exit(0))
+process.stdout.write(`\nPROBE_RESULT ${JSON.stringify({ steps, calls })}\n`, () => process.exit(0))
