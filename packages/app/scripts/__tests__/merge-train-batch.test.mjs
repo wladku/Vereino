@@ -135,6 +135,7 @@ describe('BT-TEST-01: planBatch', () => {
         pr(4, { checks: 'failure', behindBy: 0 }),
         pr(5, { verdict: 'failure' }),
         pr(6),
+        pr(7, { checks: 'cancelled' }),
       ],
       { size: 4 },
     )
@@ -145,6 +146,7 @@ describe('BT-TEST-01: planBatch', () => {
       { pr: 3, reason: 'pending' },
       { pr: 4, reason: 'failure' },
       { pr: 5, reason: 'verdict' },
+      { pr: 7, reason: 'cancelled' },
     ])
     for (const entry of plan.skipped) assert.ok(BATCH_SKIP_REASONS[entry.reason])
     assert.equal(plan.update, null)
@@ -270,6 +272,28 @@ describe('BT-TEST-02: judgeBatch', () => {
       reason: 'stale',
     })
     assert.deepEqual(judgeBatch(batchOf([1]), { ...args, ageMinutes: 30, maxAgeMinutes: 30 }).type, 'rebuild')
+  })
+
+  it('rebuilds a batch whose head had a required check cancelled, with no suspect and no culprit (#2008)', () => {
+    const cancelled = [
+      run('gate', 'success', head, 1),
+      run('integration', 'cancelled', head, 2),
+      run('browser-smoke', 'success', head, 3),
+    ]
+    for (const prs of [[1, 2, 3], [2]]) {
+      assert.deepEqual(
+        judgeBatch(batchOf(prs), { headSha: head, runs: cancelled, required: REQUIRED, ageMinutes: 5 }),
+        {
+          type: 'rebuild',
+          reason: 'cancelled',
+        },
+      )
+    }
+    const redToo = [...cancelled, run('gate', 'failure', head, 4)]
+    assert.equal(
+      judgeBatch(batchOf([1, 2]), { headSha: head, runs: redToo, required: REQUIRED, ageMinutes: 5 }).type,
+      'bisect',
+    )
   })
 
   it('bisects a red batch of several and names a red batch of one as the culprit', () => {

@@ -93,7 +93,8 @@ describe('BT-TEST-03: guardBatch', () => {
   })
 
   it('names every reason for the log', () => {
-    for (const reason of ['base-moved', 'left-queue', 'head-moved', 'stale']) assert.ok(DROP_REASONS[reason])
+    for (const reason of ['base-moved', 'left-queue', 'head-moved', 'stale', 'cancelled'])
+      assert.ok(DROP_REASONS[reason])
   })
 })
 

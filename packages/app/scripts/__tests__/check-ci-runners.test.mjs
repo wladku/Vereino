@@ -71,6 +71,13 @@ test('the expression keeps dependency-bot branches and actors on GitHub-hosted r
   assert.equal(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': withoutBotGuard })).length, 2)
 })
 
+test('the expression keeps every merge-train batch on GitHub-hosted runners (#2008)', () => {
+  assert.ok(SELF_HOSTED_RUNS_ON.includes(" && !startsWith(github.ref, 'refs/heads/merge-train/') && "))
+  const withoutTrainGuard = SELF_HOSTED_RUNS_ON.replace(" && !startsWith(github.ref, 'refs/heads/merge-train/')", '')
+  assert.notEqual(withoutTrainGuard, SELF_HOSTED_RUNS_ON)
+  assert.equal(checkWorkflow(SELF_HOSTED_WORKFLOW, ciWorkflow({ 'integration-shard': withoutTrainGuard })).length, 2)
+})
+
 test('the expression sends only the shards up to CI_SELF_HOSTED_SHARDS to vereino-ci, default 4 (#1385)', () => {
   assert.equal(SELF_HOSTED_SHARDS_DEFAULT, 4)
   assert.ok(
