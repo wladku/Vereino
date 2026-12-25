@@ -28,7 +28,8 @@ import {
 } from './services/access-guards'
 import { restrictionsActive } from './lib/access-state'
 import { PUBLIC_INTAKE_SERVICE } from '@/modules/foundation'
-import { clubStartStepsToken, installFrameAncestorsResolver } from '@vereino/core'
+import { clubMilestonesToken, clubStartStepsToken, installFrameAncestorsResolver } from '@vereino/core'
+import { clubCoreMilestonesContributor } from './services/milestones-contributor'
 import { clubCoreStartStepsContributor } from './services/start-steps-contributor'
 import { frameAncestorsOfRequest } from './services/frameable-routes'
 
@@ -152,6 +153,9 @@ export function register(container: AppContainer) {
     // of the "Start of the club" widget, which the route `GET /api/club_core/start-checklist` reads with
     // `hasRegistration`. Booleans only; stateless, in the caller's `em`.
     [clubStartStepsToken('club_core')]: asValue(clubCoreStartStepsContributor),
+    // `clubMilestones.club_core` (#1950): the club's creation time, for a consumer that reads it with `hasRegistration`.
+    // The instant only; stateless, in the caller's `em`.
+    [clubMilestonesToken('club_core')]: asValue(clubCoreMilestonesContributor),
     // `account_links.clubAccess` (#1262, moved from the pilot register and renamed in #1529): the club access rule for a
     // linked club, which `account_links` reads with `hasRegistration`; inert while restrictions are off.
     [ACCOUNT_LINKS_CLUB_ACCESS]: asFunction(() => createAccountLinksClubAccess(container)).scoped(),
