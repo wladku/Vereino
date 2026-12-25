@@ -98,6 +98,8 @@ test('ISSUE-1376 create-club invites the administrator on the club’s own addre
     // The password-setup page stays on the club's address and ends on the club's sign-in page.
     await page.goto(String(link))
     await expect(page).toHaveURL(`${app.clubUrl(slug)}${url.pathname}${url.search}`)
+    // The invited administrator sees the club around the form (#1947).
+    await expect(page.getByTestId('invited-password-club')).toHaveText(name)
     const password = `Vereino-${suffix}-Aa1!`
     const form = page.locator('form[data-auth-ready="1"]')
     await form.locator('input[name="password"]').fill(password)

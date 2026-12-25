@@ -4,9 +4,12 @@ import { describe, expect, it } from '@jest/globals'
 import {
   LOGIN_TENANT_COOKIE,
   clubResetRedirect,
+  SETUP_TOKEN_MAX_LENGTH,
   cookieValue,
+  passwordSetupTenant,
   resetTargets,
   resetTenantHint,
+  setupTokenShape,
   tenantHintValue,
 } from '../password-reset'
 
@@ -91,5 +94,36 @@ describe('clubResetRedirect', () => {
   it('is null without APP_URL', () => {
     expect(clubResetRedirect({ appUrl: undefined, hostTenantId: A })).toBeNull()
     expect(clubResetRedirect({ appUrl: '  ', hostTenantId: A })).toBeNull()
+  })
+})
+
+describe('setupTokenShape (#1947)', () => {
+  it('accepts a token of 10 up to the maximum characters', () => {
+    expect(setupTokenShape('a'.repeat(10))).toBe(true)
+    expect(setupTokenShape('a'.repeat(SETUP_TOKEN_MAX_LENGTH))).toBe(true)
+  })
+
+  it('refuses a short, an overlong and a non-string token', () => {
+    expect(setupTokenShape('a'.repeat(9))).toBe(false)
+    expect(setupTokenShape('a'.repeat(SETUP_TOKEN_MAX_LENGTH + 1))).toBe(false)
+    expect(setupTokenShape(undefined)).toBe(false)
+  })
+})
+
+describe('passwordSetupTenant (#1947)', () => {
+  it('takes the hint outside a club address', () => {
+    expect(passwordSetupTenant({ onClubHost: false, hostTenantId: null, hint: A })).toBe(A)
+    expect(passwordSetupTenant({ onClubHost: false, hostTenantId: null, hint: 'nope' })).toBeNull()
+    expect(passwordSetupTenant({ onClubHost: false, hostTenantId: null, hint: undefined })).toBeNull()
+  })
+
+  it("takes the host club's tenant on a club address, with no hint or the same one", () => {
+    expect(passwordSetupTenant({ onClubHost: true, hostTenantId: A, hint: undefined })).toBe(A)
+    expect(passwordSetupTenant({ onClubHost: true, hostTenantId: A, hint: A.toUpperCase() })).toBe(A)
+  })
+
+  it('names no tenant on a club address that names no club or whose hint differs', () => {
+    expect(passwordSetupTenant({ onClubHost: true, hostTenantId: null, hint: A })).toBeNull()
+    expect(passwordSetupTenant({ onClubHost: true, hostTenantId: A, hint: B })).toBeNull()
   })
 })

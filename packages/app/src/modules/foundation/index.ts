@@ -31,6 +31,7 @@ export {
   closeAccount,
   createAccount,
   endPasswordSetupLinks,
+  invitedPasswordSetupScope,
   passwordSetupLink,
   memberInvitationPreview,
   sendAccountInvitation,

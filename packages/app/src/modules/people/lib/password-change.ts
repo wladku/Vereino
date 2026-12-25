@@ -51,6 +51,21 @@ export function passwordFormProblems(
 ): PasswordChangeProblem[] {
   const found: PasswordChangeProblem[] = []
   if (values.currentPassword === '') found.push(problem('currentPassword', PASSWORD_ERROR_KEYS.currentRequired))
+  return [...found, ...newPasswordProblems(values, meetsPolicy)]
+}
+
+/** The values of a form that sets a new password without the current one (an invited person's first password, #1947). */
+export type NewPasswordValues = Readonly<Record<'password' | 'confirmPassword', string>>
+
+/**
+ * The problems of the new password and its repeat, in the order of the fields: the new password is missing or fails
+ * the policy; the repeat differs. Shared by the password change and the invited person's first password (#1947).
+ */
+export function newPasswordProblems(
+  values: NewPasswordValues,
+  meetsPolicy: (password: string) => boolean,
+): PasswordChangeProblem[] {
+  const found: PasswordChangeProblem[] = []
   if (values.password === '') found.push(problem('password', PASSWORD_ERROR_KEYS.newRequired))
   else if (!meetsPolicy(values.password)) found.push(problem('password', PASSWORD_ERROR_KEYS.policy))
   if (values.password !== '' && values.confirmPassword !== values.password) {
@@ -106,4 +121,29 @@ export function withoutPasswordChangedMarker(search: string): string {
   params.delete(PASSWORD_CHANGED_PARAM)
   const rest = params.toString()
   return rest ? `?${rest}` : ''
+}
+
+/** The catalog keys of an invited person's first password that are not about one field (#1947). */
+export const PASSWORD_SETUP_ERROR_KEYS = {
+  expired: 'people.invitedPassword.errors.expired',
+  save: 'people.invitedPassword.errors.save',
+} as const
+
+/**
+ * The problem a refused `POST /api/auth/reset/confirm` answer stands for on the invited person's password page (#1947):
+ * a code of the Vereino check on the new password (as on the password change); any other 400 — the platform's
+ * "Invalid or expired token", since the form has already checked the policy and the repeat — is a link that stopped
+ * working meanwhile; anything else (a refused rate limit, a failure) is a failed save to try again.
+ */
+export function passwordSetupAnswerProblem(status: number, answer: unknown): PasswordChangeProblem {
+  const checked = passwordChangeAnswerProblem(status, answer)
+  if (checked.field === 'password') return checked
+  if (status === 400) return problem(null, PASSWORD_SETUP_ERROR_KEYS.expired)
+  return problem(null, PASSWORD_SETUP_ERROR_KEYS.save)
+}
+
+/** Where the page goes after the password is set: the platform's own answer when it is a path on this address. */
+export function passwordSetupRedirect(answer: unknown): string {
+  const redirect = record(answer).redirect
+  return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/login'
 }

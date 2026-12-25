@@ -39,6 +39,7 @@ import {
   type InvitationCopy,
   type InvitationParams,
 } from '../lib/invitation-copy'
+import { setupTokenShape } from '../lib/password-reset'
 import { emailSender } from './email-sender'
 import { renderLocalized } from './localized'
 
@@ -714,6 +715,39 @@ export async function passwordSetupLink(
     .flush()
   const base = baseUrl.replace(/\/+$/, '')
   return { url: withTenantHintUrl(`${base}/reset/${rawToken}`, user.tenantId), expiresAt: expiresAt.toISOString() }
+}
+
+/**
+ * The club scope of a raw password-setup token while it would set the first password of an invited account of
+ * `tenantId` (#1947): the platform's own reading of a live token (`AuthService.isPasswordResetTokenValid`: unused,
+ * not expired, its user not deleted), narrowed to users of `tenantId` and to an account still without a password.
+ * Null for anything else — unknown, used, expired, another tenant, an account that already has a password (an
+ * ordinary reset) — so the page then shows the platform's own page and nothing about the club. Spends nothing and
+ * writes nothing; the token is read only as its hash. `tenantId` comes from the request's club address or its
+ * tenant hint (`passwordSetupTenant`), never authorizes anything by itself: the token is the credential.
+ */
+export async function invitedPasswordSetupScope(
+  container: AwilixContainer,
+  rawToken: string,
+  tenantId: string,
+  now: Date = new Date(),
+): Promise<AccountScope | null> {
+  if (!setupTokenShape(rawToken)) return null
+  const em = container.resolve<EntityManager>('em').fork()
+  const row = await em.findOne(
+    PasswordReset,
+    { token: hashAuthToken(rawToken), usedAt: null, expiresAt: { $gt: now }, user: { tenantId, deletedAt: null } },
+    { fields: ['id', 'user'] },
+  )
+  if (!row) return null
+  // Ids and the password hash only: no encrypted column is loaded, so no decryption is needed.
+  const user = await em.findOne(
+    User,
+    { id: row.user.id, tenantId, deletedAt: null },
+    { fields: ['id', 'tenantId', 'organizationId', 'passwordHash'] },
+  )
+  if (!user || user.passwordHash || !user.tenantId || !user.organizationId) return null
+  return { tenantId: user.tenantId, organizationId: user.organizationId }
 }
 
 /**
