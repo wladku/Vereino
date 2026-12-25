@@ -1,0 +1,1 @@
+| 2026-12-25 | IL-D03 note — the share scope counts guardianships and participant memberships that start later like current ones (as a staff role), ended ones not; this also holds for the pending list, the coordinator's bulk plan and account creation; TEST-IL03 covers it |

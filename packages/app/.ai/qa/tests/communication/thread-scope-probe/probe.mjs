@@ -12,6 +12,9 @@
 //   step that answered one, `{message}` the message id of the last step that answered one; `lock: true` sends the
 //   `updatedAt` of the last step that answered one in the optimistic-lock header. The provider lets a reader read and
 //   a poster read and post (any other person neither), names `participants` and files new threads under `sectionId`.
+//   A failing provider (#1997): `provider.participants` is answered as given, whatever it is (an invalid answer too);
+//   `provider.throwParticipants: true` makes `participants` throw, and `provider.accessThrows: personId[]` makes
+//   `access` throw for those persons.
 //   `provider.threadHref` (#1949, optional) adds the provider's `threadHref`: `{ throws: true }` throws, else it
 //   returns `returns`, in which a string's `{thread}` and `{scope}` are the thread and the scope id. `drain: true`
 //   (#1949) runs the dispatch jobs the steps queued with the real `foundation:dispatch-deliver` worker after the last
@@ -41,11 +44,13 @@ const provider = {
   async participants(ctx) {
     if (!ctx?.tenantId || !ctx?.organizationId || !ctx?.em) throw new Error('[probe] no trusted context')
     calls.participants += 1
+    if (settings.throwParticipants === true) throw new Error('[probe] participants unavailable')
     return settings.participants ?? []
   },
   async access(ctx, caller) {
     if (!ctx?.tenantId || !ctx?.organizationId || !ctx?.em) throw new Error('[probe] no trusted context')
     calls.access += 1
+    if ((settings.accessThrows ?? []).includes(caller.personId)) throw new Error('[probe] access unavailable')
     const post = (settings.posters ?? []).includes(caller.personId)
     return { read: post || (settings.readers ?? []).includes(caller.personId), post }
   },
