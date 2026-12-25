@@ -1180,6 +1180,7 @@
   "activities.club.section.more": "Widać pierwsze {shown} z {total} terminów. Wszystkie pokazuje lista terminów w panelu.",
   "activities.club.section.tileTitle": "Terminy sekcji",
   "activities.club.section.openCalendar": "Otwórz kalendarz sekcji",
+  "activities.club.section.countLinkHint": "Pokaż te terminy",
   "activities.club.session.assignSubstitute": "Wskaż zastępcę",
   "activities.club.session.changeCoach": "Zmień prowadzącego",
   "activities.club.session.changeCoach__instruction": "Zmień prowadzącego",

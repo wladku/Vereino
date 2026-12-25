@@ -1180,6 +1180,7 @@
   "activities.club.section.more": "Showing the first {shown} of {total} sessions. The sessions list in the panel shows them all.",
   "activities.club.section.tileTitle": "Section sessions",
   "activities.club.section.openCalendar": "Open the section calendar",
+  "activities.club.section.countLinkHint": "Show these sessions",
   "activities.club.session.assignSubstitute": "Assign substitute",
   "activities.club.session.changeCoach": "Change coach",
   "activities.club.session.changeCoach__instruction": "Change instructor",

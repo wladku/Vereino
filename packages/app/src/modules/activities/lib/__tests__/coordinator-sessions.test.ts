@@ -4,6 +4,7 @@ import {
   SECTION_LIST_PAGE_SIZE,
   SECTION_VIEWS,
   sectionCalendarHref,
+  sectionCountHref,
   sectionSessionsUrl,
   sectionViewOf,
   staffCalendarChoice,
@@ -59,6 +60,16 @@ describe('sectionCalendarHref', () => {
     expect(sectionCalendarHref('unassigned')).toBe('/club/calendar?as=coordinator&view=unassigned')
     expect(sectionCalendarHref('cancelled', 's-1')).toBe('/club/calendar?as=coordinator&view=cancelled&section=s-1')
     expect(sectionCalendarHref('all', null)).toBe('/club/calendar?as=coordinator')
+  })
+})
+
+describe('sectionCountHref', () => {
+  it('links a count above zero to its view and leaves zero or an unread count plain (#1945)', () => {
+    expect(sectionCountHref('unassigned', 2)).toBe('/club/calendar?as=coordinator&view=unassigned')
+    expect(sectionCountHref('unsettled', 1)).toBe('/club/calendar?as=coordinator&view=unsettled')
+    expect(sectionCountHref('reschedule', 0)).toBeNull()
+    expect(sectionCountHref('reschedule', undefined)).toBeNull()
+    expect(sectionCountHref('reschedule', null)).toBeNull()
   })
 })
 
