@@ -220,7 +220,8 @@ const sessionCancelledCommand = systemCommand({
   async run({ em, scope, parsed, now }) {
     const slots = await lockedOpenSlots(em, scope, now, { occurrenceId: parsed.occurrenceId })
     const ended = await endSlots(em, scope, slots, 'cancelled', 'cancelled', now)
-    return { counts: { cancelled: slots.length }, notices: ended.notices }
+    // #1948: a session settled as not held after its end tells no volunteer.
+    return { counts: { cancelled: slots.length }, notices: parsed.quiet === true ? [] : ended.notices }
   },
 })
 

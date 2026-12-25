@@ -14,7 +14,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { SwitchField } from '@open-mercato/ui/primitives/switch-field'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { BANK_FORMATS, STATEMENT_COLUMNS, type ColumnProfile } from '../../lib/bank-statement'
+import { BANK_FORMATS, STATEMENT_COLUMNS, type ColumnProfile } from '@vereino/core'
 import { errorMessage } from '../client-helpers'
 import { BANK_QUERY_KEY, importStatement, saveAutoRecord, useAutoRecord, type BankImportSummary } from './bank-client'
 

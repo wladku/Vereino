@@ -1,7 +1,7 @@
 // Bank statement reconciliation, phase 4 step 7 (payments spec API table → `payments.bank_imports.create`,
 // `/bank-transactions/{id}/confirm|assign|ignore|undo`; REQ-030, TEST-042; issue #113 E07-S06; B-29):
 //
-// - `payments.bank_imports.create` reads the statement (CSV with a column mapping, or MT940; `lib/bank-statement.ts`),
+// - `payments.bank_imports.create` reads the statement (CSV with a column mapping, or MT940; `parseStatement` of `@vereino/core`),
 //   stores the file in the private `attachments` partition and, in the same transaction, stores every fresh incoming
 //   transfer with its match (`lib/bank-matching.ts`). A confident match is recorded at once — `transfer` payments of
 //   the payer's charges, oldest first — when the club's "Automatically record confident matches" is on. Debits and
@@ -41,12 +41,7 @@ import {
   bankTransactionAssignSchema,
   bankTransactionIgnoreSchema,
 } from '../data/validators'
-import {
-  REQUIRED_STATEMENT_COLUMNS,
-  parseStatement,
-  type StatementEntry,
-  type StatementProblem,
-} from '../lib/bank-statement'
+import { REQUIRED_STATEMENT_COLUMNS, parseStatement, type StatementEntry, type StatementProblem } from '@vereino/core'
 import {
   actionAllowed,
   afterAllocation,

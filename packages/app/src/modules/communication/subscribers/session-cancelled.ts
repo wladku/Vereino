@@ -5,7 +5,8 @@
 // so a replayed or concurrently delivered event adds nothing, while a later cancellation of the reopened session adds a
 // message and one more e-mail. Runs the command under the `system_job` source of the event's organization. The event's
 // canceller and acting role (#139) are passed on: the message names them, and a coach's cancellation also e-mails the
-// section's coordinators.
+// section's coordinators. A session settled as not held after its end (`afterEnd`, #1948) gets neither the message nor
+// the e-mail: nobody is told that a session which has already ended "will not take place".
 import { z } from 'zod'
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -25,13 +26,14 @@ const payloadSchema = z.object({
   actorPersonId: z.uuid().nullable().optional(),
   actingRole: z.string().min(1).max(40).nullable().optional(),
   updatedAt: z.string().min(1).optional(),
+  afterEnd: z.boolean().optional(),
 })
 
 type SubscriberContext = { tenantId?: string | null; organizationId?: string | null }
 
 export default async function handle(payload: unknown, ctx: SubscriberContext): Promise<void> {
   const parsed = payloadSchema.safeParse(payload)
-  if (!parsed.success) return
+  if (!parsed.success || parsed.data.afterEnd === true) return
   // The emitter's trusted scope wins over the payload's (the payload only repeats it).
   const scope = {
     tenantId: ctx.tenantId ?? parsed.data.tenantId,

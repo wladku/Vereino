@@ -613,15 +613,16 @@ export async function cancelSession(
   reason: string,
   errorMessage: string,
   lockToken: string,
-): Promise<number> {
+): Promise<{ notified: number; afterEnd: boolean }> {
   const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(lockToken), () =>
-    apiCallOrThrow<{ notified?: number }>(
+    apiCallOrThrow<{ notified?: number; afterEnd?: boolean }>(
       `/api/activities/occurrences/${encodeURIComponent(id)}/cancel`,
       { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason }) },
       { errorMessage },
     ),
   )
-  return call.result?.notified ?? 0
+  // #1948: the server decides, by the session's end, whether this settled a session as not held.
+  return { notified: call.result?.notified ?? 0, afterEnd: call.result?.afterEnd === true }
 }
 
 /**

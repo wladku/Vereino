@@ -87,6 +87,8 @@ export const sessionEventSchema = z
     kinds: z.array(z.string()).optional(),
     version: z.string().optional(),
     now: z.string().optional(),
+    /** #1948: the session was settled as not held after its end, so its slots end without a notice. */
+    quiet: z.boolean().optional(),
   })
   .loose()
 

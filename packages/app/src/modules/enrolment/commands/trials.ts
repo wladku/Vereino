@@ -285,8 +285,11 @@ const trialSessionCancelledCommand: CommandHandler<Record<string, unknown>, Tria
       }
       await em.flush()
       const names = await sectionNames(ctx.container, scope, [...new Set(rows.map((row) => row.sectionId))], em)
-      for (const row of rows) {
-        dispatchIds.push(await enqueueTrialCancelled(ctx, em, scope, row, session, 'cancelled', names))
+      // #1948: a session settled as not held after its end sends the applicant no "will not take place" e-mail.
+      if (authorized.parsed.quiet !== true) {
+        for (const row of rows) {
+          dispatchIds.push(await enqueueTrialCancelled(ctx, em, scope, row, session, 'cancelled', names))
+        }
       }
       return { scope, moved: rows }
     })

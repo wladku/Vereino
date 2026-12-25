@@ -19,7 +19,9 @@
 // Coach substitutions spec phase 2 (#1582; REQ-CS05, REQ-CS06, J-CS03): a closed session names who closed it and when,
 // and the section's coordinator or the club administrator corrects its coach ("Correct coach", a bottom sheet with a
 // required reason) while its month is the club's current or previous one (`mayCorrectCoach`). The history shows each
-// entry's reason, as the panel's record does (#1607).
+// entry's reason, as the panel's record does (#1607). A planned session whose end has passed is settled as not held
+// (#1948): "The session did not take place", with its own hint and confirmation and without a notice; the server
+// decides by the session's end whether anyone is told.
 import * as React from 'react'
 import Link from 'next/link'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
@@ -29,7 +31,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { CANCEL_REASON_LIMITS, cancelReasonProblem, needsCoach } from '../../lib/activities-rules'
+import { CANCEL_REASON_LIMITS, cancelReasonProblem, cancelledAfterEnd, needsCoach } from '../../lib/activities-rules'
 import { errorCodeOf } from '@vereino/core'
 import { ScoreForm } from '../ScoreForm'
 import { showsResults } from '../../lib/competition-results'
@@ -99,8 +101,16 @@ function HistoryLine({ entry, timeZone }: { entry: SubstitutionHistoryEntry; tim
   )
 }
 
-/** The session a cancellation targets: its id and the version the page showed (the lock token). */
-export type CancellableSession = { id: string; updatedAt: string }
+/**
+ * The session a cancellation targets: its id, the version the page showed (the lock token) and its end, which picks
+ * the wording of a session that has already ended (#1948).
+ */
+export type CancellableSession = { id: string; updatedAt: string; endAt?: string | null }
+
+/** Whether the session has ended now, so cancelling it records that it did not take place (#1948). */
+export function hasEnded(occurrence: { endAt?: string | null }): boolean {
+  return occurrence.endAt ? cancelledAfterEnd(occurrence.endAt, new Date()) : false
+}
 
 export function CancelSessionDialog({
   occurrence,
@@ -119,6 +129,7 @@ export function CancelSessionDialog({
   const [reason, setReason] = React.useState('')
   const [pending, setPending] = React.useState(false)
   const [problem, setProblem] = React.useState<string | null>(null)
+  const ended = hasEnded(occurrence)
 
   const submit = async () => {
     const invalid = cancelReasonProblem(reason)
@@ -129,14 +140,14 @@ export function CancelSessionDialog({
     setPending(true)
     setProblem(null)
     try {
-      const notified = await cancelSession(
+      const { notified, afterEnd } = await cancelSession(
         occurrence.id,
         reason.trim(),
         t('activities.occurrences.errors.cancel'),
         occurrence.updatedAt,
       )
       close(false)
-      await onDone(t('activities.club.cancel.done', { count: notified }))
+      await onDone(afterEnd ? t('activities.club.notHeld.done') : t('activities.club.cancel.done', { count: notified }))
     } catch (error: unknown) {
       if (surfaceRecordConflict(error, t, { onRefresh: () => void onDone('') })) {
         close(false)
@@ -165,8 +176,12 @@ export function CancelSessionDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent closeAriaLabel={t('activities.common.close')}>
         <DialogHeader>
-          <DialogTitle>{t('activities.occurrences.cancel.title')}</DialogTitle>
-          <DialogDescription>{t('activities.club.cancel.warning')}</DialogDescription>
+          <DialogTitle>
+            {t(ended ? 'activities.club.notHeld.title' : 'activities.occurrences.cancel.title')}
+          </DialogTitle>
+          <DialogDescription>
+            {t(ended ? 'activities.club.notHeld.warning' : 'activities.club.cancel.warning')}
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <Label htmlFor={reasonId}>{t('activities.occurrences.cancel.reason')}</Label>
@@ -219,7 +234,7 @@ export function CancelSessionDialog({
               void submit()
             }}
           >
-            {t('activities.occurrences.cancel.confirm')}
+            {t(ended ? 'activities.club.notHeld.confirm' : 'activities.occurrences.cancel.confirm')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -254,6 +269,7 @@ export function CoachSessionBlock({
   const [correcting, setCorrecting] = React.useState(false)
   const { occurrence } = entry
   const cancellable = occurrence.status === 'planned' && entry.mayCancel !== false
+  const ended = hasEnded(occurrence)
   const history = entry.substitutions ?? []
   const fullWidth = 'min-h-11 w-full'
   const assignable = entry.mayAssign === true && occurrence.status === 'planned'
@@ -388,18 +404,19 @@ export function CoachSessionBlock({
             variant="outline"
             className={fullWidth}
             data-testid="club-session-cancel"
+            data-after-end={ended ? 'true' : undefined}
             aria-describedby="club-session-cancel-hint"
             onClick={() => {
               setCancelling(true)
             }}
           >
-            {t('activities.club.session.cancel')}
+            {t(ended ? 'activities.club.session.notHeld' : 'activities.club.session.cancel')}
           </Button>
         ) : null}
       </div>
       {cancellable ? (
         <p id="club-session-cancel-hint" className="text-muted-foreground text-xs">
-          {t('activities.club.session.cancelHint')}
+          {t(ended ? 'activities.club.session.notHeldHint' : 'activities.club.session.cancelHint')}
         </p>
       ) : null}
       {/* M-O3: the squad of a match, sparring or tournament with the medical chips; a warning, never a block. */}

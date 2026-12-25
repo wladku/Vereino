@@ -37,7 +37,7 @@ import {
   EXTERNAL_COLLECTION_METHODS,
 } from '../lib/external-collections'
 import { CASH_HANDOVER_STATUSES, MAX_HANDOVER_PAYMENTS, MAX_REJECTION_REASON } from '../lib/cash-handovers'
-import { BANK_FORMATS } from '../lib/bank-statement'
+import { BANK_FORMATS } from '@vereino/core'
 import { BANK_SKIP_REASONS, BANK_TRANSACTION_STATUSES, MAX_SKIP_NOTE_LENGTH } from '../lib/bank-matching'
 import {
   CAMPAIGN_ACTIONS,
