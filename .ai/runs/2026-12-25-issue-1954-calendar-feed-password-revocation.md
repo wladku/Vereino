@@ -42,4 +42,17 @@
 - `yarn generate` — ok; `yarn typecheck` — exit 0.
 - `typecheck:qa`, `glossary:check`, `qa-texts:check`, `di-commands:check`, `spec-changelogs:check`, `contracts:check`,
   `lessons:check` — 0 problems.
-- Integration and `yarn verify`: see below.
+- `yarn test:integration:vereino --filter TEST-CF12` — `1 passed (3.4m)` (first run).
+- `yarn test:integration:vereino --filter TEST-CF09` — `3 passed (4.9m)` (new note assertion in pl and en).
+- `yarn test:integration:vereino --filter ISSUE-876` — `1 passed (3.1m)` (new note assertion in both locales).
+- `yarn guard` — no blocking findings.
+- `yarn verify` — first run: generate … lint passed, then `format:check` failed verbatim:
+  `format:check: packages/app/.ai/qa/tests/people/ISSUE-876-member-password-page.spec.ts is not formatted (run yarn format)`.
+  Fixed with `yarn format` (one line wrapped, committed separately), then `yarn verify --from format:check` —
+  `[verify] all 21 step(s) passed`.
+
+## Open problems / next steps
+
+- "Sign out everywhere" does not exist; when it is built it must revoke feeds (REQ-CF09). The issue's related ask (one
+  revocation rule for every long-lived personal link: push subscriptions, rental and order links) stays open in the
+  security report.
