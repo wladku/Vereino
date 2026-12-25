@@ -2,10 +2,11 @@
 // the caller's own account. The account comes only from the session user's own row (DD-GA03); for each club of it the
 // modules' optional contributors `account_links.allClubs.<module>` run once, in that club's trusted scope, as that
 // club's own user, in a request container of their own — so a club's part is computed with that club's grants and
-// features (a guardian who lost the role in a club sees nothing of it there), and nothing cached for one club reaches
-// another. A club whose contributor fails is answered as `unavailable`; the other clubs still answer. So is a club
+// features, read as they are now (a guardian who lost the role in a club sees nothing of it there), and nothing cached
+// for one club reaches another. A club whose contributor fails is answered as `unavailable`; the other clubs still answer. So is a club
 // restricted by its lapsed pilot when the club's own user holds no `club_admin` there (#1262): nothing of it is read. Answers carry
 // each club's display data and the caller's own items only; `account_id` never leaves.
+import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -20,6 +21,7 @@ import {
   allClubsContributorToken,
   calendarEntryOf,
   checkedList,
+  holdsCurrentGrant,
   mergeAgenda,
   type AllClubsAction,
   type AllClubsCalendarEntry,
@@ -89,8 +91,15 @@ async function subjectOf(row: MembershipRow, now: Date): Promise<AllClubsSubject
     scope,
     userId: row.userId,
     now,
+    // The current grants of this club's user, never a cached answer (BR-GA9, `holdsCurrentGrant`).
     holds: (features) =>
-      container.resolve<RbacService>('rbacService').userHasAllFeatures(row.userId, [...features], scope),
+      holdsCurrentGrant(
+        container.resolve<RbacService>('rbacService'),
+        container.resolve<EntityManager>('em').fork(),
+        row.userId,
+        features,
+        scope,
+      ),
   }
 }
 
