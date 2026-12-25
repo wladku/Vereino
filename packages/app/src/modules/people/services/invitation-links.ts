@@ -82,9 +82,11 @@ export async function issueInvitationLink(
 }
 
 /**
- * What a guardian's account reaches on `today`, for the share scope (IL-D03): the active wards read from the
- * guardian's active guardianships, each with its live participant groups (none when the ward is in no group, or when
- * `groups` is not enabled), the guardian's own live participant groups, and whether the guardian holds a staff role.
+ * What a guardian's account reaches from `today` on, for the share scope (IL-D03): the active wards read from the
+ * guardian's guardianships not ended by `today` (current or starting later), each with the live participant groups of
+ * its memberships not ended by `today` (none when the ward is in no group, or when `groups` is not enabled), the
+ * guardian's own such groups, and whether the guardian holds a staff role (`hasStaffRole`, by the same rule). The
+ * account reaches what starts later too, so it counts for the share scope from the start.
  */
 export async function shareSubjectOf(
   container: AwilixContainer,
@@ -99,7 +101,6 @@ export async function shareSubjectOf(
       ...scope,
       guardianPersonId,
       deletedAt: null,
-      validFrom: { $lte: today },
       $or: [{ validTo: null }, { validTo: { $gte: today } }],
     },
     { fields: ['id', 'wardPersonId'] },
@@ -116,7 +117,12 @@ export async function shareSubjectOf(
   const wardIds = wardPersons.filter((ward) => personActive(ward, today)).map((ward) => ward.id)
   const contribution = membershipContribution(container)
   const rows = contribution
-    ? await contribution.participantGroups(em, scope, { personIds: [...wardIds, guardianPersonId] }, today)
+    ? await contribution.participantGroups(
+        em,
+        scope,
+        { personIds: [...wardIds, guardianPersonId], includeLater: true },
+        today,
+      )
     : []
   const groupsOf = (personId: string): WardGroup[] =>
     rows.filter((row) => row.personId === personId).map((row) => ({ groupId: row.groupId, sectionId: row.sectionId }))

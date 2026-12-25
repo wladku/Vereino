@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { familyFor } from '../_fixtures/attendance'
+import { idsOf, previewBulk } from '../_fixtures/bulk-invitations'
 import { assignRole, birthDateTurning, calendarDate, createClub, createPerson } from '../_fixtures/club'
 import { addMembership } from '../_fixtures/groups'
 import { invitedGuardianOf, pendingFamilies, takeLink } from '../_fixtures/invitation-links'
-import { createGuardianship } from '../_fixtures/people'
+import { createGuardianship, endGuardianship, getGuardianship } from '../_fixtures/people'
 
 // Personal invitation link spec phase 2 (#868; REQ-IL02, IL-D03, IL-D04; IL-AC-03): TEST-IL03 — who may not take a
 // family's link. The pool instructor and the pool coordinator do not see a guardian whose only child plays in Żaki
@@ -130,6 +131,127 @@ test('TEST-IL03 staff outside the child’s group, members and other clubs canno
     expect(active.body?.code).toBe('invitation_not_pending')
   } finally {
     await other.cleanup()
+    await club.cleanup()
+  }
+})
+
+// The share scope counts what an account reaches from today on: a guardianship or a participant membership that starts
+// later counts like a current one (as a staff role does), an ended one does not. Every guardian below is invited and
+// guards the Żaki child; the coach and the coordinator of Żaki's section take a link (and see the guardian in the
+// coordinator's bulk plan) only when everything counted lies in Żaki.
+test('TEST-IL03 guardianships and memberships that start later count for the share scope, ended ones do not', async ({
+  request,
+}) => {
+  const club = await createClub(request, 'test-il03-later')
+  try {
+    const family = await familyFor(request, club)
+    const admin = club.adminToken
+    const later = calendarDate(10)
+    const since = calendarDate(-60)
+    const ended = calendarDate(-10)
+    const child = async (
+      firstName: string,
+      memberships: { groupId: string; validFrom: string; validTo?: string }[],
+    ) => {
+      const personId = await createPerson(request, admin, {
+        firstName,
+        lastName: 'Później',
+        birthDate: birthDateTurning(9),
+      })
+      for (const membership of memberships) {
+        await addMembership(request, admin, { ...membership, personId, role: 'participant' })
+      }
+      return personId
+    }
+    const guardianOf = async (
+      firstName: string,
+      extra?: { wardPersonId: string; validFrom: string; endedOn?: string },
+    ) => {
+      const guardian = await invitedGuardianOf(request, club, family.other.child.personId, {
+        firstName,
+        lastName: 'Później',
+      })
+      if (extra) {
+        const id = await createGuardianship(request, admin, {
+          guardianPersonId: guardian.personId,
+          wardPersonId: extra.wardPersonId,
+          isPrimaryPayer: false,
+          consents: { regulations: true },
+          validFrom: extra.validFrom,
+        })
+        if (extra.endedOn) {
+          const link = await getGuardianship(request, admin, id)
+          const end = await endGuardianship(request, admin, id, link.body?.updatedAt, extra.endedOn)
+          expect(end.status, JSON.stringify(end.body)).toBe(200)
+        }
+      }
+      return guardian
+    }
+
+    const poolChild = await child('Piotr', [{ groupId: family.poolGroup, validFrom: since }])
+    const zakiChild = await child('Kamil', [{ groupId: family.zaki, validFrom: since }])
+    const zakiThenPool = await child('Lena', [
+      { groupId: family.zaki, validFrom: since },
+      { groupId: family.poolGroup, validFrom: later },
+    ])
+    const zakiLater = await child('Maja', [{ groupId: family.zaki, validFrom: later }])
+    const poolEnded = await child('Natan', [
+      { groupId: family.zaki, validFrom: since },
+      { groupId: family.poolGroup, validFrom: since, validTo: ended },
+    ])
+
+    const outside = [
+      // A guardianship that starts later, of a child in the pool group.
+      await guardianOf('Adam', { wardPersonId: poolChild, validFrom: later }),
+      // A guardianship of a Żaki child who joins the pool group later.
+      await guardianOf('Beata', { wardPersonId: zakiThenPool, validFrom: since }),
+      // The guardian's own participant membership that starts later.
+      await (async () => {
+        const guardian = await guardianOf('Cezary')
+        await addMembership(request, admin, {
+          groupId: family.zaki,
+          personId: guardian.personId,
+          role: 'participant',
+          validFrom: later,
+        })
+        return guardian
+      })(),
+    ]
+    const inside = [
+      // A guardianship that starts later, of a Żaki child.
+      await guardianOf('Dorota', { wardPersonId: zakiChild, validFrom: later }),
+      // A guardianship of a child whose only membership, in Żaki, starts later.
+      await guardianOf('Edyta', { wardPersonId: zakiLater, validFrom: since }),
+      // An ended guardianship of a child in the pool group.
+      await guardianOf('Feliks', { wardPersonId: poolChild, validFrom: since, endedOn: ended }),
+      // A guardianship of a Żaki child whose pool membership has ended.
+      await guardianOf('Grażyna', { wardPersonId: poolEnded, validFrom: since }),
+    ]
+
+    const plan = await previewBulk(request, family.academyCoordinator.token)
+    expect(plan.status, JSON.stringify(plan.body)).toBe(200)
+    const invited = idsOf(plan.body?.items?.invited)
+    for (const staff of [family.coach, family.academyCoordinator]) {
+      const list = await pendingFamilies(request, staff.token)
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      for (const target of outside) {
+        expect(list.body?.items?.some((item) => item.personId === target.personId)).toBe(false)
+        const refused = await takeLink(request, staff.token, target.personId)
+        expect(refused.status, `${target.firstName} ${JSON.stringify(refused.body)}`).toBe(404)
+      }
+      for (const target of inside) {
+        expect(list.body?.items?.some((item) => item.personId === target.personId)).toBe(true)
+        const taken = await takeLink(request, staff.token, target.personId)
+        expect(taken.status, `${target.firstName} ${JSON.stringify(taken.body)}`).toBe(200)
+      }
+    }
+    for (const target of outside) {
+      expect(invited).not.toContain(target.personId)
+      const allowed = await takeLink(request, admin, target.personId)
+      expect(allowed.status, `${target.firstName} ${JSON.stringify(allowed.body)}`).toBe(200)
+    }
+    for (const target of inside) expect(invited).toContain(target.personId)
+  } finally {
     await club.cleanup()
   }
 })
