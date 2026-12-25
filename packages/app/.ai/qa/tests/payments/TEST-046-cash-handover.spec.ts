@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { getAuthToken } from '../_fixtures/auth'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
@@ -34,6 +34,19 @@ type Handover = CodedBody & { number?: string; amount?: number; paymentIds?: str
 type Held = CodedBody & { cash?: { total: number; paymentCount: number } }
 
 const RG = /^RG\/\d{4}\/\d{2}\/\d{3}$/
+
+// #1982: at 375 px nothing of B-33 may need a sideways scroll, not even inside a table's own scroll region (which
+// `expectNoPageOverflow` does not see): the element's box lies inside the viewport.
+async function expectInsideViewport(page: Page, testId: string): Promise<void> {
+  const width = page.viewportSize()?.width ?? 0
+  for (const element of await page.getByTestId(testId).all()) {
+    await expect(element).toBeVisible()
+    const box = await element.boundingBox()
+    expect(box, testId).not.toBeNull()
+    expect(box?.x ?? -1, testId).toBeGreaterThanOrEqual(0)
+    expect((box?.x ?? 0) + (box?.width ?? 0), testId).toBeLessThanOrEqual(width)
+  }
+}
 
 function custody(request: APIRequestContext, token: string) {
   return call<Custody>(request, 'GET', '/api/payments/cash-custody', token)
@@ -161,8 +174,24 @@ test('TEST-046 B-33: cash held by a coach, a numbered handover, 409 on a settled
     page.setDefaultTimeout(30_000)
     const adminPassword = await signInBrowser(page, request, club, club.adminUserId, club.tenant.email)
     club.adminToken = await getAuthToken(request, club.tenant.email, adminPassword)
-    await page.setViewportSize({ width: 1280, height: 800 })
+    // On a phone (#1982) one card per collector: the name, the receipts, the oldest day, the total and "Accept
+    // handover" all inside the 375 px viewport, and the grand total too.
+    await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/backend/payments/cash-custody')
+    await expect(page.getByTestId('custody-card')).toHaveCount(1)
+    await expect(page.getByTestId('custody-person')).toHaveText('Rafał Trener')
+    for (const testId of [
+      'custody-person',
+      'custody-receipts',
+      'custody-total',
+      'custody-accept',
+      'custody-grand-total',
+    ])
+      await expectInsideViewport(page, testId)
+    await expectNoPageOverflow(page, 375)
+    // From `md` the table again.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(page.getByTestId('custody-card')).toHaveCount(0)
     await expect(page.getByTestId('custody-person')).toHaveText('Rafał Trener')
     for (const receipt of receipts) await expect(page.getByTestId('custody-receipts')).toContainText(receipt)
     await page.getByTestId('custody-accept').click()
@@ -218,6 +247,9 @@ test('TEST-046 B-33: cash held by a coach, a numbered handover, 409 on a settled
     )
     expect(violations).toEqual({})
     await expectNoPageOverflow(page)
+    // The handover history keeps its number, state, collector and amount on screen at 375 px (#1982).
+    await page.setViewportSize({ width: 375, height: 812 })
+    for (const testId of ['handover-number', 'handover-status']) await expectInsideViewport(page, testId)
   } finally {
     await club.cleanup()
   }

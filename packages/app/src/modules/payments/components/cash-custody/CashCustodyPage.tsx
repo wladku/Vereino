@@ -16,7 +16,7 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { TableLoadError } from '@vereino/ui'
 import { formatMoney, personName, type TableColumns, type Translate } from '../client-helpers'
 import { usePeopleRecordAccess } from '../useRecordLinks'
-import { StatusTag } from '@vereino/ui'
+import { StatusTag, useWideCalendar } from '@vereino/ui'
 import { AcceptHandoverDialog, formatDay } from './AcceptHandoverDialog'
 import { PendingHandovers } from './PendingHandovers'
 import {
@@ -27,6 +27,27 @@ import {
   type CustodyCollector,
   type HandoverRow,
 } from './cash-custody-client'
+
+function ReceiptList({ collector, t, locale }: { collector: CustodyCollector; t: Translate; locale: string }) {
+  return (
+    <ul className="flex min-w-0 flex-col gap-0.5 text-sm break-words" data-testid="custody-receipts">
+      {collector.payments.map((payment) => (
+        <li key={payment.paymentId}>
+          <span className="font-medium">{payment.receiptNumber}</span>
+          {' · '}
+          <span className="tabular-nums">{formatMoney(payment.amount, locale)}</span>
+          {payment.payer ? <span className="text-muted-foreground"> · {personName(payment.payer)}</span> : null}
+          {payment.pendingHandoverId ? (
+            <span className="text-muted-foreground" data-testid="custody-receipt-pending">
+              {' · '}
+              {t('payments.cashCustody.inPendingHandover')}
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function custodyColumns(
   t: Translate,
@@ -50,24 +71,7 @@ function custodyColumns(
       header: t('payments.cashCustody.columns.payments'),
       enableSorting: false,
       meta: { priority: 2 },
-      cell: ({ row }) => (
-        <ul className="flex flex-col gap-0.5 text-sm" data-testid="custody-receipts">
-          {row.original.payments.map((payment) => (
-            <li key={payment.paymentId}>
-              <span className="font-medium">{payment.receiptNumber}</span>
-              {' · '}
-              <span className="tabular-nums">{formatMoney(payment.amount, locale)}</span>
-              {payment.payer ? <span className="text-muted-foreground"> · {personName(payment.payer)}</span> : null}
-              {payment.pendingHandoverId ? (
-                <span className="text-muted-foreground" data-testid="custody-receipt-pending">
-                  {' · '}
-                  {t('payments.cashCustody.inPendingHandover')}
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ),
+      cell: ({ row }) => <ReceiptList collector={row.original} t={t} locale={locale} />,
     },
     {
       accessorKey: 'oldestPaidOn',
@@ -106,6 +110,65 @@ function custodyColumns(
       ),
     },
   ]
+}
+
+// Below `md` one card per collector instead of the table (#1982; pattern `facilities/components/PhoneCards.tsx`, #1309):
+// the five table columns did not fit 375 px, so "Accept handover" sat off-screen behind a sideways scroll. The card
+// shows the same name, receipts, oldest day and total, with the same test ids, and the action as a full-width button.
+function CustodyCards({
+  items,
+  t,
+  locale,
+  onAccept,
+}: {
+  items: CustodyCollector[]
+  t: Translate
+  locale: string
+  onAccept: (row: CustodyCollector) => void
+}) {
+  return (
+    <ul className="flex flex-col gap-3" aria-label={t('payments.cashCustody.title')} data-testid="custody-cards">
+      {items.map((collector) => (
+        <li
+          key={collector.collectorPersonId}
+          className="border-border bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-4 break-words"
+          data-testid="custody-card"
+        >
+          <span className="text-base font-medium" data-testid="custody-person">
+            {personName(collector.collector) || t('payments.cashCustody.unknownPerson')}
+          </span>
+          <dl className="grid grid-cols-1 gap-2 text-sm">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-muted-foreground text-xs">{t('payments.cashCustody.columns.payments')}</dt>
+              <dd className="min-w-0">
+                <ReceiptList collector={collector} t={t} locale={locale} />
+              </dd>
+            </div>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-muted-foreground text-xs">{t('payments.cashCustody.columns.oldest')}</dt>
+              <dd>{formatDay(collector.oldestPaidOn, locale)}</dd>
+            </div>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-muted-foreground text-xs">{t('payments.cashCustody.columns.total')}</dt>
+              <dd className="font-medium tabular-nums" data-testid="custody-total">
+                {formatMoney(collector.total, locale)}
+              </dd>
+            </div>
+          </dl>
+          <Button
+            type="button"
+            className="min-h-11 w-full"
+            data-testid="custody-accept"
+            onClick={() => {
+              onAccept(collector)
+            }}
+          >
+            {t('payments.cashCustody.accept.action')}
+          </Button>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 const STATUS_TONES = {
@@ -232,6 +295,8 @@ export function CashCustodyPage() {
   const [page, setPage] = React.useState(1)
   const handovers = useHandovers(page)
   const [accepting, setAccepting] = React.useState<CustodyCollector | null>(null)
+  // One layout in the DOM at a time (`md`, as the calendar's switch), so every test id stays unique.
+  const wide = useWideCalendar()
   const columns = React.useMemo(() => custodyColumns(t, locale, setAccepting), [t, locale])
   const linkPersons = usePeopleRecordAccess()
   const history = React.useMemo(() => historyColumns(t, locale, linkPersons), [t, locale, linkPersons])
@@ -247,6 +312,21 @@ export function CashCustodyPage() {
           <EmptyList title={t('payments.cashCustody.title')} level={1} testId="custody-empty">
             {t('payments.cashCustody.empty')}
           </EmptyList>
+        ) : !wide ? (
+          <div className="flex flex-col gap-3 px-1 sm:px-2" aria-busy={custody.isLoading}>
+            <h1 className="text-xl font-semibold">{t('payments.cashCustody.title')}</h1>
+            {custody.error ? (
+              <TableLoadError
+                message={t('payments.cashCustody.errors.load')}
+                retryLabel={t('payments.common.retry')}
+                onRetry={() => void custody.refetch()}
+              />
+            ) : null}
+            {custody.isLoading ? <p className="text-muted-foreground text-sm">{t('payments.cash.loading')}</p> : null}
+            {custody.data ? (
+              <CustodyCards items={custody.data.items} t={t} locale={locale} onAccept={setAccepting} />
+            ) : null}
+          </div>
         ) : (
           <DataTable<CustodyCollector>
             title={t('payments.cashCustody.title')}
@@ -266,7 +346,7 @@ export function CashCustodyPage() {
           />
         )}
         {custody.data && custody.data.items.length > 0 ? (
-          <p className="mt-2 text-sm" data-testid="custody-grand-total">
+          <p className="mt-2 px-1 text-sm break-words sm:px-2" data-testid="custody-grand-total">
             {t('payments.cashCustody.grandTotal', { total: formatMoney(custody.data.total, locale) })}
           </p>
         ) : null}
