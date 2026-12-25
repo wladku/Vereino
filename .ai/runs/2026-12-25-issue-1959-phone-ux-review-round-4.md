@@ -126,7 +126,10 @@ Seen and not filed:
 - `yarn test:integration:vereino --filter ISSUE-1959` (exploratory spec, build included): `1 passed (9.5m)`.
 - Screenshots, `problems.json`, `notes.json`, `seed.json` and a copy of the spec are in the run's cezar artifacts
   (`review/`); the filed ones are on the evidence branch `qa-evidence-issue-1959`.
-- `yarn verify` and `yarn guard` on this branch: see the PR.
+- `yarn verify` on this branch: `generate` passed, then `typecheck` was stopped with exit 143 after 53 s and no type
+  error printed (SIGTERM, other runs were building on the server); `yarn verify --from typecheck` → `all 27 step(s)
+  passed`.
+- `yarn guard`: `No blocking findings.`
 
 ## Open problems / next steps
 
