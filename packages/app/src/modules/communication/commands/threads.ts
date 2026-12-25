@@ -105,6 +105,7 @@ import {
 import {
   resolveThreadScope,
   threadScopeAccess,
+  threadScopeHref,
   threadScopeParticipants,
   threadScopeSection,
   type ThreadScopeContext,
@@ -199,6 +200,19 @@ async function requireScopeAccess(
   const access = await threadScopeAccess(provider, scopeCtx, { scopeId, userId: ctx.auth?.sub ?? null, personId })
   if (!access[need]) return foundationErrors.throw('scope_denied')
   return { ...scopeCtx, scopeId }
+}
+
+/**
+ * The `link` param of a module scope's notice (#1949): the provider's own link of the thread when it gives a valid one,
+ * else nothing, so the notice keeps the member thread link.
+ */
+function scopeLinkParam(
+  provider: ThreadScopeProvider,
+  threadId: string,
+  scopeId: string | null | undefined,
+): { link?: string } {
+  const link = scopeId ? threadScopeHref(provider, threadId, scopeId) : null
+  return link ? { link } : {}
 }
 
 /**
@@ -430,7 +444,12 @@ const createInScopeCommand: CommandHandler<Record<string, unknown>, ThreadComman
         em,
         {
           template: 'communication.announcement',
-          params: { threadId, subject: parsed.subject, body: parsed.body },
+          params: {
+            threadId,
+            subject: parsed.subject,
+            body: parsed.body,
+            ...scopeLinkParam(provider, threadId, parsed.scope.id),
+          },
           recipients,
           source: { module: 'communication', type: 'communication:thread_message', id: messageId },
           idempotencyKey: `communication:thread:${messageId}`,
@@ -751,7 +770,12 @@ const replyCommand: CommandHandler<Record<string, unknown>, ThreadCommandResult>
         em,
         {
           template: 'communication.reply',
-          params: { threadId: thread.id, subject: thread.subject, body: authorized.parsed.body },
+          params: {
+            threadId: thread.id,
+            subject: thread.subject,
+            body: authorized.parsed.body,
+            ...(provider ? scopeLinkParam(provider, thread.id, thread.scopeId) : {}),
+          },
           recipients,
           source: { module: 'communication', type: 'communication:thread_message', id: messageId },
           idempotencyKey: `communication:thread:${messageId}`,

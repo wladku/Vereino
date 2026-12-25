@@ -3,14 +3,19 @@
 import { describe, expect, it } from '@jest/globals'
 import { THREAD_SCOPE_TYPES } from '../thread-rules'
 import {
+  THREAD_HREF_MAX,
   THREAD_SCOPE_TOKEN_PREFIX,
   isBuiltInThreadScope,
+  isSameOriginPath,
+  messageEmailLink,
+  messageInAppLink,
   isModuleThreadScopeType,
   joiningParticipantRow,
   normalizeSectionSnapshot,
   normalizeThreadScopeAccess,
   normalizeThreadScopeParticipants,
   participantsAmong,
+  providerThreadHref,
   scopeParticipantRows,
   threadScopeProviderProblem,
   threadScopeToken,
@@ -175,5 +180,100 @@ describe('scopeParticipantRows', () => {
 describe('joiningParticipantRow', () => {
   it('joins a caller the provider does not name as a member', () => {
     expect(joiningParticipantRow(A)).toEqual({ personId: A, reasons: ['direct'] })
+  })
+})
+
+describe('isSameOriginPath (#1949)', () => {
+  it('accepts a path with one leading slash', () => {
+    expect(isSameOriginPath('/')).toBe(true)
+    expect(isSameOriginPath('/club/teams/abc?tab=chat#m-1')).toBe(true)
+    expect(isSameOriginPath(`/${'a'.repeat(THREAD_HREF_MAX - 1)}`)).toBe(true)
+  })
+
+  it('refuses another origin, a scheme, whitespace, a backslash, a control character or an overlong path', () => {
+    for (const value of [
+      '//evil.example/x',
+      '/\\evil.example',
+      'https://evil.example/x',
+      'javascript:alert(1)',
+      'club/teams',
+      '',
+      '/a b',
+      '/a\nb',
+      '/a\\b',
+      '/a\u0000b',
+      '/a\u007fb',
+      `/${'a'.repeat(THREAD_HREF_MAX)}`,
+    ]) {
+      expect(isSameOriginPath(value)).toBe(false)
+    }
+    expect(isSameOriginPath(null)).toBe(false)
+    expect(isSameOriginPath(42)).toBe(false)
+  })
+})
+
+describe('providerThreadHref (#1949)', () => {
+  const THREAD = A
+  const SCOPE = B
+
+  it('takes the provider link and passes the thread and the scope', () => {
+    const calls: unknown[][] = []
+    const provider = {
+      threadHref: (threadId: string, scopeId: string) => {
+        calls.push([threadId, scopeId])
+        return `/club/teams/${scopeId}/chat/${threadId}`
+      },
+    }
+    expect(providerThreadHref(provider, THREAD, SCOPE)).toEqual({
+      href: `/club/teams/${SCOPE}/chat/${THREAD}`,
+      problem: null,
+    })
+    expect(calls).toEqual([[THREAD, SCOPE]])
+  })
+
+  it('gives no link and no problem when the provider has none or returns none', () => {
+    expect(providerThreadHref({}, THREAD, SCOPE)).toEqual({ href: null, problem: null })
+    expect(providerThreadHref({ threadHref: null }, THREAD, SCOPE)).toEqual({ href: null, problem: null })
+    expect(providerThreadHref({ threadHref: '/not-a-function' }, THREAD, SCOPE)).toEqual({ href: null, problem: null })
+    expect(providerThreadHref({ threadHref: () => null }, THREAD, SCOPE)).toEqual({ href: null, problem: null })
+    expect(providerThreadHref({ threadHref: () => undefined }, THREAD, SCOPE)).toEqual({ href: null, problem: null })
+  })
+
+  it('drops a link that is not a same-origin path', () => {
+    for (const value of ['//evil.example', 'https://evil.example', 'relative', 7, { href: '/x' }]) {
+      expect(providerThreadHref({ threadHref: () => value }, THREAD, SCOPE)).toEqual({ href: null, problem: 'invalid' })
+    }
+  })
+
+  it('drops the link of a provider that throws', () => {
+    const threadHref = () => {
+      throw new Error('boom')
+    }
+    expect(providerThreadHref({ threadHref }, THREAD, SCOPE)).toEqual({ href: null, problem: 'threw' })
+  })
+
+  it('refuses a promise and swallows its rejection', async () => {
+    const rejected = Promise.reject(new Error('later'))
+    expect(providerThreadHref({ threadHref: () => rejected }, THREAD, SCOPE)).toEqual({
+      href: null,
+      problem: 'invalid',
+    })
+    expect(providerThreadHref({ threadHref: () => Promise.resolve('/x') }, THREAD, SCOPE)).toEqual({
+      href: null,
+      problem: 'invalid',
+    })
+    await expect(rejected).rejects.toThrow('later')
+  })
+})
+
+describe('message notice links (#1949)', () => {
+  it('keeps the member thread and the type link without a scope link', () => {
+    expect(messageEmailLink(A, undefined)).toBe(`/club/messages/${A}`)
+    expect(messageInAppLink(undefined)).toBeNull()
+  })
+
+  it('uses the scope link in the e-mail and in-app', () => {
+    expect(messageEmailLink(A, '/club/teams/t1/chat')).toBe('/club/teams/t1/chat')
+    expect(messageInAppLink('/club/teams/t1/chat')).toBe('/club/teams/t1/chat')
   })
 })

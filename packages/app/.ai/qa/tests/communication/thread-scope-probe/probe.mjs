@@ -12,7 +12,12 @@
 //   step that answered one, `{message}` the message id of the last step that answered one; `lock: true` sends the
 //   `updatedAt` of the last step that answered one in the optimistic-lock header. The provider lets a reader read and
 //   a poster read and post (any other person neither), names `participants` and files new threads under `sectionId`.
-//   The last stdout line is the JSON result `{ steps: [{ status, body }], calls: { access, participants, section } }`.
+//   `provider.threadHref` (#1949, optional) adds the provider's `threadHref`: `{ throws: true }` throws, else it
+//   returns `returns`, in which a string's `{thread}` and `{scope}` are the thread and the scope id. `drain: true`
+//   (#1949) runs the dispatch jobs the steps queued with the real `foundation:dispatch-deliver` worker after the last
+//   step, so their e-mails and in-app notices are sent (the queue is private: the running app's workers never see it).
+//   The last stdout line is the JSON result `{ steps: [{ status, body }], calls: { access, participants, section, href? } }`.
+import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asValue } from 'awilix'
@@ -24,7 +29,7 @@ const TOKEN = 'communication.threadScope.qa_scope'
 const LOCK_HEADER = 'x-om-ext-optimistic-lock-expected-updated-at'
 
 const { bootstrapFromAppRoot, compileAppSourceFile } = await import('@open-mercato/shared/lib/bootstrap/dynamicLoader')
-await bootstrapFromAppRoot(process.cwd())
+const bootstrapData = await bootstrapFromAppRoot(process.cwd())
 const di = await import('@open-mercato/shared/lib/di/container')
 const { commandRegistry } = await import('@open-mercato/shared/lib/commands')
 
@@ -47,6 +52,14 @@ const provider = {
     calls.section += 1
     return settings.sectionId ?? null
   },
+}
+if (settings.threadHref) {
+  provider.threadHref = (threadId, scopeId) => {
+    calls.href = (calls.href ?? 0) + 1
+    if (settings.threadHref.throws) throw new Error('[probe] threadHref throws')
+    const value = settings.threadHref.returns
+    return typeof value === 'string' ? value.replaceAll('{thread}', threadId).replaceAll('{scope}', scopeId) : value
+  }
 }
 di.registerDiRegistrars([
   ...di.getDiRegistrars(),
@@ -126,6 +139,24 @@ for (const step of input.steps ?? []) {
   if (answer?.messageId) message = answer.messageId
   if (answer?.updatedAt) version = answer.updatedAt
   steps.push({ status: response.status, body: answer })
+}
+
+if (input.drain) {
+  const foundation = bootstrapData.modules.find((module) => module.id === 'foundation')
+  const deliver = foundation?.workers?.find((worker) => worker.id === 'foundation:dispatch-deliver')
+  if (!deliver) throw new Error('[internal] the foundation dispatch worker is not registered')
+  const queueFile = path.join(process.env.QUEUE_BASE_DIR, 'foundation-dispatch', 'queue.json')
+  for (let round = 0; round < 20 && fs.existsSync(queueFile); round += 1) {
+    const jobs = JSON.parse(fs.readFileSync(queueFile, 'utf8') || '[]')
+    if (jobs.length === 0) break
+    fs.writeFileSync(queueFile, '[]')
+    for (const job of jobs) {
+      await deliver.handler(
+        { id: job.id, payload: job.payload, createdAt: job.createdAt },
+        { jobId: job.id, attemptNumber: 1, queueName: 'foundation-dispatch' },
+      )
+    }
+  }
 }
 
 process.stdout.write(`\n${JSON.stringify({ steps, calls })}\n`, () => process.exit(0))

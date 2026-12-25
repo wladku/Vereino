@@ -6,8 +6,10 @@
 // unregistered or invalid module scope resolves to null and its threads are refused.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { asValue, type AwilixContainer } from 'awilix'
+import { createLogger } from '@open-mercato/shared/lib/logger'
 import {
   isBuiltInThreadScope,
+  providerThreadHref,
   normalizeSectionSnapshot,
   normalizeThreadScopeAccess,
   normalizeThreadScopeParticipants,
@@ -17,6 +19,8 @@ import {
   type ThreadScopeCaller,
   type ThreadScopeParticipant,
 } from '../lib/thread-scopes'
+
+const logger = createLogger('communication').child({ component: 'thread-scopes' })
 
 /** The trusted scope a provider answers in: the session's (or the command's) tenant and organization, never a payload's. */
 export type ThreadScopeContext = { tenantId: string; organizationId: string; em: EntityManager }
@@ -30,6 +34,12 @@ export type ThreadScopeProvider = {
   access(ctx: ThreadScopeContext, caller: ThreadScopeCaller): Promise<ThreadScopeAccess>
   /** The section a new thread of the scope is filed under (vocabulary, section filter), or null. */
   sectionSnapshot(ctx: ThreadScopeContext, scopeId: string): Promise<string | null>
+  /**
+   * Optional (#1949): the link of the scope's thread in in-app and e-mail notices, for a participant who reads it on
+   * the module's own page without `communication.view`. A same-origin path only (one leading `/`, never `//` or a
+   * scheme); absent, null, throwing or anything else keeps the core's `/club/messages/{threadId}`.
+   */
+  threadHref?(threadId: string, scopeId: string): string | null
 }
 
 /** Registers a thread scope provider in a module's `di.ts`; throws on an invalid one so the mistake shows at boot. */
@@ -66,6 +76,22 @@ export async function threadScopeParticipants(
   scopeId: string,
 ): Promise<ThreadScopeParticipant[]> {
   return normalizeThreadScopeParticipants(await provider.participants(ctx, scopeId))
+}
+
+/**
+ * The notice link of a module scope's thread (#1949), or null for the core's own link. A link the provider gives but
+ * the core drops (not a same-origin path, or the provider threw) is logged with the scope type and the reason only.
+ */
+export function threadScopeHref(provider: ThreadScopeProvider, threadId: string, scopeId: string): string | null {
+  const { href, problem } = providerThreadHref(provider, threadId, scopeId)
+  if (problem) {
+    logger.warn('Thread scope link dropped; the core link is used', {
+      scopeType: provider.type,
+      problem,
+      code: 'communication.thread_scope.href_dropped',
+    })
+  }
+  return href
 }
 
 /** The section a new thread of a module scope is filed under, or null. */

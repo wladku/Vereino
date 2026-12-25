@@ -3,7 +3,7 @@
 // it, and the section the thread belongs to. `communication` keeps the storage, the history, the cases, the unread
 // state, the e-mail and the routes. Nothing here touches the database or the container; the registration and the
 // resolver live in `services/thread-scopes.ts`.
-import { THREAD_SCOPE_TYPES, type ThreadScopeType } from './thread-rules'
+import { THREAD_SCOPE_TYPES, memberThreadPath, type ThreadScopeType } from './thread-rules'
 
 /** A module scope type: lower snake case, 3 to 40 characters, starting with a letter. */
 export const THREAD_SCOPE_TYPE_PATTERN = /^[a-z][a-z0-9_]{2,39}$/
@@ -127,4 +127,53 @@ export function scopeParticipantRows(
  */
 export function joiningParticipantRow(personId: string): { personId: string; reasons: string[] } {
   return { personId, reasons: ['direct'] }
+}
+
+/** The longest thread link a provider may give (#1949); a route path is far shorter. */
+export const THREAD_HREF_MAX = 500
+
+/** A same-origin path: one leading slash (never `//` or `/\`), no scheme or host, no whitespace, backslash or control. */
+const SAME_ORIGIN_PATH = /^\/(?![/\\])[^\s\\\u0000-\u001f\u007f]*$/
+
+/** True for a link a notice may carry as the thread's link (#1949): a same-origin path of at most `THREAD_HREF_MAX`. */
+export function isSameOriginPath(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= THREAD_HREF_MAX && SAME_ORIGIN_PATH.test(value)
+}
+
+/**
+ * Why a provider's thread link was dropped: `invalid` (not a same-origin path, a promise included) or `threw`.
+ * Absent, `undefined` and `null` are no problem: the notice keeps the core's own link.
+ */
+export type ThreadHrefProblem = 'invalid' | 'threw'
+
+/**
+ * The link of a module scope's thread from the provider's optional `threadHref(threadId, scopeId)` (#1949): the path it
+ * gives when it is a same-origin path, else null with the problem (null without one when it gives none or has none).
+ */
+export function providerThreadHref(
+  provider: { threadHref?: unknown },
+  threadId: string,
+  scopeId: string,
+): { href: string | null; problem: ThreadHrefProblem | null } {
+  if (typeof provider.threadHref !== 'function') return { href: null, problem: null }
+  let value: unknown
+  try {
+    value = (provider.threadHref as (threadId: string, scopeId: string) => unknown)(threadId, scopeId)
+  } catch {
+    return { href: null, problem: 'threw' }
+  }
+  if (value === null || value === undefined) return { href: null, problem: null }
+  // The link is synchronous; a promise is refused, and its rejection is caught so it never ends the process.
+  if (value instanceof Promise) value.catch(() => undefined)
+  return isSameOriginPath(value) ? { href: value, problem: null } : { href: null, problem: 'invalid' }
+}
+
+/** The e-mail link of a message notice: a module scope's own link of the thread (#1949), else the member thread. */
+export function messageEmailLink(threadId: string, link: string | undefined): string {
+  return link ?? memberThreadPath(threadId)
+}
+
+/** The in-app link of a message notice: a module scope's own link (#1949), else null (the notification type's own). */
+export function messageInAppLink(link: string | undefined): string | null {
+  return link ?? null
 }

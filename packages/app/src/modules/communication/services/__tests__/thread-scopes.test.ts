@@ -9,6 +9,7 @@ import {
   registerThreadScope,
   resolveThreadScope,
   threadScopeAccess,
+  threadScopeHref,
   threadScopeParticipants,
   threadScopeSection,
 } from '../thread-scopes'
@@ -75,5 +76,25 @@ describe('thread scope registration (#1860)', () => {
       { personId: PERSON, reasons: ['participant'] },
     ])
     expect(await threadScopeSection(provider(), CTX, SECTION)).toBe(SECTION)
+  })
+})
+
+describe('threadScopeHref (#1949)', () => {
+  it('gives the provider link of a thread, or null for the core link', () => {
+    expect(
+      threadScopeHref(provider({ threadHref: (id, scopeId) => `/club/x/${scopeId}/${id}` }), PERSON, SECTION),
+    ).toBe(`/club/x/${SECTION}/${PERSON}`)
+    expect(threadScopeHref(provider(), PERSON, SECTION)).toBeNull()
+    expect(threadScopeHref(provider({ threadHref: () => null }), PERSON, SECTION)).toBeNull()
+  })
+
+  it('drops an invalid or throwing link', () => {
+    expect(threadScopeHref(provider({ threadHref: () => 'https://evil.example' }), PERSON, SECTION)).toBeNull()
+    const threw = provider({
+      threadHref: () => {
+        throw new Error('boom')
+      },
+    })
+    expect(threadScopeHref(threw, PERSON, SECTION)).toBeNull()
   })
 })

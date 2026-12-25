@@ -2,8 +2,8 @@
 // every one is `optOut: 'never'`
 // (announcements, replies and session changes must arrive), maps to an in-app type declared `channels: ['in_app']`,
 // renders club text through `clubText` (escaped, line breaks kept; R09) and links to the member thread
-// `/club/messages/[threadId]` (sign-in). Rendered by the foundation's dispatch worker in each recipient's language;
-// this file is on the worker's import graph, so it imports no `.tsx` and nothing of `@vereino/ui` (lesson
+// `/club/messages/[threadId]` (sign-in), or a module scope's own link of the thread (#1949). Rendered by the
+// foundation's dispatch worker in each recipient's language; this file is on the worker's import graph, so it imports no `.tsx` and nothing of `@vereino/ui` (lesson
 // `worker-runtime-imports-and-notification-strategies`).
 import * as React from 'react'
 import { z } from 'zod'
@@ -13,11 +13,18 @@ import { clubText, defineEmailTemplate } from '@/modules/foundation'
 import { clockLabel, preheaderOf, sessionWhenLabel } from '../lib/email-format'
 import { rescheduleLines } from '../lib/reschedule'
 import { memberThreadPath } from '../lib/thread-rules'
+import { isSameOriginPath, messageEmailLink, messageInAppLink } from '../lib/thread-scopes'
 
 const h = React.createElement
 
 const messageParams = z
-  .object({ threadId: z.uuid(), subject: z.string().min(1).max(200), body: z.string().min(1).max(10_000) })
+  .object({
+    threadId: z.uuid(),
+    subject: z.string().min(1).max(200),
+    body: z.string().min(1).max(10_000),
+    /** A module scope's own link of the thread (#1949, `ThreadScopeProvider.threadHref`); absent: the member thread. */
+    link: z.string().refine(isSameOriginPath).optional(),
+  })
   .strict()
 
 type MessageParams = z.output<typeof messageParams>
@@ -41,7 +48,8 @@ export const announcementTemplate = defineEmailTemplate<MessageParams>({
     ),
   text: (t, params) =>
     `${params.subject}\n\n${params.body}\n\n${t('communication.email.replyHint', 'Reply in the app.')}`,
-  link: (params) => memberThreadPath(params.threadId),
+  link: (params) => messageEmailLink(params.threadId, params.link),
+  inAppLink: (params) => messageInAppLink(params.link),
   actionLabel: (t) => t('communication.email.openThread', 'Open the conversation'),
 })
 
@@ -66,7 +74,8 @@ export const replyTemplate = defineEmailTemplate<MessageParams>({
     ),
   text: (t, params) =>
     `${t('communication.email.reply.lead', 'New reply in “{subject}”:', { subject: params.subject })}\n\n${params.body}`,
-  link: (params) => memberThreadPath(params.threadId),
+  link: (params) => messageEmailLink(params.threadId, params.link),
+  inAppLink: (params) => messageInAppLink(params.link),
   actionLabel: (t) => t('communication.email.openThread', 'Open the conversation'),
 })
 
