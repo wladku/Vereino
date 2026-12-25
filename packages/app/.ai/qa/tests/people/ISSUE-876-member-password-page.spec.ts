@@ -99,7 +99,9 @@ test('ISSUE-876 members change their password in the phone app with every refusa
       await page.goto('/club/profile/password')
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(text('people.club.password.title'))
       // The calendar link ends with the password (calendar feed spec REQ-CF09, #1954): said before the change.
-      await expect(page.getByTestId('club-password-calendar-note')).toHaveText(text('people.club.password.calendarNote'))
+      await expect(page.getByTestId('club-password-calendar-note')).toHaveText(
+        text('people.club.password.calendarNote'),
+      )
       await expectNoPageOverflow(page)
       Object.assign(
         violations,
