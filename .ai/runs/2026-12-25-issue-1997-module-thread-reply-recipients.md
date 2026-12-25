@@ -50,8 +50,9 @@ only the stored participants who may read the thread at the moment of sending, w
 
 - `npx jest src/modules/communication/lib/__tests__/thread-scopes.test.ts src/modules/communication/services/__tests__/thread-scopes.test.ts` — 31 passed.
 - `yarn test:integration:vereino --filter ISSUE-1997` — 1 passed (3.1 min).
+- `yarn guard` — no blocking findings.
 - `yarn test:integration:vereino --filter ISSUE-1860` — 2 passed (4.1 min; the communication and the payments test of that id).
-- `yarn verify` — see below.
+- `yarn verify` — first run failed at `format:check` (`lib/__tests__/thread-scopes.test.ts` not formatted); after `yarn format`, `yarn verify --from format:check`: all 21 steps passed.
 
 ## Files changed
 
