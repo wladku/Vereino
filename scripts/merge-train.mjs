@@ -370,7 +370,7 @@ async function settleBatch(current, prs, baseSha, required, baseBranch) {
   const verdict = judgeBatch(batch, { headSha: head, runs, required, ageMinutes: ageMinutes(current.committedAt, new Date()), maxAgeMinutes: batchMaxAgeMinutes })
   summary(`judge: ${verdict.type}`)
   if (verdict.type === 'wait') return { next: 'keep' }
-  if (verdict.type === 'rebuild') return drop(DROP_REASONS.stale, batch.suspects)
+  if (verdict.type === 'rebuild') return drop(DROP_REASONS[verdict.reason], batch.suspects)
   if (verdict.type === 'merge') {
     if (!(await mergeBatch(current, prs, baseBranch))) return { next: 'stop' }
     await deleteRef(BATCH_BRANCH)

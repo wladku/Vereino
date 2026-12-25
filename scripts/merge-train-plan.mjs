@@ -20,11 +20,13 @@ export const QA_INSTRUCTION_MISSING = 'QA instruction missing'
 export const QA_INSTRUCTION_START = '<!-- qa-instruction:start -->'
 export const QA_INSTRUCTION_END = '<!-- qa-instruction:end -->'
 
-const FAILED_CONCLUSIONS = new Set(['failure', 'timed_out', 'cancelled', 'startup_failure', 'action_required'])
+const FAILED_CONCLUSIONS = new Set(['failure', 'timed_out', 'startup_failure', 'action_required'])
 
 /**
  * The state of the required checks on a head: `success` when every required check succeeded (`skipped` and `neutral`
- * count as passed), `failure` when one ended badly, `pending` otherwise, including a check that has not started.
+ * count as passed), `failure` when one ended badly, `cancelled` when none failed but one was cancelled (by hand, or by
+ * CI's concurrency group), `pending` otherwise, including a check that has not started. A cancelled check is not a
+ * failed one (#2008): it never labels a PR `merge-train-failed`, so the picker queues no repair run for it.
  * `runs` are the head's check runs, `{ name, status, conclusion, id }`; a rerun counts, so the newest run per name wins.
  */
 export function checksState(runs, required) {
@@ -34,6 +36,7 @@ export function checksState(runs, required) {
     if (!seen || run.id > seen.id) latest.set(run.name, run)
   }
   let pending = false
+  let cancelled = false
   for (const name of required) {
     const run = latest.get(name)
     if (!run || run.status !== 'completed') {
@@ -41,8 +44,9 @@ export function checksState(runs, required) {
       continue
     }
     if (FAILED_CONCLUSIONS.has(run.conclusion)) return 'failure'
+    if (run.conclusion === 'cancelled') cancelled = true
   }
-  return pending ? 'pending' : 'success'
+  return pending ? 'pending' : cancelled ? 'cancelled' : 'success'
 }
 
 /**
@@ -244,6 +248,7 @@ export const BATCH_SKIP_REASONS = {
   verdict: `its head carries ${VERDICT_STATUS} = failure: waits for a new push (REQ-BT03)`,
   conflict: 'conflicts with main',
   failure: 'a required check failed on its own head',
+  cancelled: 'a required check was cancelled on its own head: rerun it (#2008)',
   pending: 'its own head is not green yet',
 }
 
@@ -355,6 +360,8 @@ export function planBatch(prs, { skipLabels = DEFAULT_SKIP_LABELS, size = 1, sus
  * `ageMinutes` is how long the head has waited for its checks. The answer is one of:
  * - `{ type: 'wait' }` — the checks still run;
  * - `{ type: 'rebuild', reason: 'stale' }` — no verdict after `BATCH_MAX_AGE_MINUTES`;
+ * - `{ type: 'rebuild', reason: 'cancelled' }` — a required check of the batch head was cancelled and none failed: a
+ *   cancelled run says nothing about the PRs, so nobody is a suspect and the batch is built again (#2008);
  * - `{ type: 'merge', prs, suspects }` — green: merge `prs` in order; `suspects` are those still to test (or `null`);
  * - `{ type: 'culprit', pr, sha }` — a batch of one is red: mark that head (`merge-train/verdict` failure and
  *   `merge-train-failed`); the other suspects return to the ordinary queue;
@@ -364,6 +371,7 @@ export function planBatch(prs, { skipLabels = DEFAULT_SKIP_LABELS, size = 1, sus
 export function judgeBatch(batch, { headSha, runs, required, ageMinutes, maxAgeMinutes = BATCH_MAX_AGE_MINUTES }) {
   const state = checksState(runs.filter((run) => run.headSha === headSha), required)
   if (state === 'pending') return ageMinutes >= maxAgeMinutes ? { type: 'rebuild', reason: 'stale' } : { type: 'wait' }
+  if (state === 'cancelled') return { type: 'rebuild', reason: 'cancelled' }
   const numbers = batch.prs.map((pr) => pr.number)
   if (state === 'success') {
     const remaining = (batch.suspects ?? []).filter((number) => !numbers.includes(number))
