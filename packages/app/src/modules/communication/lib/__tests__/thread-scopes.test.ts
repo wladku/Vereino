@@ -4,6 +4,7 @@ import { describe, expect, it } from '@jest/globals'
 import { THREAD_SCOPE_TYPES } from '../thread-rules'
 import {
   THREAD_SCOPE_TOKEN_PREFIX,
+  currentScopeParticipants,
   isBuiltInThreadScope,
   isModuleThreadScopeType,
   joiningParticipantRow,
@@ -14,11 +15,13 @@ import {
   scopeParticipantRows,
   threadScopeProviderProblem,
   threadScopeToken,
+  unnamedParticipantIds,
 } from '../thread-scopes'
 
 const A = '00000000-0000-4000-8000-00000000000a'
 const B = '00000000-0000-4000-8000-00000000000b'
 const C = '00000000-0000-4000-8000-00000000000c'
+const D = '00000000-0000-4000-8000-00000000000d'
 
 const noop = () => Promise.resolve(null)
 
@@ -175,5 +178,54 @@ describe('scopeParticipantRows', () => {
 describe('joiningParticipantRow', () => {
   it('joins a caller the provider does not name as a member', () => {
     expect(joiningParticipantRow(A)).toEqual({ personId: A, reasons: ['direct'] })
+  })
+})
+
+describe('unnamedParticipantIds (#1997)', () => {
+  it('lists the stored participants neither named today nor already admitted', () => {
+    const stored = [{ personId: A }, { personId: B }, { personId: C }, { personId: D }]
+    expect(unnamedParticipantIds(stored, [{ personId: A, reasons: ['coach'] }], new Set([D]))).toEqual([B, C])
+    expect(unnamedParticipantIds([], [], new Set())).toEqual([])
+  })
+})
+
+describe('currentScopeParticipants (#1997)', () => {
+  const stored = [{ personId: D }, { personId: A }, { personId: B }, { personId: C }]
+
+  it('reaches only those named today or still let read, never on a stored row alone', () => {
+    // A named today; B dropped and refused; C not named but still lets read; D named again (restored).
+    expect(
+      currentScopeParticipants(
+        stored,
+        [
+          { personId: A, reasons: ['coach'] },
+          { personId: D, reasons: ['guardian'] },
+        ],
+        new Set([C]),
+        null,
+      ),
+    ).toEqual([
+      { personId: A, reasons: ['coach'] },
+      { personId: C, reasons: ['direct'] },
+      { personId: D, reasons: ['guardian'] },
+    ])
+  })
+
+  it("takes today's reasons, so a narrowed former coach is a member", () => {
+    const rows = currentScopeParticipants([{ personId: A }], [{ personId: A, reasons: ['participant'] }], new Set(), null)
+    expect(rows).toEqual([{ personId: A, reasons: ['participant'] }])
+  })
+
+  it("keeps the thread author's own reason while they may read, and drops them when they may not", () => {
+    expect(currentScopeParticipants(stored, [{ personId: A, reasons: ['participant'] }], new Set([B]), A)).toEqual([
+      { personId: A, reasons: ['author', 'participant'] },
+      { personId: B, reasons: ['direct'] },
+    ])
+    expect(currentScopeParticipants(stored, [], new Set([A]), A)).toEqual([{ personId: A, reasons: ['author', 'direct'] }])
+    expect(currentScopeParticipants(stored, [], new Set(), A)).toEqual([])
+  })
+
+  it('ignores a named person without a stored row (they are stored before the reply reads)', () => {
+    expect(currentScopeParticipants([], [{ personId: A, reasons: ['coach'] }], new Set([B]), null)).toEqual([])
   })
 })

@@ -10,6 +10,7 @@ import {
   resolveThreadScope,
   threadScopeAccess,
   threadScopeParticipants,
+  threadScopeReaders,
   threadScopeSection,
 } from '../thread-scopes'
 
@@ -75,5 +76,46 @@ describe('thread scope registration (#1860)', () => {
       { personId: PERSON, reasons: ['participant'] },
     ])
     expect(await threadScopeSection(provider(), CTX, SECTION)).toBe(SECTION)
+  })
+})
+
+describe('threadScopeReaders (#1997)', () => {
+  const OTHER = '00000000-0000-4000-8000-00000000000b'
+  const THIRD = '00000000-0000-4000-8000-00000000000c'
+
+  it('asks the access of each person and keeps only a literal read, failing closed on a throw', async () => {
+    const asked: Array<{ scopeId: string; userId: string | null; personId: string | null }> = []
+    const answers: Record<string, unknown> = {
+      [PERSON]: { read: true, post: false },
+      [OTHER]: { read: 'yes' },
+    }
+    const reader = provider({
+      access: (_ctx, caller) => {
+        asked.push(caller)
+        if (caller.personId === THIRD) return Promise.reject(new Error('provider down'))
+        return Promise.resolve(answers[caller.personId ?? ''] as never)
+      },
+    })
+    const readers = await threadScopeReaders(reader, CTX, SECTION, [
+      { personId: THIRD, userId: null },
+      { personId: PERSON, userId: 'u' },
+      { personId: OTHER, userId: 'v' },
+    ])
+    expect([...readers]).toEqual([PERSON])
+    expect(asked).toEqual([
+      { scopeId: SECTION, userId: null, personId: THIRD },
+      { scopeId: SECTION, userId: 'u', personId: PERSON },
+      { scopeId: SECTION, userId: 'v', personId: OTHER },
+    ])
+  })
+
+  it('fails closed on a provider that throws synchronously', async () => {
+    const broken = provider({
+      access: () => {
+        throw new Error('boom')
+      },
+    })
+    expect([...(await threadScopeReaders(broken, CTX, SECTION, [{ personId: PERSON, userId: 'u' }]))]).toEqual([])
+    expect([...(await threadScopeReaders(broken, CTX, SECTION, []))]).toEqual([])
   })
 })

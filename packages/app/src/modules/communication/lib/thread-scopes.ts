@@ -128,3 +128,43 @@ export function scopeParticipantRows(
 export function joiningParticipantRow(personId: string): { personId: string; reasons: string[] } {
   return { personId, reasons: ['direct'] }
 }
+
+/**
+ * The stored participants of a module scope's thread whom the provider does not name today (#1997): only its access
+ * can still admit them, so the core asks it for each of them before a message reaches them. `admitted` are persons
+ * already known to read (the caller who passed the post check); they are not asked again.
+ */
+export function unnamedParticipantIds(
+  stored: ReadonlyArray<{ personId: string }>,
+  named: readonly ThreadScopeParticipant[],
+  admitted: ReadonlySet<string>,
+): string[] {
+  const today = new Set(named.map((participant) => participant.personId))
+  return stored
+    .map((participant) => participant.personId)
+    .filter((personId) => !today.has(personId) && !admitted.has(personId))
+}
+
+/**
+ * The participants a message in a module scope's thread may reach at the moment of sending (#1997): every stored
+ * participant the provider names today, with today's reasons, and every one it does not name but still lets read
+ * (`readers`: its access, such as a caller who joined by posting), as a member (`direct`). Anyone else keeps their row
+ * and their history but is reached by nothing. A stored reason never counts: a former coach whom the provider now
+ * names as a participant is a member. The thread's author keeps the core's own `author` reason while they may read.
+ * Sorted by person id.
+ */
+export function currentScopeParticipants(
+  stored: ReadonlyArray<{ personId: string }>,
+  named: readonly ThreadScopeParticipant[],
+  readers: ReadonlySet<string>,
+  threadAuthorPersonId: string | null,
+): Array<{ personId: string; reasons: string[] }> {
+  const today = new Map(named.map((participant) => [participant.personId, participant.reasons]))
+  const rows: Array<{ personId: string; reasons: string[] }> = []
+  for (const { personId } of stored) {
+    const reasons = today.get(personId) ?? (readers.has(personId) ? joiningParticipantRow(personId).reasons : null)
+    if (!reasons) continue
+    rows.push({ personId, reasons: personId === threadAuthorPersonId ? ['author', ...reasons].sort() : [...reasons] })
+  }
+  return rows.sort((a, b) => a.personId.localeCompare(b.personId))
+}
