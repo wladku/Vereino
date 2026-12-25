@@ -2,7 +2,8 @@
 // file's bytes become a list of entries — the day the money was booked, the amount in grosz (negative for a debit),
 // the sender, their account and the transfer title. Two formats: CSV in the bank's own column layout (the columns are
 // recognised by their header, or named by the treasurer's column mapping) and MT940. Nothing here reads the database;
-// the matching of the entries to payers lives in `bank-matching.ts`.
+// the matching of the entries to payers lives in the payments module's `bank-matching.ts`. Moved here from
+// `payments/lib/bank-statement.ts` unchanged (#1952), with the transfer fingerprint `transferHash`.
 //
 // CSV: `;`, `,` or a tab, detected from the header line; quoted fields with doubled quotes; the header may follow a
 // preamble (account number, period), so the first of the first rows that names every required column is the header.
@@ -12,7 +13,7 @@
 //
 // MT940: every `:61:` statement line with its `:86:` details; the Polish structured details (`~20`…`~25` title,
 // `~32`/`~33` name, `~38` account; `<` and `?` separators too) or, without them, the whole text as the title.
-import { isCalendarDate, type CalendarDate } from '@vereino/core'
+import { isCalendarDate, type CalendarDate } from '#src/calendar-date'
 
 export const BANK_FORMATS = ['csv', 'mt940'] as const
 export type BankFormat = (typeof BANK_FORMATS)[number]
@@ -134,6 +135,28 @@ export function foldText(value: string): string {
     .trim()
 }
 
+/**
+ * The fingerprint of a transfer within one scope (the club's organization id): SHA-256 (hex) of the scope key and the
+ * folded date, amount, sender, title and account. The same line imported again (or the same statement twice) has the
+ * same fingerprint. The digest is passed in (`sha256Hex`, the server's `node:crypto`) because `node:crypto` must stay
+ * out of `@vereino/core`, which client components bundle; the value is the one the payments module always stored.
+ */
+export function transferHash(
+  scopeKey: string,
+  entry: Pick<StatementEntry, 'bookedOn' | 'amount' | 'counterpartyName' | 'title' | 'counterpartyAccount'>,
+  sha256Hex: (text: string) => string,
+): string {
+  const parts = [
+    scopeKey,
+    entry.bookedOn,
+    String(entry.amount),
+    foldText(entry.counterpartyName),
+    foldText(entry.title),
+    entry.counterpartyAccount.replace(/\D/g, ''),
+  ]
+  return sha256Hex(parts.join('\u001f'))
+}
+
 function clip(value: string): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, MAX_ENTRY_TEXT)
 }
@@ -175,9 +198,9 @@ export function parseStatementDate(raw: string): CalendarDate | null {
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text)
   const european = /^(\d{2})[./-](\d{2})[./-](\d{4})/.exec(text)
   const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(text)
-  if (iso) date = `${iso[1]}-${iso[2]}-${iso[3]}`
-  else if (european) date = `${european[3]}-${european[2]}-${european[1]}`
-  else if (compact) date = `${compact[1]}-${compact[2]}-${compact[3]}`
+  if (iso) date = `${iso[1] as string}-${iso[2] as string}-${iso[3] as string}`
+  else if (european) date = `${european[3] as string}-${european[2] as string}-${european[1] as string}`
+  else if (compact) date = `${compact[1] as string}-${compact[2] as string}-${compact[3] as string}`
   return date !== null && isCalendarDate(date) ? date : null
 }
 
@@ -205,8 +228,10 @@ function detectDelimiter(text: string): string {
   return best
 }
 
+type CsvRecord = { line: number; cells: string[] }
+
 /** The CSV records with their line numbers, or null for an unclosed quote. */
-export function readCsvRecords(text: string): { line: number; cells: string[] }[] | null {
+export function readCsvRecords(text: string): CsvRecord[] | null {
   const delimiter = detectDelimiter(text)
   const records: { line: number; cells: string[] }[] = []
   let cells: string[] = []
@@ -216,7 +241,7 @@ export function readCsvRecords(text: string): { line: number; cells: string[] }[
   let line = 1
   let recordLine = 1
   for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i]
+    const ch = text[i] as string
     if (inQuotes) {
       if (ch === '\n') line += 1
       if (ch !== '"') field += ch
@@ -282,9 +307,9 @@ export function parseCsvStatement(text: string, profile?: ColumnProfile | null):
   if (records === null) return { ok: false, problem: 'format_unsupported' }
   if (records.length === 0) return { ok: false, problem: 'empty' }
   let headerAt = -1
-  let fewestMissing: StatementColumn[] = missingColumns(resolveColumns(records[0].cells, profile))
+  let fewestMissing: StatementColumn[] = missingColumns(resolveColumns((records[0] as CsvRecord).cells, profile))
   for (let index = 0; index < Math.min(records.length, MAX_PREAMBLE_ROWS); index += 1) {
-    const missing = missingColumns(resolveColumns(records[index].cells, profile))
+    const missing = missingColumns(resolveColumns((records[index] as CsvRecord).cells, profile))
     if (missing.length === 0) {
       headerAt = index
       break
@@ -292,7 +317,7 @@ export function parseCsvStatement(text: string, profile?: ColumnProfile | null):
     if (missing.length < fewestMissing.length) fewestMissing = missing
   }
   if (headerAt < 0) return { ok: false, problem: 'columns_missing', missing: fewestMissing }
-  const header = records[headerAt].cells
+  const header = (records[headerAt] as CsvRecord).cells
   const indexes = resolveColumns(header, profile)
   const cell = (cells: readonly string[], column: StatementColumn): string =>
     indexes[column] >= 0 ? (cells[indexes[column]] ?? '') : ''
@@ -316,7 +341,7 @@ export function parseCsvStatement(text: string, profile?: ColumnProfile | null):
   }
   const columnProfile: ColumnProfile = {}
   for (const column of STATEMENT_COLUMNS) {
-    if (indexes[column] >= 0) columnProfile[column] = header[indexes[column]].trim()
+    if (indexes[column] >= 0) columnProfile[column] = (header[indexes[column]] as string).trim()
   }
   return { ok: true, format: 'csv', entries, unreadable, columnProfile }
 }
@@ -324,13 +349,15 @@ export function parseCsvStatement(text: string, profile?: ColumnProfile | null):
 // --- MT940 ---
 
 /** The `:tag:` fields of an MT940 text, each with its line and its value (continuation lines joined by `\n`). */
-function mt940Fields(text: string): { tag: string; line: number; value: string }[] {
-  const fields: { tag: string; line: number; value: string }[] = []
+type Mt940Field = { tag: string; line: number; value: string }
+
+function mt940Fields(text: string): Mt940Field[] {
+  const fields: Mt940Field[] = []
   text.split(/\r\n|\r|\n/).forEach((raw, index) => {
     const tagged = /^:(\d{2}[A-Z]?):(.*)$/.exec(raw)
-    if (tagged) fields.push({ tag: tagged[1], line: index + 1, value: tagged[2] })
+    if (tagged) fields.push({ tag: tagged[1] as string, line: index + 1, value: tagged[2] as string })
     else if (fields.length > 0 && raw !== '-' && !raw.startsWith('-}')) {
-      fields[fields.length - 1].value += '\n' + raw
+      ;(fields[fields.length - 1] as Mt940Field).value += '\n' + raw
     }
   })
   return fields
@@ -344,7 +371,7 @@ export function mt940Details(value: string): { title: string; name: string; acco
   const sub = new Map<number, string>()
   for (let index = 1; index < parts.length; index += 2) {
     const code = Number(parts[index])
-    sub.set(code, (sub.get(code) ?? '') + parts[index + 1])
+    sub.set(code, (sub.get(code) ?? '') + (parts[index + 1] as string))
   }
   const join = (codes: readonly number[]) =>
     codes
@@ -366,12 +393,14 @@ export function parseMt940Statement(text: string): StatementResult {
   fields.forEach((field, index) => {
     if (field.tag !== '61') return
     const match = /^(\d{2})(\d{2})(\d{2})(?:\d{4})?(R?[CD])[A-Z]?(\d+,\d{0,2})/.exec(field.value)
-    const bookedOn = match ? parseStatementDate(`20${match[1]}-${match[2]}-${match[3]}`) : null
+    const bookedOn = match
+      ? parseStatementDate(`20${match[1] as string}-${match[2] as string}-${match[3] as string}`)
+      : null
     if (!match || bookedOn === null) {
       unreadable.push(field.line)
       return
     }
-    const grosz = parseAmount(match[5]) as number
+    const grosz = parseAmount(match[5] as string) as number
     const credit = match[4] === 'C' || match[4] === 'RD'
     const next = index + 1 < fields.length ? fields[index + 1] : null
     const details = next && next.tag === '86' ? mt940Details(next.value) : { title: '', name: '', account: '' }

@@ -65,6 +65,18 @@ describe('transferHash and planImport', () => {
     expect(transferHash('org', entry(101, 'GW-7K2M Składka'))).not.toBe(base)
   })
 
+  it('keeps the fingerprints of earlier imports (fixed values, #1952)', () => {
+    expect(transferHash('org', entry(100, 'GW-7K2M Składka'))).toBe(
+      '026031d6e088bbee6a7ed1e01ee594ef5b1336dff237f2e10a8f1e03509cf8aa',
+    )
+    expect(
+      transferHash(
+        '7f1c2a9e-0b4d-4c61-9a2e-3d5f8b6c1e70',
+        entry(15000, 'Składka listopad – Łucja Żółć', 'Józef Kowalski'),
+      ),
+    ).toBe('ca51971e41a435e0e756fe923a608683b042829e459df88f33600fae024cfa93')
+  })
+
   it('skips debits and duplicates, in the file and already stored', () => {
     const stored = transferHash('org', entry(300))
     const plan = planImport(

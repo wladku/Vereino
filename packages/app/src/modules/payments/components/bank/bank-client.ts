@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import type { BankAction, BankPerspective, BankSkipReason } from '../../lib/bank-matching'
-import type { ColumnProfile } from '../../lib/bank-statement'
+import type { ColumnProfile } from '@vereino/core'
 
 type PersonName = { firstName: string; lastName: string }
 

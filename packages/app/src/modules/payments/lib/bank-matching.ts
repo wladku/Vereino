@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto'
 import { MAX_REASON_LENGTH } from './charge-ledger'
 import { allocateCash, oldestFirst, selectedTotal, type CashAllocation, type CashCharge } from './cash'
 import { PAYER_CODE_ALPHABET, PAYER_CODE_LENGTH, PAYER_CODE_PREFIX } from './payer-summary'
-import { foldText, type StatementEntry } from './bank-statement'
+import { foldText, transferHash as statementTransferHash, type StatementEntry } from '@vereino/core'
 
 export const BANK_TRANSACTION_STATUSES = ['booked', 'suggested', 'unmatched', 'ignored'] as const
 export type BankTransactionStatus = (typeof BANK_TRANSACTION_STATUSES)[number]
@@ -75,22 +75,15 @@ export function perspectiveStatus(perspective: BankPerspective): BankTransaction
 // --- Identity of a transfer ---
 
 /**
- * The fingerprint of a transfer within the club: SHA-256 of the organization and the folded date, amount, sender,
- * title and account. The same line imported again (or the same statement twice) has the same fingerprint.
+ * The fingerprint of a transfer within the club: `transferHash` of `@vereino/core` (SHA-256 of the organization and
+ * the folded date, amount, sender, title and account) with the server's `node:crypto` digest. The same line imported
+ * again (or the same statement twice) has the same fingerprint.
  */
 export function transferHash(
   organizationId: string,
   entry: Pick<StatementEntry, 'bookedOn' | 'amount' | 'counterpartyName' | 'title' | 'counterpartyAccount'>,
 ): string {
-  const parts = [
-    organizationId,
-    entry.bookedOn,
-    String(entry.amount),
-    foldText(entry.counterpartyName),
-    foldText(entry.title),
-    entry.counterpartyAccount.replace(/\D/g, ''),
-  ]
-  return createHash('sha256').update(parts.join('\u001f')).digest('hex')
+  return statementTransferHash(organizationId, entry, (text) => createHash('sha256').update(text).digest('hex'))
 }
 
 export type ImportPlan<T> = {

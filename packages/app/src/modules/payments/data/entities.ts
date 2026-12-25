@@ -21,7 +21,7 @@ import type {
 import type { PaymentMethod } from '../lib/charge-ledger'
 import type { CheckoutStatus } from '../lib/checkout-rules'
 import type { CampaignStatus, OrderStatus, ProductKind } from '../lib/order-campaigns'
-import type { BankFormat, ColumnProfile } from '../lib/bank-statement'
+import type { BankFormat, ColumnProfile } from '@vereino/core'
 import type { CashHandoverStatus } from '../lib/cash-handovers'
 import type { BankSkipReason, BankTransactionStatus, MatchReason } from '../lib/bank-matching'
 import type { CourseLeaveRule, CourseLeaveStatus } from '../lib/course-leave'

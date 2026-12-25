@@ -3,6 +3,24 @@ export * from '#src/account-policy'
 export * from '#src/age-fit'
 export * from '#src/audience'
 export * from '#src/bank-account'
+export {
+  BANK_FORMATS,
+  MAX_STATEMENT_BYTES,
+  MAX_STATEMENT_ENTRIES,
+  REQUIRED_STATEMENT_COLUMNS,
+  STATEMENT_COLUMNS,
+  decodeStatement,
+  detectStatementFormat,
+  foldText,
+  parseStatement,
+  transferHash,
+  type BankFormat,
+  type ColumnProfile,
+  type StatementColumn,
+  type StatementEntry,
+  type StatementProblem,
+  type StatementResult,
+} from '#src/bank-statement'
 export * from '#src/birth-date'
 export * from '#src/club-accent'
 export * from '#src/club-start-steps'

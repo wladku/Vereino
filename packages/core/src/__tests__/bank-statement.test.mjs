@@ -1,4 +1,6 @@
-import { describe, expect, it } from '@jest/globals'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { describe, it } from 'node:test'
 import {
   MAX_STATEMENT_BYTES,
   MAX_STATEMENT_ENTRIES,
@@ -13,43 +15,44 @@ import {
   parseStatementDate,
   readCsvRecords,
   resolveColumns,
-} from '../bank-statement'
+  transferHash,
+} from '../bank-statement.ts'
 
-const bytes = (text: string) => new TextEncoder().encode(text)
+const bytes = (text) => new TextEncoder().encode(text)
 
 describe('decodeStatement', () => {
   it('reads UTF-8 and drops a byte-order mark', () => {
-    expect(decodeStatement(bytes('﻿Data;Kwota'))).toBe('Data;Kwota')
-    expect(decodeStatement(bytes('Łódź'))).toBe('Łódź')
+    assert.equal(decodeStatement(bytes('﻿Data;Kwota')), 'Data;Kwota')
+    assert.equal(decodeStatement(bytes('Łódź')), 'Łódź')
   })
 
   it('falls back to Windows-1250 for bytes that are not UTF-8', () => {
     // "Łódź" in Windows-1250.
-    expect(decodeStatement(new Uint8Array([0xa3, 0xf3, 0x64, 0x9f]))).toBe('Łódź')
+    assert.equal(decodeStatement(new Uint8Array([0xa3, 0xf3, 0x64, 0x9f])), 'Łódź')
   })
 
   it('refuses binary content', () => {
-    expect(decodeStatement(new Uint8Array([0x25, 0x00, 0x50]))).toBeNull()
+    assert.equal(decodeStatement(new Uint8Array([0x25, 0x00, 0x50])), null)
   })
 })
 
 describe('detectStatementFormat', () => {
   it('tells MT940 from CSV', () => {
-    expect(detectStatementFormat(':20:STMT\n:25:PL123\n:61:2611031103C150,00NTRF')).toBe('mt940')
-    expect(detectStatementFormat('Data;Kwota\n2026-11-03;150')).toBe('csv')
-    expect(detectStatementFormat(':20:only a reference')).toBe('csv')
+    assert.equal(detectStatementFormat(':20:STMT\n:25:PL123\n:61:2611031103C150,00NTRF'), 'mt940')
+    assert.equal(detectStatementFormat('Data;Kwota\n2026-11-03;150'), 'csv')
+    assert.equal(detectStatementFormat(':20:only a reference'), 'csv')
   })
 })
 
 describe('foldText', () => {
   it('folds case, diacritics and punctuation', () => {
-    expect(foldText('  Tytuł  OPERACJI / Żółć ')).toBe('tytul operacji zolc')
-    expect(foldText('ŁUKASZ')).toBe('lukasz')
+    assert.equal(foldText('  Tytuł  OPERACJI / Żółć '), 'tytul operacji zolc')
+    assert.equal(foldText('ŁUKASZ'), 'lukasz')
   })
 })
 
 describe('parseAmount', () => {
-  it.each([
+  for (const [raw, grosz] of [
     ['150', 15000],
     ['150,5', 15050],
     ['150.05', 15005],
@@ -65,17 +68,21 @@ describe('parseAmount', () => {
     ['80 zl', 8000],
     ['150,00-', -15000],
     ['150,', 15000],
-  ])('reads %s', (raw, grosz) => {
-    expect(parseAmount(raw)).toBe(grosz)
-  })
+  ]) {
+    it(`reads ${raw}`, () => {
+      assert.equal(parseAmount(raw), grosz)
+    })
+  }
 
-  it.each(['', 'abc', ',50', '12,34,5', '1,2345', '1.23.4', '--5'])('refuses %s', (raw) => {
-    expect(parseAmount(raw)).toBeNull()
-  })
+  for (const raw of ['', 'abc', ',50', '12,34,5', '1,2345', '1.23.4', '--5']) {
+    it(`refuses ${raw}`, () => {
+      assert.equal(parseAmount(raw), null)
+    })
+  }
 })
 
 describe('parseStatementDate', () => {
-  it.each([
+  for (const [raw, date] of [
     ['2026-11-03', '2026-11-03'],
     ['2026-11-03 12:30', '2026-11-03'],
     ['03.11.2026', '2026-11-03'],
@@ -83,30 +90,34 @@ describe('parseStatementDate', () => {
     ['03/11/2026', '2026-11-03'],
     ['20261103', '2026-11-03'],
     [' 03.11.2026 ', '2026-11-03'],
-  ])('reads %s', (raw, date) => {
-    expect(parseStatementDate(raw)).toBe(date)
-  })
+  ]) {
+    it(`reads ${raw}`, () => {
+      assert.equal(parseStatementDate(raw), date)
+    })
+  }
 
-  it.each(['', 'Saldo', '2026-02-30', '31.02.2026', '2026/11/03'])('refuses %s', (raw) => {
-    expect(parseStatementDate(raw)).toBeNull()
-  })
+  for (const raw of ['', 'Saldo', '2026-02-30', '31.02.2026', '2026/11/03']) {
+    it(`refuses ${raw}`, () => {
+      assert.equal(parseStatementDate(raw), null)
+    })
+  }
 })
 
 describe('readCsvRecords', () => {
   it('detects the delimiter and reads quoted fields', () => {
-    expect(readCsvRecords('a;b;"c;d"\r\n1;"x ""y""";3\n')).toEqual([
+    assert.deepEqual(readCsvRecords('a;b;"c;d"\r\n1;"x ""y""";3\n'), [
       { line: 1, cells: ['a', 'b', 'c;d'] },
       { line: 2, cells: ['1', 'x "y"', '3'] },
     ])
-    expect(readCsvRecords('a,b\n1,2')).toEqual([
+    assert.deepEqual(readCsvRecords('a,b\n1,2'), [
       { line: 1, cells: ['a', 'b'] },
       { line: 2, cells: ['1', '2'] },
     ])
-    expect(readCsvRecords('a\tb\n1\t2')?.[1].cells).toEqual(['1', '2'])
+    assert.deepEqual(readCsvRecords('a\tb\n1\t2')?.[1].cells, ['1', '2'])
   })
 
   it('keeps line numbers across quoted line breaks and skips blank lines', () => {
-    expect(readCsvRecords('\n\na;b\r"multi\nline";2\n;\n3;4')).toEqual([
+    assert.deepEqual(readCsvRecords('\n\na;b\r"multi\nline";2\n;\n3;4'), [
       { line: 3, cells: ['a', 'b'] },
       { line: 4, cells: ['multi\nline', '2'] },
       { line: 7, cells: ['3', '4'] },
@@ -114,24 +125,24 @@ describe('readCsvRecords', () => {
   })
 
   it('takes the semicolon on a tie and ignores delimiters inside quotes', () => {
-    expect(readCsvRecords('"a,b";c,d;e')?.[0].cells).toEqual(['a,b', 'c,d', 'e'])
+    assert.deepEqual(readCsvRecords('"a,b";c,d;e')?.[0].cells, ['a,b', 'c,d', 'e'])
   })
 
   it('reads a last field that ends with a delimiter', () => {
-    expect(readCsvRecords('a;b\n1;')).toEqual([
+    assert.deepEqual(readCsvRecords('a;b\n1;'), [
       { line: 1, cells: ['a', 'b'] },
       { line: 2, cells: ['1', ''] },
     ])
   })
 
   it('refuses an unclosed quote', () => {
-    expect(readCsvRecords('a;"b\n1;2')).toBeNull()
+    assert.equal(readCsvRecords('a;"b\n1;2'), null)
   })
 })
 
 describe('resolveColumns', () => {
   it('finds the columns by their known names', () => {
-    expect(resolveColumns(['Data operacji', 'Kwota', 'Nadawca', 'Tytuł', 'Numer rachunku'])).toEqual({
+    assert.deepEqual(resolveColumns(['Data operacji', 'Kwota', 'Nadawca', 'Tytuł', 'Numer rachunku']), {
       date: 0,
       amount: 1,
       sender: 2,
@@ -141,14 +152,17 @@ describe('resolveColumns', () => {
   })
 
   it('uses the mapping when given and never takes one column twice', () => {
-    expect(resolveColumns(['Booked', 'Sum', 'Who', 'What'], { date: 'booked', amount: 'SUM', title: 'What' })).toEqual({
-      date: 0,
-      amount: 1,
-      sender: -1,
-      title: 3,
-      account: -1,
-    })
-    expect(resolveColumns(['Data', 'Data'])).toMatchObject({ date: 0, amount: -1 })
+    assert.deepEqual(
+      resolveColumns(['Booked', 'Sum', 'Who', 'What'], { date: 'booked', amount: 'SUM', title: 'What' }),
+      {
+        date: 0,
+        amount: 1,
+        sender: -1,
+        title: 3,
+        account: -1,
+      },
+    )
+    assert.partialDeepStrictEqual(resolveColumns(['Data', 'Data']), { date: 0, amount: -1 })
   })
 })
 
@@ -164,7 +178,7 @@ describe('parseCsvStatement', () => {
 
   it('skips the preamble, reads the entries and reports unreadable lines', () => {
     const result = parseCsvStatement(csv)
-    expect(result).toEqual({
+    assert.deepEqual(result, {
       ok: true,
       format: 'csv',
       entries: [
@@ -192,24 +206,28 @@ describe('parseCsvStatement', () => {
 
   it('reads the optional columns as empty when absent and short rows as empty cells', () => {
     const result = parseCsvStatement('date,amount,title\n2026-11-03,10,"a\tb  c"\n2026-11-04,5')
-    expect(result.ok && result.entries).toEqual([
+    assert.deepEqual(result.ok && result.entries, [
       { line: 2, bookedOn: '2026-11-03', amount: 1000, counterpartyName: '', counterpartyAccount: '', title: 'a b c' },
       { line: 3, bookedOn: '2026-11-04', amount: 500, counterpartyName: '', counterpartyAccount: '', title: '' },
     ])
   })
 
   it('names the required columns a file lacks', () => {
-    expect(parseCsvStatement('Data;Nadawca;Tytuł\n2026-11-03;A;B')).toEqual({
+    assert.deepEqual(parseCsvStatement('Data;Nadawca;Tytuł\n2026-11-03;A;B'), {
       ok: false,
       problem: 'columns_missing',
       missing: ['amount'],
     })
-    expect(parseCsvStatement('x;y\nData;Tytuł\n1;2')).toEqual({
+    assert.deepEqual(parseCsvStatement('x;y\nData;Tytuł\n1;2'), {
       ok: false,
       problem: 'columns_missing',
       missing: ['amount'],
     })
-    expect(parseCsvStatement('Kwota\n1')).toEqual({ ok: false, problem: 'columns_missing', missing: ['date', 'title'] })
+    assert.deepEqual(parseCsvStatement('Kwota\n1'), {
+      ok: false,
+      problem: 'columns_missing',
+      missing: ['date', 'title'],
+    })
   })
 
   it('applies the mapping', () => {
@@ -218,26 +236,27 @@ describe('parseCsvStatement', () => {
       amount: 'Sum',
       title: 'What',
     })
-    expect(result.ok && result.columnProfile).toEqual({ date: 'Booked', amount: 'Sum', title: 'What' })
+    assert.deepEqual(result.ok && result.columnProfile, { date: 'Booked', amount: 'Sum', title: 'What' })
   })
 
   it('refuses malformed and empty text', () => {
-    expect(parseCsvStatement('a;"b')).toEqual({ ok: false, problem: 'format_unsupported' })
-    expect(parseCsvStatement('\n;;\n')).toEqual({ ok: false, problem: 'empty' })
+    assert.deepEqual(parseCsvStatement('a;"b'), { ok: false, problem: 'format_unsupported' })
+    assert.deepEqual(parseCsvStatement('\n;;\n'), { ok: false, problem: 'empty' })
   })
 })
 
 describe('mt940Details', () => {
   it('reads the Polish structured subfields', () => {
-    expect(
+    assert.deepEqual(
       mt940Details('020~00VE02~20GW-7K2M skła~21dka listopad~32ANNA LIS~33 UL. POLNA~38PL61109010140000071219812874'),
-    ).toEqual({ title: 'GW-7K2M składka listopad', name: 'ANNA LIS UL. POLNA', account: '61109010140000071219812874' })
-    expect(mt940Details('<20Tytul<32Nadawca')).toEqual({ title: 'Tytul', name: 'Nadawca', account: '' })
-    expect(mt940Details('?20Title?30x')).toEqual({ title: 'Title', name: '', account: '' })
+      { title: 'GW-7K2M składka listopad', name: 'ANNA LIS UL. POLNA', account: '61109010140000071219812874' },
+    )
+    assert.deepEqual(mt940Details('<20Tytul<32Nadawca'), { title: 'Tytul', name: 'Nadawca', account: '' })
+    assert.deepEqual(mt940Details('?20Title?30x'), { title: 'Title', name: '', account: '' })
   })
 
   it('takes unstructured details as the title', () => {
-    expect(mt940Details('Składka\nlistopad')).toEqual({ title: 'Składka listopad', name: '', account: '' })
+    assert.deepEqual(mt940Details('Składka\nlistopad'), { title: 'Składka listopad', name: '', account: '' })
   })
 })
 
@@ -262,7 +281,7 @@ describe('parseMt940Statement', () => {
   ].join('\r\n')
 
   it('reads every statement line with its details', () => {
-    expect(parseMt940Statement(mt940)).toEqual({
+    assert.deepEqual(parseMt940Statement(mt940), {
       ok: true,
       format: 'mt940',
       entries: [
@@ -298,39 +317,89 @@ describe('parseMt940Statement', () => {
   })
 
   it('reports an impossible date as unreadable', () => {
-    expect(parseMt940Statement(':20:X\n:61:261302C1,00NTRF')).toMatchObject({ entries: [], unreadable: [2] })
+    assert.partialDeepStrictEqual(parseMt940Statement(':20:X\n:61:261302C1,00NTRF'), { entries: [], unreadable: [2] })
   })
 })
 
 describe('parseStatement', () => {
   it('detects the format from the content', () => {
-    expect(parseStatement(bytes('Data;Kwota;Tytuł\n2026-11-03;10;x'))).toMatchObject({ ok: true, format: 'csv' })
-    expect(parseStatement(bytes(':20:X\n:61:261103C1,00NTRF'))).toMatchObject({ ok: true, format: 'mt940' })
+    assert.partialDeepStrictEqual(parseStatement(bytes('Data;Kwota;Tytuł\n2026-11-03;10;x')), {
+      ok: true,
+      format: 'csv',
+    })
+    assert.partialDeepStrictEqual(parseStatement(bytes(':20:X\n:61:261103C1,00NTRF')), { ok: true, format: 'mt940' })
   })
 
   it('takes the given format and mapping', () => {
-    expect(parseStatement(bytes(':20:X\n:61:261103C1,00NTRF'), { format: 'csv' })).toMatchObject({
+    assert.partialDeepStrictEqual(parseStatement(bytes(':20:X\n:61:261103C1,00NTRF'), { format: 'csv' }), {
       ok: false,
       problem: 'columns_missing',
     })
-    expect(
+    assert.partialDeepStrictEqual(
       parseStatement(bytes('D;A;T\n2026-11-03;10;x'), { columnProfile: { date: 'D', amount: 'A', title: 'T' } }),
-    ).toMatchObject({ ok: true })
+      { ok: true },
+    )
   })
 
   it('refuses empty, oversized, binary, unreadable and too long files', () => {
-    expect(parseStatement(new Uint8Array())).toEqual({ ok: false, problem: 'empty' })
-    expect(parseStatement(bytes('  \n '))).toEqual({ ok: false, problem: 'empty' })
-    expect(parseStatement(new Uint8Array(MAX_STATEMENT_BYTES + 1).fill(65))).toEqual({
+    assert.deepEqual(parseStatement(new Uint8Array()), { ok: false, problem: 'empty' })
+    assert.deepEqual(parseStatement(bytes('  \n ')), { ok: false, problem: 'empty' })
+    assert.deepEqual(parseStatement(new Uint8Array(MAX_STATEMENT_BYTES + 1).fill(65)), {
       ok: false,
       problem: 'too_large',
     })
-    expect(parseStatement(new Uint8Array([1, 0, 2]))).toEqual({ ok: false, problem: 'format_unsupported' })
-    expect(parseStatement(bytes('Data;Kwota;Tytuł\nSaldo;x;y'))).toEqual({ ok: false, problem: 'nothing_readable' })
+    assert.deepEqual(parseStatement(new Uint8Array([1, 0, 2])), { ok: false, problem: 'format_unsupported' })
+    assert.deepEqual(parseStatement(bytes('Data;Kwota;Tytuł\nSaldo;x;y')), { ok: false, problem: 'nothing_readable' })
     const rows = Array.from({ length: MAX_STATEMENT_ENTRIES + 1 }, (_, index) => `2026-11-03;${String(index + 1)};t`)
-    expect(parseStatement(bytes(['Data;Kwota;Tytuł', ...rows].join('\n')))).toEqual({
+    assert.deepEqual(parseStatement(bytes(['Data;Kwota;Tytuł', ...rows].join('\n'))), {
       ok: false,
       problem: 'too_many_entries',
     })
+  })
+})
+
+describe('transferHash', () => {
+  const sha256Hex = (text) => createHash('sha256').update(text).digest('hex')
+  const entry = (amount, title = 'x', counterpartyName = 'Anna Lis') => ({
+    bookedOn: '2026-11-03',
+    amount,
+    counterpartyName,
+    title,
+    counterpartyAccount: 'PL 61 1090',
+  })
+
+  it('keeps the fingerprints the payments module stored before the move (#1952)', () => {
+    assert.equal(
+      transferHash('org', entry(100, 'GW-7K2M Składka'), sha256Hex),
+      '026031d6e088bbee6a7ed1e01ee594ef5b1336dff237f2e10a8f1e03509cf8aa',
+    )
+    assert.equal(
+      transferHash(
+        '7f1c2a9e-0b4d-4c61-9a2e-3d5f8b6c1e70',
+        entry(15000, 'Składka listopad – Łucja Żółć', 'Józef Kowalski'),
+        sha256Hex,
+      ),
+      'ca51971e41a435e0e756fe923a608683b042829e459df88f33600fae024cfa93',
+    )
+  })
+
+  it('digests the scope key and the folded transfer, joined by the unit separator', () => {
+    let seen = ''
+    const digest = transferHash('org', entry(100, 'GW-7K2M  Składka'), (text) => {
+      seen = text
+      return 'digest'
+    })
+    assert.equal(digest, 'digest')
+    assert.equal(seen, ['org', '2026-11-03', '100', 'anna lis', 'gw 7k2m skladka', '611090'].join('\u001f'))
+  })
+
+  it('is the same for the same transfer and differs by scope and amount', () => {
+    const base = transferHash('org', entry(100, 'GW-7K2M Składka'), sha256Hex)
+    assert.equal(
+      transferHash('org', { ...entry(100, 'gw 7k2m  skladka'), counterpartyAccount: '61-1090' }, sha256Hex),
+      base,
+    )
+    assert.notEqual(transferHash('other', entry(100, 'GW-7K2M Składka'), sha256Hex), base)
+    assert.notEqual(transferHash('org', entry(101, 'GW-7K2M Składka'), sha256Hex), base)
   })
 })
