@@ -36,3 +36,11 @@
 ## Open problems / next steps
 
 - The Enterprise `usage_statistics` module (private) stores and shows the counts; it needs to accept the new keys.
+
+## Follow-up run: main merged in again (om-auto-fix-pr, cezar run bd291daf)
+
+- Trigger: PR #1980 conflicted with `main` after #1950 (club milestones) landed.
+- `git merge origin/main` on a detached head at the PR branch: one conflict, the `@vereino/core` import line of `groups/di.ts` (this PR adds `clubUsageCountsToken`, #1950 added `clubMilestonesToken`); resolved by importing both. No other overlap.
+- `yarn verify` — `all 28 step(s) passed`.
+- `yarn test:integration:vereino --filter ISSUE-1951` — `1 passed (2.4m)`; `--filter ISSUE-1950` (the other side of the conflict) — `1 passed (2.5m)`.
+- No open review findings on the PR.
