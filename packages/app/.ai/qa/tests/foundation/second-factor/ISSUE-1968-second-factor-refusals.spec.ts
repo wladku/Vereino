@@ -71,7 +71,7 @@ test('ISSUE-1968 the super-admin and the treasurer get nothing for a provisional
     await expectProvisionalRefused(api, sup.token, 'super-admin')
 
     // (2) The administrator resets the treasurer's second factor with a note: one audit entry carries it.
-    const note = `phoned back, issue-1968 ${Date.now()}`
+    const note = `phoned back, issue-1968 ${String(Date.now())}`
     const reset = await call(api, 'POST', '/api/foundation/second-factor/reset', club.adminToken, {
       data: { userId: treasurer.userId, note },
     })
@@ -88,7 +88,7 @@ test('ISSUE-1968 the super-admin and the treasurer get nothing for a provisional
     expect(entries[0]).toMatchObject({
       resourceKind: 'foundation.second_factor',
       resourceId: treasurer.userId,
-      context: expect.objectContaining({ note }) as unknown,
+      context: expect.objectContaining({ note }),
     })
   } finally {
     await api.dispose()
@@ -230,7 +230,7 @@ test.describe('on a second app process', () => {
   }
 
   /** A refusal with 503 `second_factor_unavailable`, no token and no session cookie with a value. */
-  async function expectUnavailable(answer: { status: number; body: LoginAnswer['body'] }, what: string): Promise<void> {
+  function expectUnavailable(answer: { status: number; body: LoginAnswer['body'] }, what: string): void {
     expect(answer.status, `${what}: ${JSON.stringify(answer.body)}`).toBe(503)
     expect(answer.body?.code, what).toBe('second_factor_unavailable')
     expect(answer.body?.token, what).toBeUndefined()
@@ -304,10 +304,10 @@ test.describe('on a second app process', () => {
       const olaSessions = await liveSessions(ola.userId)
       fs.chmodSync(cacheFile, 0o400)
       try {
-        await expectUnavailable(await loginOn(api, ola.email, ola.password), 'sign-in, store down')
-        await expectUnavailable(await verifyOn(api, open.token, wrongCode(open.code)), 'verify, store down')
+        expectUnavailable(await loginOn(api, ola.email, ola.password), 'sign-in, store down')
+        expectUnavailable(await verifyOn(api, open.token, wrongCode(open.code)), 'verify, store down')
         const resend = await postResend(api, open.token)
-        await expectUnavailable(resend, 'resend, store down')
+        expectUnavailable(resend, 'resend, store down')
         expect(resend.cookies).toEqual([])
         expect(await liveSessions(ola.userId)).toBe(olaSessions)
       } finally {
@@ -322,9 +322,9 @@ test.describe('on a second app process', () => {
       const ewaSessions = await liveSessions(ewa.userId)
       fs.chmodSync(mailFile, 0o400)
       try {
-        await expectUnavailable(await loginOn(api, ewa.email, ewa.password), 'sign-in, mail down')
+        expectUnavailable(await loginOn(api, ewa.email, ewa.password), 'sign-in, mail down')
         const resend = await postResend(api, waiting.token)
-        await expectUnavailable(resend, 'resend, mail down')
+        expectUnavailable(resend, 'resend, mail down')
         expect(resend.cookies).toEqual([])
         expect(await liveSessions(ewa.userId)).toBe(ewaSessions)
       } finally {
