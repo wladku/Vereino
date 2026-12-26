@@ -70,6 +70,13 @@ export const rentalTransitions = defineTransitions({
 /** Statuses in which a rental occupies its slot (glossary *Slot occupancy*). */
 export const OCCUPYING_RENTAL_STATUSES: readonly RentalStatus[] = ['requested', 'confirmed']
 
+/**
+ * Statuses of a rental the club booked, for the usage counts (#1951): a staff entry or an accepted request, held or
+ * not. Left out: a request not yet accepted (`pending_*`) or that never became a booking (`rejected`, `expired`), a
+ * rental replaced by its move (`superseded`) and a cancelled one.
+ */
+export const BOOKED_RENTAL_STATUSES: readonly RentalStatus[] = ['requested', 'confirmed', 'done', 'no_show']
+
 /** Statuses a rental can still be moved or have its reschedule flag set in. */
 export const MOVABLE_RENTAL_STATUSES: readonly RentalStatus[] = ['requested', 'confirmed']
 
