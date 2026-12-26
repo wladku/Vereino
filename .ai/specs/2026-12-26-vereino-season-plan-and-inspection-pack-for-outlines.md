@@ -1,7 +1,7 @@
 # Training outlines in the season plan and for the PZPN inspection
 
 **Date**: 2026-12-26
-**Status**: Ready for implementation — approved by the owner on #2021, 2026-12-26 (Ask First items AF-1…AF-4 approved, the seven "Design choices to confirm" accepted).
+**Status**: In progress — approved by the owner on #2021, 2026-12-26 (Ask First items AF-1…AF-4 approved, the seven "Design choices to confirm" accepted).
 
 > Use `om-spec-writing` for every change to this file. This spec is design-only: nothing is built in its PR.
 
