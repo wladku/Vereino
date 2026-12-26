@@ -21,6 +21,7 @@ import { resolveNotificationService } from '@open-mercato/core/modules/notificat
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
+import { inAppOnly } from '../lib/club-title'
 import { resetTargets } from '../lib/password-reset'
 import { emailSender } from './email-sender'
 
@@ -135,12 +136,16 @@ async function resetOne(
   try {
     const typeDef = notificationTypes.find((type) => type.type === 'auth.password_reset.requested')
     if (!typeDef) return
+    // In-app only (`inAppOnly`, #2030, as #1977 for the club notices): a stored override of the type's channels
+    // (`PATCH /api/notifications/types`) must not make the platform e-mail this notice next to the reset e-mail above.
     await resolveNotificationService(container).create(
-      buildNotificationFromType(typeDef, {
-        recipientUserId: user.id,
-        sourceEntityType: 'auth:user',
-        sourceEntityId: user.id,
-      }),
+      inAppOnly(
+        buildNotificationFromType(typeDef, {
+          recipientUserId: user.id,
+          sourceEntityType: 'auth:user',
+          sourceEntityId: user.id,
+        }),
+      ),
       { tenantId, organizationId },
     )
   } catch (error: unknown) {
