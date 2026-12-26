@@ -103,6 +103,7 @@ export function storedSettingsOf(row: ClubSettings): Record<ClubSettingKey, unkn
     orderSalesDocument: row.orderSalesDocument,
     formerParticipantRetentionMonths: row.formerParticipantRetentionMonths,
     outlineLibraryMaxVisibility: row.outlineLibraryMaxVisibility,
+    trainingPlanAuthor: row.trainingPlanAuthor,
     pzpnCertificationLevel: row.pzpnCertificationLevel ?? null,
     applicationAgeReferenceDay: row.applicationAgeReferenceDay,
     applicationAnswerDays: row.applicationAnswerDays,

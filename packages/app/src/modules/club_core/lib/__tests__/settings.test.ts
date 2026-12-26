@@ -12,6 +12,8 @@ import {
   INVITATION_REMINDER_DAYS_RANGE,
   isAvailableSalesDocument,
   isOrganiserLegalForm,
+  isTrainingPlanAuthor,
+  TRAINING_PLAN_AUTHORS,
   isPzpnCertificationLevel,
   ORGANISER_LEGAL_FORMS,
   isMonthDay,
@@ -53,6 +55,7 @@ describe('club settings', () => {
       formerParticipantRetentionMonths: 12,
       invitationReminderDays: 5,
       outlineLibraryMaxVisibility: 'clubs',
+      trainingPlanAuthor: 'coach',
       pzpnCertificationLevel: null,
       applicationAgeReferenceDay: '09-01',
       applicationAnswerDays: 7,
@@ -310,6 +313,22 @@ describe('application settings (sign-up form spec REQ-J02)', () => {
     expect(resolveClubSettings({ invitationReminderDays: 99 })).toMatchObject({
       values: { invitationReminderDays: 5 },
       invalidKeys: ['invitationReminderDays'],
+    })
+  })
+
+  it('says who writes the season plan, the coaches by default (#2027)', () => {
+    expect(TRAINING_PLAN_AUTHORS).toEqual(['coach', 'coordinator'])
+    expect(TRAINING_PLAN_AUTHORS.every(isTrainingPlanAuthor)).toBe(true)
+    expect(isTrainingPlanAuthor('club_admin')).toBe(false)
+    expect(CLUB_SETTINGS_DEFAULTS.trainingPlanAuthor).toBe('coach')
+    expect(clubSettingsPatchSchema.safeParse({ trainingPlanAuthor: 'coordinator' }).success).toBe(true)
+    for (const author of ['admin', '', null]) {
+      expect(clubSettingsPatchSchema.safeParse({ trainingPlanAuthor: author }).success).toBe(false)
+    }
+    expect(resolveClubSettings({ trainingPlanAuthor: 'coordinator' }).values.trainingPlanAuthor).toBe('coordinator')
+    expect(resolveClubSettings({ trainingPlanAuthor: 'nobody' })).toMatchObject({
+      values: { trainingPlanAuthor: 'coach' },
+      invalidKeys: ['trainingPlanAuthor'],
     })
   })
 

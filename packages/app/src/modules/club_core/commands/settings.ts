@@ -174,6 +174,7 @@ function writeValues(row: ClubSettings, values: ClubSettingsValues): void {
   row.orderSalesDocument = values.orderSalesDocument
   row.formerParticipantRetentionMonths = values.formerParticipantRetentionMonths
   row.outlineLibraryMaxVisibility = values.outlineLibraryMaxVisibility
+  row.trainingPlanAuthor = values.trainingPlanAuthor
   row.pzpnCertificationLevel = values.pzpnCertificationLevel
   row.applicationAgeReferenceDay = values.applicationAgeReferenceDay
   row.applicationAnswerDays = values.applicationAnswerDays
@@ -211,6 +212,7 @@ function restoreSnapshot(row: ClubSettings, before: SettingsSnapshot): void {
     row.formerParticipantRetentionMonths,
   )
   row.outlineLibraryMaxVisibility = text(before.outlineLibraryMaxVisibility, row.outlineLibraryMaxVisibility)
+  row.trainingPlanAuthor = text(before.trainingPlanAuthor, row.trainingPlanAuthor)
   if (before.pzpnCertificationLevel !== undefined) {
     row.pzpnCertificationLevel = isPzpnCertificationLevel(before.pzpnCertificationLevel)
       ? before.pzpnCertificationLevel

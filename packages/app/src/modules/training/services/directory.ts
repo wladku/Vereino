@@ -8,7 +8,7 @@ import { calendarDateInZone } from '@vereino/core'
 import type { ActivityFact, OccurrenceFact, OccurrenceFactsContract } from '../../activities/services/occurrence-facts'
 import type { ClubCoreDirectory } from '../../club_core/services/directory'
 import type { ClubCoreSettingsService } from '../../club_core/services/settings'
-import type { GroupDirectory, GroupDirectoryEntry } from '../../groups/services/group-directory'
+import type { GroupDirectory, GroupDirectoryEntry, GroupSeasonRange } from '../../groups/services/group-directory'
 import type { PersonDirectory, PersonDirectoryEntry } from '../../people/services/person-directory'
 
 export type { ActivityFact, OccurrenceFact }
@@ -184,6 +184,41 @@ export async function clubLibraryLevel(
   assertRegistered(container, CLUB_CORE_SETTINGS)
   const { values } = await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope, em)
   return values.outlineLibraryMaxVisibility
+}
+
+/** Who writes the season plan (`ClubSettings.trainingPlanAuthor`, season plan and inspection pack spec Q3; #2027). */
+export async function clubPlanAuthor(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  em?: EntityManager,
+): Promise<'coach' | 'coordinator'> {
+  assertRegistered(container, CLUB_CORE_SETTINGS)
+  const { values } = await container.resolve<ClubCoreSettingsService>(CLUB_CORE_SETTINGS).get(scope, em)
+  return values.trainingPlanAuthor
+}
+
+/** Per live group of the club among `ids`: its live season range, or null without one (#2027). */
+export function groupSeasons(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  ids: readonly string[],
+  em?: EntityManager,
+): Promise<Map<string, GroupSeasonRange | null>> {
+  assertRegistered(container, GROUPS_DIRECTORY)
+  return container.resolve<GroupDirectory>(GROUPS_DIRECTORY).seasonsOf(scope, ids, em)
+}
+
+/** The label of a group's age category (`ageCategoryEntryId` of the directory), or null without one (#2027). */
+export async function ageCategoryLabel(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  entryId: string | null,
+  em?: EntityManager,
+): Promise<string | null> {
+  if (!entryId) return null
+  assertRegistered(container, GROUPS_DIRECTORY)
+  const facts = await container.resolve<GroupDirectory>(GROUPS_DIRECTORY).ageCategories(scope, [entryId], em)
+  return facts.get(entryId)?.name ?? null
 }
 
 /** `club_core`'s directory token (`CLUB_CORE_DIRECTORY` in `club_core/di.ts`). */

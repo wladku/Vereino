@@ -71,6 +71,7 @@ export class ClubSettings extends ScopedEntityBase {
     | 'offboardingDeleteAfter'
     | 'formerParticipantRetentionMonths'
     | 'outlineLibraryMaxVisibility'
+    | 'trainingPlanAuthor'
     | 'applicationAgeReferenceDay'
     | 'applicationAnswerDays'
     | 'invitationReminderDays'
@@ -162,6 +163,13 @@ export class ClubSettings extends ScopedEntityBase {
    */
   @Property({ name: 'outline_library_max_visibility', type: 'text', default: 'clubs' })
   outlineLibraryMaxVisibility: string = 'clubs'
+
+  /**
+   * Who writes the season plan of a team group (season plan and inspection pack spec Q3, AF-2; #2027): `coach` (the
+   * default) or `coordinator`; one of `TRAINING_PLAN_AUTHORS` of `lib/settings.ts`.
+   */
+  @Property({ name: 'training_plan_author', type: 'text', default: 'coach' })
+  trainingPlanAuthor: string = 'coach'
 
   /** The age reference day of section applications, `MM-DD` (sign-up form spec DD-J03, REQ-J02). */
   @Property({ name: 'application_age_reference_day', type: 'text', default: '09-01' })

@@ -67,6 +67,9 @@ import {
 
 type Translate = ReturnType<typeof useT>
 
+/** Where a new outline goes: a session, a recurring activity, or a group (the season plan's link, #2027). */
+type OutlineTarget = { occurrenceId?: string; activityId?: string; groupId?: string }
+
 type FormState = {
   language: OutlineLanguage
   topic: string
@@ -79,14 +82,17 @@ type FormState = {
   parts: OutlineParts
 }
 
-function formOf(outline: Outline | null, locale: string): FormState {
+/** What a link fills into a new outline ("New outline for this week" of the season plan, #2027). */
+type OutlinePrefill = { topic?: string; goal?: string; ageCategory?: string }
+
+function formOf(outline: Outline | null, locale: string, prefill: OutlinePrefill = {}): FormState {
   if (!outline) {
     return {
       language: locale === 'en' ? 'en' : 'pl',
-      topic: '',
-      goal: '',
+      topic: prefill.topic ?? '',
+      goal: prefill.goal ?? '',
       specificGoals: '',
-      ageCategory: '',
+      ageCategory: prefill.ageCategory ?? '',
       durationMinutes: '90',
       playersCount: '',
       equipment: '',
@@ -376,9 +382,11 @@ function ExerciseEditor({
 function Editor({
   outline,
   target,
+  prefill,
 }: {
   outline: Outline | null
-  target: { occurrenceId?: string; activityId?: string }
+  target: OutlineTarget
+  prefill?: OutlinePrefill
 }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
@@ -387,7 +395,7 @@ function Editor({
   const idBase = React.useId()
   const ages = useAgeCategories()
   // The editor remounts when the outline's version changes (`key`), so the form starts from the saved state.
-  const [initial] = React.useState<FormState>(() => formOf(outline, locale))
+  const [initial] = React.useState<FormState>(() => formOf(outline, locale, prefill))
   const [form, setForm] = React.useState<FormState>(initial)
   const [busy, setBusy] = React.useState(false)
   const [attempted, setAttempted] = React.useState(false)
@@ -840,7 +848,7 @@ function ExistingOutline({ id }: { id: string }) {
 }
 
 /** A new outline: typed in the editor, or "From a file" (J-OA01; #1733) — the outline and its file in one step. */
-function NewOutline({ target }: { target: { occurrenceId?: string; activityId?: string } }) {
+function NewOutline({ target, prefill }: { target: OutlineTarget; prefill: OutlinePrefill }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -888,7 +896,7 @@ function NewOutline({ target }: { target: { occurrenceId?: string; activityId?: 
           />
         </>
       ) : (
-        <Editor outline={null} target={target} />
+        <Editor outline={null} target={target} prefill={prefill} />
       )}
     </>
   )
@@ -897,9 +905,16 @@ function NewOutline({ target }: { target: { occurrenceId?: string; activityId?: 
 export function OutlineEditorPage({ id }: { id: string | null }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const searchParams = useSearchParams()
-  const target = {
+  const target: OutlineTarget = {
     occurrenceId: searchParams.get('occurrenceId') ?? undefined,
     activityId: searchParams.get('activityId') ?? undefined,
+    // "New outline for this week" of the season plan (#2027): an outline of the group, prefilled from the week.
+    groupId: searchParams.get('groupId') ?? undefined,
+  }
+  const prefill: OutlinePrefill = {
+    topic: searchParams.get('topic') ?? undefined,
+    goal: searchParams.get('goal') ?? undefined,
+    ageCategory: searchParams.get('ageCategory') ?? undefined,
   }
   return (
     <TrainingClubFrame skeleton="fields">
@@ -911,7 +926,7 @@ export function OutlineEditorPage({ id }: { id: string | null }) {
           >
             {t(target.occurrenceId ? 'training.editor.backToSession' : 'training.editor.back')}
           </Link>
-          {id ? <ExistingOutline id={id} /> : <NewOutline target={target} />}
+          {id ? <ExistingOutline id={id} /> : <NewOutline target={target} prefill={prefill} />}
         </section>
       )}
     </TrainingClubFrame>

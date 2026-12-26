@@ -20,6 +20,7 @@ import { AgeCategoryFilter } from './AgeCategoryFilter'
 import { TrainingClubFrame } from './TrainingClubFrame'
 import { EXERCISES_HREF } from '../exercise-client'
 import { INSPECTION_HREF } from './inspection-client'
+import { PLAN_HREF } from './plan-client'
 import { LIBRARY_HREF } from './library-client'
 import {
   newOutlineHref,
@@ -164,6 +165,11 @@ function Outlines() {
           <Button asChild variant="outline" className="min-h-11">
             <Link href={INSPECTION_HREF} data-testid="training-inspection-link">
               {t('training.inspection.title')}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href={PLAN_HREF} data-testid="training-plan-link">
+              {t('training.plan.title')}
             </Link>
           </Button>
           <Button asChild variant="outline" className="min-h-11">

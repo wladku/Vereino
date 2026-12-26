@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the training routes (#628; training outlines spec phases 2 and 4, #683, #685). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check. The library routes show club A what club B published on purpose: their `library` probes check that nothing else of club B comes back. The exercise library routes (#1690) are club-tenant only: a club B exercise id answers 404.",
+  "$comment": "Cross-club isolation probes of the training routes (#628; training outlines spec phases 2 and 4, #683, #685). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check. The library routes show club A what club B published on purpose: their `library` probes check that nothing else of club B comes back. The exercise library routes (#1690) are club-tenant only: a club B exercise id answers 404. The season plan routes (#2027) answer a club B group, section or week like an unknown one (404).",
   "routes": {
     "/api/training/outlines": {
       "GET": [
@@ -137,11 +137,25 @@
       "POST": [
         {
           "probe": "foreign-ref",
-          "body": { "$multipart": { "file": { "$file": "pdf" }, "occurrenceId": "$B:trainingOccurrence" } }
+          "body": {
+            "$multipart": {
+              "file": {
+                "$file": "pdf"
+              },
+              "occurrenceId": "$B:trainingOccurrence"
+            }
+          }
         },
         {
           "probe": "foreign-ref",
-          "body": { "$multipart": { "file": { "$file": "pdf" }, "activityId": "$B:trainingActivity" } }
+          "body": {
+            "$multipart": {
+              "file": {
+                "$file": "pdf"
+              },
+              "activityId": "$B:trainingActivity"
+            }
+          }
         }
       ]
     },
@@ -762,10 +776,88 @@
     },
     "/api/training/inspection": {
       "GET": [
-        { "probe": "read" },
-        { "probe": "read", "query": { "month": "2026-12" } },
-        { "probe": "foreign-ref", "query": { "groupId": "$B:group" } }
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "month": "2026-12"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "query": {
+            "groupId": "$B:group"
+          }
+        }
       ]
+    },
+    "/api/training/plan": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "read",
+          "query": {
+            "from": "2026-12-01",
+            "to": "2027-02-28"
+          }
+        },
+        {
+          "probe": "foreign-ref",
+          "query": {
+            "groupId": "$B:group"
+          }
+        }
+      ]
+    },
+    "/api/training/plan/overview": {
+      "GET": [
+        {
+          "probe": "read"
+        },
+        {
+          "probe": "foreign-ref",
+          "query": {
+            "sectionId": "$B:section"
+          }
+        }
+      ]
+    },
+    "/api/training/plan/weeks": {
+      "POST": {
+        "probe": "foreign-ref",
+        "body": {
+          "groupId": "$B:group",
+          "weekStart": "2027-01-04",
+          "theme": "Probe"
+        }
+      }
+    },
+    "/api/training/plan/weeks/[id]": {
+      "PUT": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:planWeek"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        },
+        "body": {
+          "theme": "Probe"
+        }
+      },
+      "DELETE": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:planWeek"
+        },
+        "headers": {
+          "x-om-ext-optimistic-lock-expected-updated-at": "2020-01-01T00:00:00.000Z"
+        }
+      }
     }
   }
 }

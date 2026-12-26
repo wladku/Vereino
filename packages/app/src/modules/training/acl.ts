@@ -36,6 +36,22 @@ export const features = [
     module: 'training',
     dependsOn: ['training.outlines.write'],
   },
+  {
+    // Season plan and inspection pack spec, phase 2 (AF-3; #2027): the season plan of the team groups the caller
+    // coaches or coordinates (every group for the club administrator), and the coordinator overview.
+    id: 'training.plan.view',
+    title: 'View the season plan of a group and the coordinator overview',
+    module: 'training',
+    dependsOn: ['training.outlines.write'],
+  },
+  {
+    // Writing needs the grant the club setting `trainingPlanAuthor` names too (coach or coordinator; the administrator
+    // always).
+    id: 'training.plan.write',
+    title: 'Write the season plan of a group (as the club setting allows)',
+    module: 'training',
+    dependsOn: ['training.plan.view'],
+  },
 ]
 
 export default features

@@ -5,7 +5,8 @@
 // the club opens its library level to `public`, shares the own outline (with its image) with the public
 // (`libraryPublicEntry`) and the series outline with clubs on Vereino (`libraryEntry`) — the library tenant is created
 // first (`training library-init`, idempotent; the harness configures it); the ref of the public outline's main
-// exercise is `libraryExercise` (exercise library phase 2, #1723).
+// exercise is `libraryExercise` (exercise library phase 2, #1723). The season plan (#2027): Żaki's coach plans the week
+// of the first session, linked to the own outline (`planWeek`).
 import { expect } from '@playwright/test'
 import { addDays, safeDay, weekdayOf } from '../activities'
 import { OPTIMISTIC_LOCK_HEADER, mercato } from '../club'
@@ -128,6 +129,19 @@ export const seedTraining: ModuleSeed = async ({ request, seeded, api }) => {
     status: 201,
   })
   refs.exercise = String(saved.body?.id)
+  // The season plan (#2027): under the default setting the coach writes it.
+  const week = await api<Created>('POST', '/api/training/plan/weeks', {
+    token: coach,
+    data: {
+      groupId: refs.group,
+      weekStart: day,
+      theme: 'Gra 1×1',
+      goal: 'Odwaga w dryblingu',
+      outlineId: refs.outline,
+    },
+    status: 201,
+  })
+  refs.planWeek = String(week.body?.id)
   seeded.markers.push(
     refs.outline,
     refs.seriesOutline,
@@ -135,6 +149,7 @@ export const seedTraining: ModuleSeed = async ({ request, seeded, api }) => {
     refs.outlineImage,
     refs.outlineFile,
     refs.exercise,
+    refs.planWeek,
   )
 }
 
