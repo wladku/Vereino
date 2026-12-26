@@ -3,7 +3,11 @@ import {
   PASSWORD_ERROR_KEYS,
   hasPasswordChangedMarker,
   passwordChangeAnswerProblem,
+  PASSWORD_SETUP_ERROR_KEYS,
+  newPasswordProblems,
   passwordFormProblems,
+  passwordSetupAnswerProblem,
+  passwordSetupRedirect,
   withoutPasswordChangedMarker,
 } from '../password-change'
 
@@ -106,5 +110,63 @@ describe('password changed marker', () => {
   it('is dropped and keeps the other parameters', () => {
     expect(withoutPasswordChangedMarker('?password=changed')).toBe('')
     expect(withoutPasswordChangedMarker('?a=1&password=changed')).toBe('?a=1')
+  })
+})
+
+describe('newPasswordProblems (#1947)', () => {
+  const meets = (password: string) => password.length >= 12
+
+  it('finds nothing for a password that meets the policy and is repeated', () => {
+    const values = {
+      password: 'long enough words',
+      confirmPassword: 'long enough words',
+    }
+    expect(newPasswordProblems(values, meets)).toEqual([])
+  })
+
+  it('names a missing password, a password below the policy and a differing repeat', () => {
+    expect(newPasswordProblems({ password: '', confirmPassword: '' }, meets).map((entry) => entry.field)).toEqual([
+      'password',
+    ])
+    const differing = { password: SHORT, confirmPassword: LONGER }
+    expect(newPasswordProblems(differing, meets).map((entry) => entry.field)).toEqual(['password', 'confirmPassword'])
+  })
+})
+
+describe('passwordSetupAnswerProblem (#1947)', () => {
+  it('shows a code of the password check at the password', () => {
+    expect(passwordSetupAnswerProblem(422, { code: 'password_too_common' })).toEqual({
+      field: 'password',
+      messageKey: 'foundation.errors.password_too_common',
+      message: null,
+    })
+  })
+
+  it('reads any other 400 as a link that stopped working', () => {
+    expect(passwordSetupAnswerProblem(400, { ok: false, error: 'Invalid or expired token' })).toEqual({
+      field: null,
+      messageKey: PASSWORD_SETUP_ERROR_KEYS.expired,
+      message: null,
+    })
+  })
+
+  it('reads anything else as a failed save', () => {
+    expect(passwordSetupAnswerProblem(429, { error: 'Too many requests' }).messageKey).toBe(
+      PASSWORD_SETUP_ERROR_KEYS.save,
+    )
+    expect(passwordSetupAnswerProblem(0, null).messageKey).toBe(PASSWORD_SETUP_ERROR_KEYS.save)
+  })
+})
+
+describe('passwordSetupRedirect (#1947)', () => {
+  it("keeps the platform's path on this address", () => {
+    expect(passwordSetupRedirect({ ok: true, redirect: '/login?tenant=t1' })).toBe('/login?tenant=t1')
+  })
+
+  it('falls back to /login for anything else', () => {
+    expect(passwordSetupRedirect({ ok: true, redirect: '//evil.example/login' })).toBe('/login')
+    expect(passwordSetupRedirect({ ok: true, redirect: 'https://evil.example' })).toBe('/login')
+    expect(passwordSetupRedirect({ ok: true })).toBe('/login')
+    expect(passwordSetupRedirect(null)).toBe('/login')
   })
 })
