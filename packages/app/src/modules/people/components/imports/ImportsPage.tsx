@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { RowActions } from '@open-mercato/ui/backend/RowActions'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { TableLoadError } from '@vereino/ui'
 import type { TableColumns, Translate } from '../client-helpers'
@@ -35,7 +35,7 @@ function summaryLabel(t: Translate, row: ImportRow): string {
   })
 }
 
-function buildColumns(t: Translate): TableColumns<ImportRow> {
+function buildColumns(t: Translate, locale: string): TableColumns<ImportRow> {
   return [
     {
       id: 'createdAt',
@@ -44,7 +44,7 @@ function buildColumns(t: Translate): TableColumns<ImportRow> {
       meta: { priority: 1 },
       cell: ({ row }) => (
         <Link className="font-medium underline-offset-4 hover:underline" href={`${IMPORTS_HREF}/${row.original.id}`}>
-          {instantLabel(row.original.createdAt)}
+          {instantLabel(row.original.createdAt, locale)}
         </Link>
       ),
     },
@@ -84,7 +84,7 @@ function buildColumns(t: Translate): TableColumns<ImportRow> {
         row.original.committedAt
           ? t('people.imports.history.committedBy', {
               name: row.original.committedBy?.name ?? t('people.common.empty'),
-              at: instantLabel(row.original.committedAt),
+              at: instantLabel(row.original.committedAt, locale),
             })
           : t('people.common.empty'),
     },
@@ -93,6 +93,7 @@ function buildColumns(t: Translate): TableColumns<ImportRow> {
 
 export function ImportsPage() {
   const t = useT()
+  const locale = useLocale()
   const router = useRouter()
   const scopeVersion = useOrganizationScopeVersion()
   const [page, setPage] = React.useState(1)
@@ -106,7 +107,7 @@ export function ImportsPage() {
       return call.result
     },
   })
-  const columns = React.useMemo(() => buildColumns(t), [t])
+  const columns = React.useMemo(() => buildColumns(t, locale), [t, locale])
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
