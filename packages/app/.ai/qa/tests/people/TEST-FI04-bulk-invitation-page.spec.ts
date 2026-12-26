@@ -97,7 +97,8 @@ test('TEST-FI04 the administrator previews and sends the invitations from the pa
     const result = page.getByTestId('people-bulk-result-summary')
     await expect(result).toHaveText(uiText('people.invitations.bulk.result', { params: { invited: 3, failed: 0 } }))
     await expect(page.getByTestId('people-bulk-result')).toBeFocused()
-    await expect(page.getByTestId('people-bulk-empty')).toBeVisible()
+    // Nobody left to invite: the guardians still listed miss data, so the notice names that, not "invited" (#1985).
+    await expect(page.getByTestId('people-bulk-empty')).toHaveAttribute('data-reason', 'needs_office')
     await expect(page.getByTestId('people-bulk-count-invited')).toHaveText('3')
     await expect(page.getByTestId('people-bulk-send')).toBeDisabled()
     await page.screenshot({ path: testInfo.outputPath('fi04-result-en-1280.png'), fullPage: true })
