@@ -21,7 +21,9 @@ import { challenged, cleanApi, staffAccount, wrongCode, type StaffAccount } from
 //   - a challenge ten minutes after its sign-in refuses its own right code (`second_factor_challenge_expired`);
 //   - the fourth resend of one challenge is refused (429 `second_factor_resend_limited` without `nextResendAt`), and
 //     the refusal keeps the challenge, whose last code still verifies;
-//   - with the store unable to write (the file made read-only), sign-in, a wrong-code `verify` and `resend` answer 503
+//   - with the store unable to write (its directory made read-only: the JSON file provider of Open Mercato 0.11.0
+//     stages each write in a file beside the store and renames it over the store, so a read-only store file alone
+//     no longer stops a write), sign-in, a wrong-code `verify` and `resend` answer 503
 //     `second_factor_unavailable` and no session is issued;
 //   - with the mail capture unable to write (the platform sender fails), sign-in and `resend` answer 503 likewise.
 // A read-only store still answers reads, so the right code is not tried there: deleting the used marker is reported,
@@ -99,13 +101,16 @@ test('ISSUE-1968 the super-admin and the treasurer get nothing for a provisional
 test.describe('on a second app process', () => {
   let app: ClubDomainApp | null = null
   let stateDir = ''
+  let cacheDir = ''
   let cacheFile = ''
   let mailFile = ''
 
   test.beforeAll(async () => {
     test.setTimeout(300_000)
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-1968-'))
-    cacheFile = path.join(stateDir, 'cache.json')
+    cacheDir = path.join(stateDir, 'cache')
+    fs.mkdirSync(cacheDir, { mode: 0o700 })
+    cacheFile = path.join(cacheDir, 'cache.json')
     mailFile = path.join(stateDir, 'mail.jsonl')
     app = await startClubDomainApp({
       CACHE_STRATEGY: 'jsonfile',
@@ -117,6 +122,7 @@ test.describe('on a second app process', () => {
   test.afterAll(async () => {
     test.setTimeout(120_000)
     if (app) await app.stop()
+    if (cacheDir && fs.existsSync(cacheDir)) fs.chmodSync(cacheDir, 0o700)
     for (const file of [cacheFile, mailFile]) if (file && fs.existsSync(file)) fs.chmodSync(file, 0o600)
     if (stateDir) fs.rmSync(stateDir, { recursive: true, force: true })
   })
@@ -302,7 +308,7 @@ test.describe('on a second app process', () => {
         marker.lastSentAt -= RESEND_SPACING_MS + 1_000
       })
       const olaSessions = await liveSessions(ola.userId)
-      fs.chmodSync(cacheFile, 0o400)
+      fs.chmodSync(cacheDir, 0o500)
       try {
         expectUnavailable(await loginOn(api, ola.email, ola.password), 'sign-in, store down')
         expectUnavailable(await verifyOn(api, open.token, wrongCode(open.code)), 'verify, store down')
@@ -311,7 +317,7 @@ test.describe('on a second app process', () => {
         expect(resend.cookies).toEqual([])
         expect(await liveSessions(ola.userId)).toBe(olaSessions)
       } finally {
-        fs.chmodSync(cacheFile, 0o600)
+        fs.chmodSync(cacheDir, 0o700)
       }
 
       // (d) The mail sender fails: sign-in and a resend answer 503; no session is issued.
