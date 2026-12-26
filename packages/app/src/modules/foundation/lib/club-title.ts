@@ -28,6 +28,18 @@ export function baseTitleKey(titleKey: string | null | undefined): string | null
   return key.slice(0, -CLUB_TITLE_SUFFIX.length)
 }
 
+/**
+ * The only channel the platform may deliver a Vereino notice on (messaging primitives spec AC-M04; #1977). Vereino
+ * sends its e-mails itself (`dispatch`, with its templates, language and opt-out rules); a per-send target keeps a
+ * stored type override (`PATCH /api/notifications/types`) from turning the platform's notification e-mail on.
+ */
+export const NOTICE_CHANNELS: readonly string[] = ['in_app']
+
+/** The batch with the per-send channel target `NOTICE_CHANNELS`, whatever channels the caller set. */
+export function inAppOnly<T extends object>(batch: T): T & { channels: string[] } {
+  return { ...batch, channels: [...NOTICE_CHANNELS] }
+}
+
 /** Which recipients of one club get the prefix, and the club's short name. */
 export type ClubTitlePrefix = { club: string; userIds: readonly string[] }
 
