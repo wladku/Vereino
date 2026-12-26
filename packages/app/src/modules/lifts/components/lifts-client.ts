@@ -3,7 +3,7 @@
 // session view, my lifts, and the writes. Every write answers `{ ok, code, message }` so a sheet can show the coded
 // refusal (409 seats full, passenger taken, closed, notice required, version conflict) next to its fields.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { grantsFeature } from '@vereino/ui'
+import { grantedFromFeatureCheck, grantsFeature } from '@vereino/ui'
 import type { Direction } from '../lib/rules'
 
 export const LIFTS_QUERY_KEY = 'lifts-session'
@@ -225,7 +225,8 @@ export type TransportCount = {
 
 /**
  * Whether the caller has `lifts.transport.view`: the platform feature check runs before any staff read, so a caller
- * without it makes no call the route refuses (lesson `club-spot-widgets-hide-themselves-when-refused`).
+ * without it makes no call the route refuses (lesson `club-spot-widgets-hide-themselves-when-refused`). A failed check
+ * (network error, 5xx) throws, so the query retries it instead of hiding the section for good (#2015).
  */
 export async function canViewTransport(): Promise<boolean> {
   const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
@@ -233,8 +234,7 @@ export async function canViewTransport(): Promise<boolean> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ features: [TRANSPORT_FEATURE] }),
   })
-  const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
-  return grantsFeature(granted, TRANSPORT_FEATURE)
+  return grantsFeature(grantedFromFeatureCheck(check), TRANSPORT_FEATURE)
 }
 
 export async function fetchTransport(occurrenceId: string): Promise<Load<Transport>> {

@@ -9,7 +9,7 @@ import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, StatusTag } from '@vereino/ui'
 import {
   TRANSPORT_COUNTS_QUERY_KEY,
   TRANSPORT_FEATURE_QUERY_KEY,
@@ -21,7 +21,11 @@ export type SessionRowBadgeContext = { occurrenceId?: string; occurrenceIds?: st
 
 function RowBadge({ occurrenceId, occurrenceIds }: { occurrenceId: string; occurrenceIds: readonly string[] }) {
   const t = useT()
-  const feature = useQuery({ queryKey: [TRANSPORT_FEATURE_QUERY_KEY], queryFn: canViewTransport, retry: false })
+  const feature = useQuery({
+    queryKey: [TRANSPORT_FEATURE_QUERY_KEY],
+    queryFn: canViewTransport,
+    retry: FEATURE_CHECK_RETRIES,
+  })
   const counts = useQuery({
     queryKey: [TRANSPORT_COUNTS_QUERY_KEY, occurrenceIds.join(',')],
     queryFn: () => fetchTransportCounts(occurrenceIds),
