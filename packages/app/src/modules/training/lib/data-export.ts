@@ -4,7 +4,8 @@
 // library tenant's rows are never read. An outline copied from the library keeps its origin's credit, which may name
 // another club's author: the export leaves that credit out (art. 15(4)) and says only that the outline is a copy. The
 // files of an outline (training outline attachments spec *Security* → Data export; #1732) by name, kind, size and
-// attachment id, never the bytes.
+// attachment id, never the bytes. The season plan weeks the subject wrote (season plan and inspection pack spec *Data
+// Model* → data protection; #2027): their texts, group, week and outline link, never another person's name.
 // Pure: the rows are passed in.
 import { readFiles } from './files'
 import { OUTLINE_PARTS, type OutlineParts } from './outline'
@@ -138,6 +139,33 @@ export function exerciseExportRow(row: ExerciseExportSource) {
     playersMin: row.playersMin,
     playersMax: row.playersMax,
     savedFromElsewhere: row.origin !== null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  }
+}
+
+export type PlanWeekExportSource = {
+  id: string
+  groupId: string
+  weekStart: string
+  theme: string
+  goal: string
+  note: string
+  outlineId: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+/** A season plan week the subject wrote (#2027): its texts, its group and week, its outline link. */
+export function planWeekExportRow(row: PlanWeekExportSource) {
+  return {
+    id: row.id,
+    groupId: row.groupId,
+    weekStart: row.weekStart,
+    theme: row.theme,
+    goal: row.goal,
+    note: row.note,
+    outlineId: row.outlineId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

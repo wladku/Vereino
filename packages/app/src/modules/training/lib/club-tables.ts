@@ -12,4 +12,6 @@ export const TRAINING_CLUB_TABLES: readonly string[] = [
   'training_library_uses',
   'training_library_reports',
   'training_library_exercises',
+  // The season plan of the club's team groups (season plan and inspection pack spec phase 2; #2027).
+  'training_plan_weeks',
 ]

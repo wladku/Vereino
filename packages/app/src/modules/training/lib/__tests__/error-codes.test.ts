@@ -35,6 +35,9 @@ describe('training error codes', () => {
       'rating_requires_use',
       'library_report_exists',
       'group_not_in_scope',
+      'plan_week_exists',
+      'plan_forbidden_by_setting',
+      'outline_not_in_group',
     ])
     for (const entry of errorCodes) {
       expect(entry.messageKey).toBe(`training.errors.${entry.code}`)

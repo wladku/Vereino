@@ -5,15 +5,16 @@
 // narrowed to the subject's tenant and organization; the library tenant is never read (its entries are snapshots the
 // library service alone touches). The name consent itself is `people`'s (`publishNameConsentAt` of the subject record).
 // Every section is always present, empty for a person who wrote no outline; the exercise library (#1690) adds the
-// exercises the person saved.
+// exercises the person saved, the season plan (#2027) the weeks they wrote.
 import type { DataExportRow, PersonDataExportContributor } from '../../people/services/data-export'
-import { Exercise, Outline, OutlineAuthor } from '../data/entities'
+import { Exercise, Outline, OutlineAuthor, PlanWeek } from '../data/entities'
 import {
   TRAINING_EXPORT_ACTIVITY,
   TRAINING_EXPORT_MODULE,
   authorTermsExportRow,
   exerciseExportRow,
   outlineExportRow,
+  planWeekExportRow,
 } from '../lib/data-export'
 
 /** The token `people` reads (`dataExportContributorToken('training')`). */
@@ -37,6 +38,11 @@ export function createDataExportContribution(): PersonDataExportContributor {
         Exercise,
         { ...scope, authorPersonId: subject.personId, deletedAt: null },
         { orderBy: { createdAt: 'asc', id: 'asc' } },
+      )
+      const weeks = await em.find(
+        PlanWeek,
+        { ...scope, createdByPersonId: subject.personId, deletedAt: null },
+        { orderBy: { weekStart: 'asc', id: 'asc' } },
       )
       const section = (table: string, rows: object[]) => ({
         module: TRAINING_EXPORT_MODULE,
@@ -99,6 +105,22 @@ export function createDataExportContribution(): PersonDataExportContributor {
                 playersMin: row.playersMin ?? null,
                 playersMax: row.playersMax ?? null,
                 origin: row.origin ?? null,
+              }),
+            ),
+          ),
+          section(
+            'training_plan_weeks',
+            weeks.map((row) =>
+              planWeekExportRow({
+                id: row.id,
+                groupId: row.groupId,
+                weekStart: row.weekStart,
+                theme: row.theme,
+                goal: row.goal,
+                note: row.note,
+                outlineId: row.outlineId ?? null,
+                createdAt: row.createdAt,
+                updatedAt: row.updatedAt,
               }),
             ),
           ),

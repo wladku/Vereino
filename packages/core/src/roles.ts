@@ -131,6 +131,10 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.library.publish',
       // The inspection pack of the own sections' groups (season plan and inspection pack spec, AF-3; #2026).
       'training.inspection.view',
+      // The season plan of the own sections' teams: read, and write when the club setting says the coordinator writes
+      // it (season plan and inspection pack spec, AF-3; #2027).
+      'training.plan.view',
+      'training.plan.write',
       // Applications to the coordinator's sections: see and decide (sign-up form spec BR-J5, #799).
       'enrolment.applications.view',
       'enrolment.applications.decide',
@@ -182,6 +186,10 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       'training.library.publish',
       // The inspection pack of the groups the coach runs (season plan and inspection pack spec, AF-3; #2026).
       'training.inspection.view',
+      // The season plan of the teams the coach runs: read, and write when the club setting says the coach writes it
+      // (season plan and inspection pack spec, AF-3; #2027).
+      'training.plan.view',
+      'training.plan.write',
       // Trial participants of the coach's sessions (sign-up form spec phase 4, #799).
       'enrolment.trials.mark',
       // Sign-up of the club events the coach is named an organiser of (open tournaments spec BR-OE5, DD-OE12; #1111).

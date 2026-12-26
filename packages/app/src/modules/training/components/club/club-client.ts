@@ -255,7 +255,7 @@ export type OutlineInput = {
 }
 
 export async function createOutline(
-  input: OutlineInput & { occurrenceId?: string; activityId?: string },
+  input: OutlineInput & { occurrenceId?: string; activityId?: string; groupId?: string },
   errorMessage: string,
 ): Promise<{ id: string; updatedAt: string }> {
   const call = await apiCallOrThrow<{ id: string; updatedAt: string }>(

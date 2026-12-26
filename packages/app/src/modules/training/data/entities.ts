@@ -571,3 +571,45 @@ export class SharedExercise extends ScopedEntityBase {
   @Property({ name: 'published_at', type: Date })
   publishedAt!: Date
 }
+
+/**
+ * One week of a team group's season plan (season plan and inspection pack spec *Data Model* → `training_plan_weeks`,
+ * *Season plan week*, design choices 1 and 7, AF-1; #2027): a theme (3–200), a goal and a note (each up to 1000,
+ * default `''`) and an optional link to one outline of the group (an own outline of it, its series outline or a
+ * session copy). `week_start` is the Monday of the week in the club's time zone; at most one live row per group and
+ * week. `group_id`, `outline_id` and `created_by_person_id` are scalar ids of `groups`, `training` and `people`
+ * records. The season is derived from the group, never stored: a group that changes season keeps its rows by date.
+ * Coaching content, not personal data, so not encrypted. Edited in place (`updated_at` is the lock token); soft delete.
+ */
+@Entity({ tableName: 'training_plan_weeks' })
+@Index({
+  name: 'training_plan_weeks_org_group_week_unique',
+  expression:
+    'create unique index "training_plan_weeks_org_group_week_unique" on "training_plan_weeks" ("organization_id", "group_id", "week_start") where deleted_at is null',
+})
+@Index({ name: 'training_plan_weeks_org_group_week_idx', properties: ['organizationId', 'groupId', 'weekStart'] })
+@Index({ name: 'training_plan_weeks_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
+export class PlanWeek extends ScopedEntityBase {
+  [OptionalProps]?: ScopedEntityOptionalProps | 'goal' | 'note' | 'outlineId'
+
+  @Property({ name: 'group_id', type: 'uuid' })
+  groupId!: string
+
+  @Property({ name: 'week_start', type: 'date' })
+  weekStart!: string
+
+  @Property({ name: 'theme', type: 'text' })
+  theme!: string
+
+  @Property({ name: 'goal', type: 'text', default: '' })
+  goal: string = ''
+
+  @Property({ name: 'note', type: 'text', default: '' })
+  note: string = ''
+
+  @Property({ name: 'outline_id', type: 'uuid', nullable: true })
+  outlineId?: string | null
+
+  @Property({ name: 'created_by_person_id', type: 'uuid' })
+  createdByPersonId!: string
+}

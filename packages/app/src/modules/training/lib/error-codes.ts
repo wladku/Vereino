@@ -67,6 +67,11 @@ export const errorCodes = [
   // The inspection pack (season plan and inspection pack spec, phase 1; #2026): a group the caller does not coach or
   // coordinate (or of another club) answers like an unknown one.
   { code: 'group_not_in_scope', status: 404, messageKey: 'training.errors.group_not_in_scope' },
+  // The season plan (phase 2; #2027): one row per group and week; a writer the club setting `trainingPlanAuthor` does
+  // not name (a coordinator under `coach`, a coach under `coordinator`); a linked outline of another group.
+  { code: 'plan_week_exists', status: 409, messageKey: 'training.errors.plan_week_exists' },
+  { code: 'plan_forbidden_by_setting', status: 403, messageKey: 'training.errors.plan_forbidden_by_setting' },
+  { code: 'outline_not_in_group', status: 422, messageKey: 'training.errors.outline_not_in_group' },
 ] as const satisfies ErrorCodeTable
 
 export type TrainingErrorCode = (typeof errorCodes)[number]['code']

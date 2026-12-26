@@ -6,6 +6,7 @@ import {
   exerciseExportRow,
   exportParts,
   outlineExportRow,
+  planWeekExportRow,
   type OutlineExportSource,
 } from '../data-export'
 import type { OutlineParts } from '../outline'
@@ -183,6 +184,34 @@ describe('training data export: exercises (#1690)', () => {
     expect(exerciseExportRow({ ...exercise, image: null, origin: null })).toMatchObject({
       imageAttachmentId: null,
       savedFromElsewhere: false,
+    })
+  })
+})
+
+describe('planWeekExportRow (#2027)', () => {
+  it('exports the texts, the group, the week and the outline link', () => {
+    expect(
+      planWeekExportRow({
+        id: ID,
+        groupId: OWNER,
+        weekStart: '2027-01-04',
+        theme: 'Rondo',
+        goal: 'Utrzymanie piłki',
+        note: '',
+        outlineId: ENTRY,
+        createdAt: CREATED,
+        updatedAt: UPDATED,
+      }),
+    ).toEqual({
+      id: ID,
+      groupId: OWNER,
+      weekStart: '2027-01-04',
+      theme: 'Rondo',
+      goal: 'Utrzymanie piłki',
+      note: '',
+      outlineId: ENTRY,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-02T11:30:00.000Z',
     })
   })
 })

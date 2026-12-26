@@ -93,6 +93,15 @@ export type GroupDirectory = {
     em?: EntityManager,
   ): Promise<GroupParticipantPeriods>
   /**
+   * Per group id asked for and found (live, of the club): its live season range, or null without one — the default
+   * window of a team's season plan (season plan and inspection pack spec *Season plan week*; #2027).
+   */
+  seasonsOf(
+    scope: GroupsScope,
+    groupIds: readonly string[],
+    em?: EntityManager,
+  ): Promise<Map<string, GroupSeasonRange | null>>
+  /**
    * The live active groups of the organization, by name: all of them (`filter` null), or those in `sectionIds` or
    * among `groupIds` — the targets an author may address (foundation III `AudiencePicker`, #35). The caller derives
    * the filter from the author's grants. `{ sectionIds: [sectionId] }` is one section's groups, each with its level
@@ -223,14 +232,14 @@ export async function membershipsOf(
   }))
 }
 
-export async function participantPeriodsOf(
+export async function seasonsOf(
   em: EntityManager,
   scope: GroupsScope,
   groupIds: readonly string[],
-  window: { from: CalendarDate; to: CalendarDate },
-): Promise<GroupParticipantPeriods> {
+): Promise<Map<string, GroupSeasonRange | null>> {
   const unique = [...new Set(groupIds)]
-  if (unique.length === 0) return { periods: [], seasons: new Map() }
+  const seasons = new Map<string, GroupSeasonRange | null>()
+  if (unique.length === 0) return seasons
   const groups = await em.find(
     Group,
     { ...scope, id: { $in: unique }, deletedAt: null },
@@ -246,12 +255,23 @@ export async function participantPeriodsOf(
         )
       : []
   const seasonById = new Map(seasonRows.map((row) => [row.id, row]))
-  const seasons = new Map<string, GroupSeasonRange | null>()
   for (const group of groups) {
     const season = group.seasonId ? seasonById.get(group.seasonId) : undefined
     seasons.set(group.id, season ? { seasonId: season.id, startsOn: season.startsOn, endsOn: season.endsOn } : null)
   }
-  const found = groups.map((group) => group.id)
+  return seasons
+}
+
+export async function participantPeriodsOf(
+  em: EntityManager,
+  scope: GroupsScope,
+  groupIds: readonly string[],
+  window: { from: CalendarDate; to: CalendarDate },
+): Promise<GroupParticipantPeriods> {
+  const unique = [...new Set(groupIds)]
+  if (unique.length === 0) return { periods: [], seasons: new Map() }
+  const seasons = await seasonsOf(em, scope, unique)
+  const found = [...seasons.keys()]
   if (found.length === 0) return { periods: [], seasons }
   const rows = await em.find(
     GroupMembership,
@@ -413,6 +433,7 @@ export function createGroupDirectory(getEm: () => EntityManager): GroupDirectory
     membershipsOf: (scope, personIds, window, em) => membershipsOf(em ?? getEm().fork(), scope, personIds, window),
     participantPeriodsOf: (scope, groupIds, window, em) =>
       participantPeriodsOf(em ?? getEm().fork(), scope, groupIds, window),
+    seasonsOf: (scope, groupIds, em) => seasonsOf(em ?? getEm().fork(), scope, groupIds),
     listGroups: (scope, filter, em) => listGroups(em ?? getEm().fork(), scope, filter),
     leaderIdsOn: (scope, date, em) => leaderIdsOn(em ?? getEm().fork(), scope, date),
     leaderMembershipStarts: (scope, em) => leaderMembershipStarts(em ?? getEm().fork(), scope),

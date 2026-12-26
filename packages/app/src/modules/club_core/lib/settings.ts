@@ -155,6 +155,19 @@ export function isOrganiserLegalForm(value: unknown): value is OrganiserLegalFor
   return (ORGANISER_LEGAL_FORMS as readonly unknown[]).includes(value)
 }
 
+/**
+ * Who writes the season plan of a team group (season plan and inspection pack spec Q3, design choice 1, AF-2; #2027):
+ * `coach` (the group's coaches; the default) or `coordinator` (the coordinators of the group's section). The club
+ * administrator writes under either; the other side reads.
+ */
+export const TRAINING_PLAN_AUTHORS = ['coach', 'coordinator'] as const
+export type TrainingPlanAuthor = (typeof TRAINING_PLAN_AUTHORS)[number]
+
+/** True for a known season plan author. */
+export function isTrainingPlanAuthor(value: unknown): value is TrainingPlanAuthor {
+  return (TRAINING_PLAN_AUTHORS as readonly unknown[]).includes(value)
+}
+
 /** Who pays the online payment commission (R13). */
 export const ONLINE_FEE_MODES = ['club_pays', 'payer_pays'] as const
 /** How coaches are settled (R14); a stored setting only until the settlement work (A05). */
@@ -261,6 +274,8 @@ export const clubSettingFieldSchemas = {
     .max(INVITATION_REMINDER_DAYS_RANGE.max),
   /** The widest training outline library level (B-O1, BR-O4; #685). */
   outlineLibraryMaxVisibility: z.enum(OUTLINE_LIBRARY_LEVELS),
+  /** Who writes the season plan of a team group (#2027): the coaches (default) or the section coordinators. */
+  trainingPlanAuthor: z.enum(TRAINING_PLAN_AUTHORS),
   /** The PZPN certification level (REQ-SZ01, #1020); null = not a certified school. */
   pzpnCertificationLevel: z.enum(PZPN_CERTIFICATION_LEVELS).nullable(),
   /** The day (`MM-DD`) whose latest occurrence fixes an applicant's age (sign-up form spec DD-J03, REQ-J02). */
@@ -321,6 +336,7 @@ export const CLUB_SETTINGS_DEFAULTS: Readonly<ClubSettingsValues> = {
   formerParticipantRetentionMonths: 12,
   invitationReminderDays: 5,
   outlineLibraryMaxVisibility: 'clubs',
+  trainingPlanAuthor: 'coach',
   pzpnCertificationLevel: null,
   applicationAgeReferenceDay: '09-01',
   applicationAnswerDays: 7,
