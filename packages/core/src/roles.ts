@@ -129,6 +129,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // The shared outline library: browse, copy, rate, report, publish up to the club level (#685).
       'training.library.use',
       'training.library.publish',
+      // The inspection pack of the own sections' groups (season plan and inspection pack spec, AF-3; #2026).
+      'training.inspection.view',
       // Applications to the coordinator's sections: see and decide (sign-up form spec BR-J5, #799).
       'enrolment.applications.view',
       'enrolment.applications.decide',
@@ -178,6 +180,8 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // The shared outline library: browse, copy, rate, report, publish own outlines (#685).
       'training.library.use',
       'training.library.publish',
+      // The inspection pack of the groups the coach runs (season plan and inspection pack spec, AF-3; #2026).
+      'training.inspection.view',
       // Trial participants of the coach's sessions (sign-up form spec phase 4, #799).
       'enrolment.trials.mark',
       // Sign-up of the club events the coach is named an organiser of (open tournaments spec BR-OE5, DD-OE12; #1111).

@@ -5,6 +5,7 @@
 // administrator); filters by topic text, age category (a select of the club's categories, #1693) and part (an outline
 // with exercises in it; #847); "New outline". States: loading, error with retry, empty.
 // "Sessions" and "All" list by session date, the next session first; "Show more" loads the next page (#1270).
+// "For an inspection" opens the inspection pack of a group and month (#2026).
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -18,6 +19,7 @@ import { OUTLINE_PARTS, type OutlinePart } from '../../lib/outline'
 import { AgeCategoryFilter } from './AgeCategoryFilter'
 import { TrainingClubFrame } from './TrainingClubFrame'
 import { EXERCISES_HREF } from '../exercise-client'
+import { INSPECTION_HREF } from './inspection-client'
 import { LIBRARY_HREF } from './library-client'
 import {
   newOutlineHref,
@@ -157,6 +159,11 @@ function Outlines() {
           <Button asChild variant="outline" className="min-h-11">
             <Link href={EXERCISES_HREF} data-testid="training-exercises-link">
               {t('training.exercises.title')}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link href={INSPECTION_HREF} data-testid="training-inspection-link">
+              {t('training.inspection.title')}
             </Link>
           </Button>
           <Button asChild variant="outline" className="min-h-11">

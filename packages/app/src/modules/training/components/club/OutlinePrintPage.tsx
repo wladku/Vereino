@@ -25,14 +25,14 @@ import { outlineHref, useOutline, type Outline } from './club-client'
 export type PrintLabels = Record<OutlineLanguage, Record<string, string>>
 
 /** Everything but the sheet is hidden in print media; the sheet fills an A4 page. */
-const PRINT_CSS = `
+export const PRINT_CSS = `
 @page { size: A4 portrait; margin: 12mm; }
 @media print {
   body * { visibility: hidden; }
   [data-print-sheet], [data-print-sheet] * { visibility: visible; }
   [data-print-sheet] { position: absolute; inset: 0 auto auto 0; width: 100%; }
   [data-print-sheet] tr, [data-print-sheet] img { break-inside: avoid; }
-  [data-print-photo] { break-before: page; }
+  [data-print-photo], [data-print-break] + [data-print-break] { break-before: page; }
   [data-print-photo] img { max-height: 250mm; }
 }
 `
@@ -48,7 +48,41 @@ function formatTime(value: string, language: OutlineLanguage): string {
   })
 }
 
-function Sheet({ outline, clubName, labels }: { outline: Outline; clubName: string; labels: Record<string, string> }) {
+/** What the sheet prints: the outline's content and its session, no times of the record (the inspection pack, #2026). */
+export type PrintableOutline = Pick<
+  Outline,
+  | 'id'
+  | 'language'
+  | 'groupName'
+  | 'ageCategory'
+  | 'authorName'
+  | 'playersCount'
+  | 'durationMinutes'
+  | 'topic'
+  | 'goal'
+  | 'specificGoals'
+  | 'equipment'
+  | 'parts'
+  | 'files'
+  | 'minutes'
+  | 'session'
+>
+
+/**
+ * One outline in the PZPN layout. `standalone` marks it as the printed sheet itself (the single-outline page); the
+ * inspection pack prints several inside one printed container, each from a new page (#2026).
+ */
+export function OutlineSheet({
+  outline,
+  clubName,
+  labels,
+  standalone = true,
+}: {
+  outline: PrintableOutline
+  clubName: string
+  labels: Record<string, string>
+  standalone?: boolean
+}) {
   // The club's words for people (section vocabulary REQ-SV03; #1682): `coach__classes` when the club's sections differ.
   const vocabulary = clubVocabularyOf(useVocabulary(apiCall)) ?? 'sport'
   const label = (key: string) => labels[pickVocabularyKey((variant) => variant in labels, key, vocabulary)] ?? key
@@ -75,7 +109,8 @@ function Sheet({ outline, clubName, labels }: { outline: Outline; clubName: stri
   const pdfs = outline.files.filter((file) => file.kind === 'pdf')
   return (
     <article
-      data-print-sheet
+      data-print-sheet={standalone ? '' : undefined}
+      data-print-break={standalone ? undefined : ''}
       lang={outline.language}
       className="bg-background text-foreground flex flex-col gap-4 text-sm"
       data-testid="training-print-sheet"
@@ -213,7 +248,7 @@ export function OutlinePrintPage({ id, labels }: { id: string; labels: PrintLabe
       />
     )
   } else {
-    body = <Sheet outline={outline} clubName={outline.clubName ?? ''} labels={labels[outline.language]} />
+    body = <OutlineSheet outline={outline} clubName={outline.clubName ?? ''} labels={labels[outline.language]} />
   }
 
   return (

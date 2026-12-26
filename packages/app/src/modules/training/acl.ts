@@ -28,6 +28,14 @@ export const features = [
     module: 'training',
     dependsOn: ['training.library.use'],
   },
+  {
+    // Season plan and inspection pack spec, phase 1 (AF-3; #2026): the pack of the groups the caller coaches or
+    // coordinates (every group for the club administrator), read-only.
+    id: 'training.inspection.view',
+    title: 'View the inspection pack of a group and month (sessions and their outlines)',
+    module: 'training',
+    dependsOn: ['training.outlines.write'],
+  },
 ]
 
 export default features
