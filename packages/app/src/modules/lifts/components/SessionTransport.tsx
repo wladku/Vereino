@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import type { Direction } from '../lib/rules'
 import { withoutLiftState, type WithoutLiftState } from '../lib/transport'
 import {
@@ -128,25 +128,33 @@ function DirectionBlock({
 
 export function SessionTransport({ occurrenceId }: { occurrenceId: string }) {
   const t = useClubVocabularyT(useT(), apiCall)
-  const feature = useQuery({ queryKey: [TRANSPORT_FEATURE_QUERY_KEY], queryFn: canViewTransport, retry: false })
+  // A failed feature check (network error, 5xx) is retried and then shows the error state with retry; only a refusal
+  // hides the section (#2015).
+  const feature = useQuery({
+    queryKey: [TRANSPORT_FEATURE_QUERY_KEY],
+    queryFn: canViewTransport,
+    retry: FEATURE_CHECK_RETRIES,
+  })
   const query = useQuery({
     queryKey: [TRANSPORT_QUERY_KEY, occurrenceId],
     queryFn: () => fetchTransport(occurrenceId),
     enabled: feature.data === true,
     retry: false,
   })
-  if (feature.data !== true) return null
-  if (query.isLoading) return <MemberSkeleton shape="rows" label={t('lifts.transport.loading')} />
-  if (query.isError) {
+  const failed = feature.isError ? feature : feature.data === true && query.isError ? query : null
+  if (failed) {
     return (
       <section className={CARD_CLASS} data-testid="lifts-transport-error">
         <p className="text-sm">{t('lifts.transport.error')}</p>
-        <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => void query.refetch()}>
+        <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => void failed.refetch()}>
           {t('lifts.actions.retry')}
         </Button>
       </section>
     )
   }
+  if (feature.data !== true) return null
+  if (query.isLoading) return <MemberSkeleton shape="rows" label={t('lifts.transport.loading')} />
+
   const load = query.data
   if (!load || load.status === 'hidden') return null
   const data = load.data
