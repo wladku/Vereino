@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import type { Scope } from '@vereino/core'
+import { calendarDateInZone, type Scope } from '@vereino/core'
 import {
   OVERVIEW_WEEKS,
   PLAN_DEFAULT_WEEKS,
@@ -8,6 +8,7 @@ import {
   canWritePlan,
   isCalendarDate,
   mondaysBetween,
+  openingWeek,
   overviewGroupFilter,
   overviewMondays,
   planTarget,
@@ -19,6 +20,7 @@ import {
   weekCoverage,
   type PlanSession,
 } from '../plan'
+import { weekStartOf } from '../coverage'
 
 const CLUB = { tenantId: 't', organizationId: 'o' }
 const GROUP = { id: 'g1', sectionId: 's1' }
@@ -186,5 +188,33 @@ describe('weekCoverage (#2027)', () => {
     expect(counts.get('2027-01-04')).toEqual({ sessions: 3, covered: 2, missing: 1, cancelled: 0 })
     expect(counts.get('2027-01-11')).toEqual({ sessions: 0, covered: 0, missing: 0, cancelled: 1 })
     expect(counts.get('2027-01-18')).toEqual({ sessions: 0, covered: 0, missing: 0, cancelled: 0 })
+  })
+})
+
+describe('openingWeek (#2035)', () => {
+  const weeks = [{ weekStart: '2026-08-31' }, { weekStart: '2026-09-07' }, { weekStart: '2026-12-21' }]
+
+  it('opens at the current week when the window holds it below the first card', () => {
+    expect(openingWeek(weeks, '2026-12-21')).toBe('2026-12-21')
+    expect(openingWeek(weeks, '2026-09-07')).toBe('2026-09-07')
+  })
+
+  it('stays at the top when the current week is first, outside the window or unknown', () => {
+    expect(openingWeek(weeks, '2026-08-31')).toBeNull()
+    expect(openingWeek(weeks, '2026-08-24')).toBeNull()
+    expect(openingWeek(weeks, '2027-07-05')).toBeNull()
+    expect(openingWeek(weeks, null)).toBeNull()
+    expect(openingWeek(weeks, undefined)).toBeNull()
+    expect(openingWeek([], '2026-12-21')).toBeNull()
+  })
+
+  it('takes the current week in the club’s time zone around midnight on Sunday', () => {
+    const week = (iso: string, zone: string) => weekStartOf(calendarDateInZone(new Date(iso), zone))
+    // Sunday 27 December 2026, 23:30 in Warsaw is still that week; 00:30 on Monday in Warsaw is the next one.
+    expect(week('2026-12-27T22:30:00Z', 'Europe/Warsaw')).toBe('2026-12-21')
+    expect(week('2026-12-27T23:30:00Z', 'Europe/Warsaw')).toBe('2026-12-28')
+    // The same instant is still Sunday in UTC and in New York.
+    expect(week('2026-12-27T23:30:00Z', 'UTC')).toBe('2026-12-21')
+    expect(week('2026-12-28T04:30:00Z', 'America/New_York')).toBe('2026-12-21')
   })
 })

@@ -9,7 +9,7 @@ import type { AwilixContainer } from 'awilix'
 import type { Scope } from '@vereino/core'
 import { trainingErrors } from '../api/errors'
 import { Outline, PlanWeek } from '../data/entities'
-import type { CoverageCounts, CoverageOutline } from '../lib/coverage'
+import { weekStartOf, type CoverageCounts, type CoverageOutline } from '../lib/coverage'
 import { inspectionGroupFilter, reachesGroup } from '../lib/inspection'
 import {
   addDays,
@@ -70,6 +70,8 @@ export type SeasonPlan = {
   canWrite: boolean
   from: string | null
   to: string | null
+  /** The Monday of the current week in the club's time zone (#2035); null without a group. */
+  currentWeekStart: string | null
   weeks: PlanWeekRow[]
 }
 
@@ -163,7 +165,17 @@ export async function readSeasonPlan(
   if (query.groupId && !picked) await trainingErrors.throw('group_not_in_scope')
   const author = await clubPlanAuthor(container, scope, em)
   const list = teams.map((group) => ({ id: group.id, name: group.name }))
-  if (!picked) return { groups: list, group: null, author, canWrite: false, from: null, to: null, weeks: [] }
+  if (!picked)
+    return {
+      groups: list,
+      group: null,
+      author,
+      canWrite: false,
+      from: null,
+      to: null,
+      currentWeekStart: null,
+      weeks: [],
+    }
 
   const [seasons, ageCategory, today] = await Promise.all([
     groupSeasons(container, scope, [picked.id], em),
@@ -220,6 +232,7 @@ export async function readSeasonPlan(
     canWrite: canWritePlan(grants, author, picked, scope),
     from: window.from,
     to: window.to,
+    currentWeekStart: weekStartOf(today),
     weeks,
   }
 }
