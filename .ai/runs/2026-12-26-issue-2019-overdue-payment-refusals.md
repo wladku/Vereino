@@ -42,6 +42,10 @@
   in the new spec; fixed with a typed `errorText` helper), then at `lint` (`Async method 'resolveTranslations' has no
   'await' expression` in the unit test mock; fixed with `Promise.resolve`). Resumed with `--from`: all 23 steps passed.
 
+- PR #2014 merged at 10:17Z. The two commits were rebased onto `main` (`git rebase --onto origin/main <PR #2014 head>`,
+  no conflicts). Then: `ISSUE-2019` 1 passed (2.6m), `yarn verify` all 28 steps passed, `yarn guard` no blocking
+  findings.
+
 ## Open problems / next steps
 
-- None beyond waiting for PR #2014 to merge before the PR opens.
+- None. The PR is open for review.
