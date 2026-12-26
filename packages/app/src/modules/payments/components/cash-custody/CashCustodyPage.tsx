@@ -8,7 +8,6 @@
 // collectors sent wait under "Handovers to confirm" (Confirm / Reject), a payment of a pending handover is marked and
 // cannot be accepted one-sided, and the history shows each handover's state.
 import * as React from 'react'
-import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -16,8 +15,9 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { TableLoadError } from '@vereino/ui'
 import { formatMoney, personName, type TableColumns, type Translate } from '../client-helpers'
 import { usePeopleRecordAccess } from '../useRecordLinks'
-import { StatusTag, useWideCalendar } from '@vereino/ui'
+import { useWideCalendar } from '@vereino/ui'
 import { AcceptHandoverDialog, formatDay } from './AcceptHandoverDialog'
+import { HandoverCards, HandoverCollector, HandoverState } from './HandoverCards'
 import { PendingHandovers } from './PendingHandovers'
 import {
   CASH_CUSTODY_QUERY_KEY,
@@ -171,14 +171,6 @@ function CustodyCards({
   )
 }
 
-const STATUS_TONES = {
-  pending: 'warning',
-  confirmed: 'success',
-  settled: 'success',
-  rejected: 'error',
-  withdrawn: 'neutral',
-} as const
-
 function historyColumns(t: Translate, locale: string, linkPersons: boolean): TableColumns<HandoverRow> {
   return [
     {
@@ -197,18 +189,7 @@ function historyColumns(t: Translate, locale: string, linkPersons: boolean): Tab
       header: t('payments.cashCustody.history.columns.status'),
       enableSorting: false,
       meta: { priority: 1 },
-      cell: ({ row }) => {
-        const { status, sentByCollector, rejectionReason } = row.original
-        const key = status === 'confirmed' && !sentByCollector ? 'settled' : status
-        return (
-          <span className="flex flex-col gap-0.5" data-testid="handover-status" data-status={key}>
-            <StatusTag status={STATUS_TONES[key]}>{t(`payments.cashCustody.history.status.${key}`)}</StatusTag>
-            {status === 'rejected' && rejectionReason ? (
-              <span className="text-muted-foreground text-sm">{rejectionReason}</span>
-            ) : null}
-          </span>
-        )
-      },
+      cell: ({ row }) => <HandoverState row={row.original} t={t} />,
     },
     {
       accessorKey: 'createdAt',
@@ -222,19 +203,8 @@ function historyColumns(t: Translate, locale: string, linkPersons: boolean): Tab
       header: t('payments.cashCustody.history.columns.from'),
       enableSorting: false,
       meta: { priority: 1 },
-      cell: ({ row }) => {
-        const name = personName(row.original.collector) || t('payments.cashCustody.unknownPerson')
-        // The treasurer opens no people record (DD-33, #245): the name stays text.
-        if (!linkPersons) return name
-        return (
-          <Link
-            className="underline-offset-4 hover:underline"
-            href={`/backend/people/persons/${encodeURIComponent(row.original.collectorPersonId)}`}
-          >
-            {name}
-          </Link>
-        )
-      },
+      // The treasurer opens no people record (DD-33, #245): the name stays text.
+      cell: ({ row }) => <HandoverCollector row={row.original} t={t} linkPersons={linkPersons} />,
     },
     {
       id: 'receipts',
@@ -357,6 +327,19 @@ export function CashCustodyPage() {
           <EmptyList title={t('payments.cashCustody.history.title')} level={2} testId="handover-history-empty">
             {t('payments.cashCustody.history.empty')}
           </EmptyList>
+        ) : !wide ? (
+          <HandoverCards
+            rows={handovers.data?.items ?? []}
+            t={t}
+            locale={locale}
+            linkPersons={linkPersons}
+            isLoading={handovers.isLoading}
+            failed={Boolean(handovers.error)}
+            onRetry={() => void handovers.refetch()}
+            page={page}
+            totalPages={handovers.data?.totalPages ?? 0}
+            onPageChange={setPage}
+          />
         ) : (
           <DataTable<HandoverRow>
             title={t('payments.cashCustody.history.title')}

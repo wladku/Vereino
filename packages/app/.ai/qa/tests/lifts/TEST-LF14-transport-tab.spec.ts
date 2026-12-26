@@ -276,6 +276,38 @@ test('TEST-LF14 the coach and the coordinator see the Transport tab; a guardian 
     await expect(back.getByTestId('lifts-transport-without')).toContainText(
       uiText('lifts.transport.withoutLift', { params: { count: 5 } }),
     )
+
+    // #2015: a dropped transport feature check is retried, so the section still appears; a check that keeps failing
+    // shows the error with retry instead of hiding the section, and the retry brings it back.
+    const transportCheck = (body: string | null) => (body ?? '').includes('lifts.transport.view')
+    let dropped = 0
+    await page.route('**/api/auth/feature-check', async (route) => {
+      if (dropped === 0 && transportCheck(route.request().postData())) {
+        dropped += 1
+        await route.abort('internetdisconnected')
+        return
+      }
+      await route.fallback()
+    })
+    await page.goto(`/club/occurrences/${occurrence}`)
+    await expect(page.getByTestId('lifts-transport')).toBeVisible()
+    expect(dropped).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
+    await page.route('**/api/auth/feature-check', async (route) => {
+      if (transportCheck(route.request().postData())) {
+        await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' })
+        return
+      }
+      await route.fallback()
+    })
+    await page.goto(`/club/occurrences/${occurrence}`)
+    const failed = page.getByTestId('lifts-transport-error')
+    await expect(failed).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByTestId('lifts-transport')).toHaveCount(0)
+    await page.unrouteAll({ behavior: 'wait' })
+    await failed.getByRole('button', { name: uiText('lifts.actions.retry', { exact: true }) }).click()
+    await expect(page.getByTestId('lifts-transport')).toBeVisible()
+    await expect(failed).toHaveCount(0)
   } finally {
     await club.cleanup()
   }

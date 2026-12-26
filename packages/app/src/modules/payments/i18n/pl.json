@@ -1245,6 +1245,7 @@
   "payments.errors.cash_handover_not_pending": "To przekazanie zostało już potwierdzone, odrzucone albo wycofane.",
   "payments.cashCustody.inPendingHandover": "w przekazaniu czekającym na potwierdzenie",
   "payments.cashCustody.history.columns.status": "Stan",
+  "payments.cashCustody.history.pages": "Strony historii przekazań",
   "payments.cashCustody.history.status.pending": "Czeka na potwierdzenie",
   "payments.cashCustody.history.status.confirmed": "Potwierdzone",
   "payments.cashCustody.history.status.settled": "Rozliczone przez skarbnika",

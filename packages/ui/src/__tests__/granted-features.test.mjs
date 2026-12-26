@@ -4,7 +4,15 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { featureCheckDeps, featureCheckEffect, featureGrants, grantsFeature } from '../admin/granted-features.ts'
+import {
+  FEATURE_CHECK_RETRIES,
+  FeatureCheckFailedError,
+  featureCheckDeps,
+  featureCheckEffect,
+  featureGrants,
+  grantedFromFeatureCheck,
+  grantsFeature,
+} from '../admin/granted-features.ts'
 import { useGrantedFeatures } from '../admin/use-granted-features.tsx'
 import { fakeTimers, flush } from './admin-test-helpers.mjs'
 
@@ -15,6 +23,26 @@ test('a feature is granted exactly, by `*` or by a module wildcard', () => {
   assert.equal(grantsFeature(['club_core.view'], 'club_core.manage'), false)
   assert.equal(grantsFeature(['people.*'], 'club_core.manage'), false)
   assert.equal(grantsFeature([], 'club_core.manage'), false)
+})
+
+test('a feature-check answer grants its list, a refusal grants nothing and a failure throws (#2015)', () => {
+  assert.deepEqual(
+    grantedFromFeatureCheck({ ok: true, status: 200, result: { granted: ['lifts.transport.view', 7] } }),
+    ['lifts.transport.view', '7'],
+  )
+  assert.deepEqual(grantedFromFeatureCheck({ ok: true, status: 200, result: { granted: 'x' } }), [])
+  assert.deepEqual(grantedFromFeatureCheck({ ok: true, status: 200, result: null }), [])
+  assert.deepEqual(grantedFromFeatureCheck({ ok: true, status: 200 }), [])
+  assert.deepEqual(grantedFromFeatureCheck({ ok: false, status: 401, result: null }), [])
+  assert.deepEqual(grantedFromFeatureCheck({ ok: false, status: 499, result: null }), [])
+  for (const status of [500, 503, 0, 302]) {
+    assert.throws(
+      () => grantedFromFeatureCheck({ ok: false, status, result: null }),
+      (error) =>
+        error instanceof FeatureCheckFailedError && error.status === status && error.name === 'FeatureCheckFailedError',
+    )
+  }
+  assert.equal(FEATURE_CHECK_RETRIES, 2)
 })
 
 test('the flags stay false and not loaded until the answer', () => {
