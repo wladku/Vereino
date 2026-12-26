@@ -2,6 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
+import { clubUsageCountsToken } from '@vereino/core'
 import {
   OCCUPANCY_PROVIDER_TOKEN,
   declareClubJobs,
@@ -30,6 +31,7 @@ import { FACILITIES_MAINTAINER_SCOPE_PROVIDER, createMaintainerScopeProvider } f
 import { createPublicPlacesBlock } from './services/public-schedule'
 import { FACILITIES_RENTAL_LINKS, createRentalLinkService } from './services/rental-links'
 import { FACILITIES_REQUEST_LINKS, createRequestLinkService } from './services/requests'
+import { createFacilitiesUsageContributor } from './services/usage-contributor'
 import { FACILITIES_CLUB_JOBS } from './lib/club-jobs'
 import { FACILITIES_CLUB_TABLES } from './lib/club-tables'
 
@@ -88,5 +90,7 @@ export function register(container: AppContainer) {
     [FACILITIES_DATA_EXPORT_CONTRIBUTOR]: asFunction(() => createDataExportContribution(container)).scoped(),
     // #128 (DD-36): the places a person maintains, read by `people` for the scope grant and the derived role.
     [FACILITIES_MAINTAINER_SCOPE_PROVIDER]: asValue(createMaintainerScopeProvider()),
+    // `clubUsageCounts.facilities` (#1951): places and bookings, totals and the day's additions; counts only.
+    [clubUsageCountsToken('facilities')]: asFunction(() => createFacilitiesUsageContributor(container)).scoped(),
   })
 }

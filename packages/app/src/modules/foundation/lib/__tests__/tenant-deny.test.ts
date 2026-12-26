@@ -119,6 +119,30 @@ describe('matchingPrefixDenies', () => {
     expect(matchingPrefixDenies('page', '/api/fixture_mod')).toHaveLength(0)
     expect(matchingPrefixDenies('page', '/')).toHaveLength(0)
   })
+
+  // #1957: the platform route matcher compares segments ignoring case, so `/API/Fixture_Mod` reaches the route.
+  it('matches a path whatever its letter case', () => {
+    registerTenantPrefixDeny(fixturePrefix())
+    expect(matchingPrefixDenies('api', '/API/Fixture_Mod')).toHaveLength(1)
+    expect(matchingPrefixDenies('api', '/api/FIXTURE_MOD/Items/1')).toHaveLength(1)
+    expect(matchingPrefixDenies('api', '/Api/fixture_mod/')).toHaveLength(1)
+    expect(matchingPrefixDenies('page', '/Backend/Fixture_mod/Settings')).toHaveLength(1)
+    expect(matchingPrefixDenies('api', '/API/Fixture_ModX')).toHaveLength(0)
+    expect(matchingPrefixDenies('page', '/API/FIXTURE_MOD')).toHaveLength(0)
+  })
+
+  it('stores mixed-case prefixes in lower case and matches them in any case', () => {
+    registerTenantPrefixDeny(
+      fixturePrefix({ apiPrefixes: ['/API/Fixture_Mod/Private/'], pagePrefixes: ['/backend/Fixture_Mod'] }),
+    )
+    const [entry] = tenantPrefixDenies()
+    expect(entry.apiPrefixes).toEqual(['/api/fixture_mod/private'])
+    expect(entry.pagePrefixes).toEqual(['/backend/fixture_mod'])
+    expect(matchingPrefixDenies('api', '/api/fixture_mod/private/1')).toHaveLength(1)
+    expect(matchingPrefixDenies('api', '/api/Fixture_Mod/PRIVATE')).toHaveLength(1)
+    expect(matchingPrefixDenies('api', '/api/fixture_mod/public')).toHaveLength(0)
+    expect(matchingPrefixDenies('page', '/BACKEND/fixture_mod')).toHaveLength(1)
+  })
 })
 
 describe('tenantPrefixDenied', () => {
@@ -138,6 +162,7 @@ describe('tenantPrefixDenied', () => {
     registerTenantPrefixDeny(fixturePrefix({ allows }))
     expect(await tenantPrefixDenied('api', '/api/fixture_mod/x', auth('tenant-other'), container)).toBe(true)
     expect(await tenantPrefixDenied('api', '/api/fixture_mod/x', auth(ALLOWED_TENANT), container)).toBe(false)
+    expect(await tenantPrefixDenied('api', '/API/Fixture_Mod/x', auth('tenant-other'), container)).toBe(true)
     expect(await tenantPrefixDenied('page', '/backend/fixture_mod', noCaller, container)).toBe(true)
     expect(allows).toHaveBeenLastCalledWith({ auth: null, container: CONTAINER })
   })

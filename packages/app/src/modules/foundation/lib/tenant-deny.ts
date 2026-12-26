@@ -68,12 +68,16 @@ function invalid(kind: string, id: string, detail: string): Error {
   return new Error(`[internal] deny registration rejected: ${kind} ${id}: ${detail}`)
 }
 
-/** `/api/pkg/` → `/api/pkg`; throws on a path outside the root, a bare root, `..`, `//`, a query or a wildcard. */
+/**
+ * `/api/Pkg/` → `/api/pkg`; throws on a path outside the root, a bare root, `..`, `//`, a query or a wildcard. Stored in
+ * lower case: the platform route matcher (`matchRoutePattern`) compares path segments ignoring case, so the deny does
+ * too (#1957).
+ */
 function normalizePrefix(kind: PrefixKind, id: string, prefix: string): string {
   const root = ROOTS[kind]
-  const trimmed = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
+  const trimmed = (prefix.endsWith('/') ? prefix.slice(0, -1) : prefix).toLowerCase()
   const rest = trimmed.startsWith(root) ? trimmed.slice(root.length) : ''
-  if (!rest || !/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/.test(rest)) {
+  if (!rest || !/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/.test(rest)) {
     throw invalid('tenant prefix', id, `invalid ${kind} prefix ${prefix}`)
   }
   return trimmed
@@ -151,11 +155,15 @@ function prefixMatches(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`)
 }
 
-/** The entries one of whose prefixes of `kind` holds `path` (a full path: `/api/…` or `/backend/…`). */
+/**
+ * The entries one of whose prefixes of `kind` holds `path` (a full path: `/api/…` or `/backend/…`), whatever its letter
+ * case: the platform reaches `/API/Pkg` through the route of `/api/pkg`, so the deny must match it too (#1957).
+ */
 export function matchingPrefixDenies(kind: PrefixKind, path: string): TenantPrefixDenyEntry[] {
   const entries = store().prefixes
   if (entries.size === 0) return []
-  const normalized = path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path
+  const lower = path.toLowerCase()
+  const normalized = lower.length > 1 && lower.endsWith('/') ? lower.slice(0, -1) : lower
   return tenantPrefixDenies().filter((entry) =>
     (kind === 'api' ? entry.apiPrefixes : entry.pagePrefixes).some((prefix) => prefixMatches(normalized, prefix)),
   )

@@ -1,0 +1,1 @@
+| 2026-12-25 | #1949 (owner approval 2026-12-25): the `communication` thread-scope provider may give the link of its threads in notices with the optional `threadHref(threadId, scopeId)`; only a same-origin path is kept, anything else keeps `/club/messages/{threadId}` |

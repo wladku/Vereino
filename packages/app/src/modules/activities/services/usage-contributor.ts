@@ -8,9 +8,11 @@
 // - `sessions.cancelled`: sessions starting during the club day with status `cancelled`, not deleted;
 // - `attendance.family_declarations`: declarations made during the club day by a member (`app`) or through a
 //   declaration link (`link`), never by staff (`staff`);
-// - `club_events.created`: club events created during the club day, not deleted.
+// - `club_events.created`: club events created during the club day, not deleted;
+// - `adoption.sessions.total` (rolling, #1951): sessions starting before the end of the club day with status
+//   `planned` or `done`, not deleted.
 import type { EntityManager } from '@mikro-orm/postgresql'
-import type { ClubUsageCountsContributor } from '@vereino/core'
+import type { ClubUsageCountsContributor, UsageCounts } from '@vereino/core'
 import { Attendance, ClubEvent, Occurrence } from '../data/entities'
 
 export const activitiesUsageContributor: ClubUsageCountsContributor<EntityManager> = {
@@ -28,12 +30,21 @@ export const activitiesUsageContributor: ClubUsageCountsContributor<EntityManage
       source: { $ne: 'staff' },
     })
     const clubEvents = await em.count(ClubEvent, { ...clubScope, deletedAt: null, createdAt: createdOnDay })
-    return {
+    const counts: UsageCounts = {
       'sessions.held': held,
       'sessions.attendance_recorded': recorded,
       'sessions.cancelled': cancelled,
       'attendance.family_declarations': declarations,
       'club_events.created': clubEvents,
     }
+    if (request.rolling) {
+      counts['adoption.sessions.total'] = await em.count(Occurrence, {
+        ...clubScope,
+        startAt: { $lt: request.to },
+        deletedAt: null,
+        status: { $in: ['planned', 'done'] },
+      })
+    }
+    return counts
   },
 }
