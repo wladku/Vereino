@@ -57,7 +57,7 @@ what PZPN requires.
   a `/createdAt|updatedAt/` regex read as a UI text; each fixed and resumed; final run from `typecheck:qa` to `build`
   all pass, earlier steps passed in the first run).
 - `yarn test:integration:vereino --filter TEST-SP00|TEST-SP01|TEST-SP02|TEST-SP03`: 1 passed each.
-- `yarn test:integration:vereino --filter ISSUE-628` (isolation probes of the new route): see the PR body.
+- `yarn test:integration:vereino --filter ISSUE-628` (isolation probes of the new route): 1 passed (8.3m).
 
 ## Open problems
 
