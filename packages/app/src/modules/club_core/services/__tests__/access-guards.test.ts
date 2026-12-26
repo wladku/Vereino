@@ -21,7 +21,7 @@ jest.mock('../../api/errors', () => ({
 }))
 jest.mock('@/modules/foundation', () => ({}))
 jest.mock('@open-mercato/shared/lib/i18n/server', () => ({
-  resolveTranslations: async () => ({ translate: (key: string, fallback: string) => `${key}|${fallback}` }),
+  resolveTranslations: () => Promise.resolve({ translate: (key: string, fallback: string) => `${key}|${fallback}` }),
 }))
 
 const CLUB = { tenantId: 'club-t', organizationId: 'club-o' }

@@ -37,8 +37,10 @@
 
 - `npx jest` on the three club_core suites: 54 passed.
 - `yarn generate && yarn typecheck`: clean.
-- `yarn test:integration:vereino --filter ISSUE-2019`: see below.
-- `yarn verify`: see below.
+- `yarn test:integration:vereino --filter ISSUE-2019`: 1 passed (2.0m).
+- `yarn verify`: first run failed at `typecheck:qa` (`Property 'error' does not exist on type '{ code?: string | undefined; }'`
+  in the new spec; fixed with a typed `errorText` helper), then at `lint` (`Async method 'resolveTranslations' has no
+  'await' expression` in the unit test mock; fixed with `Promise.resolve`). Resumed with `--from`: all 23 steps passed.
 
 ## Open problems / next steps
 

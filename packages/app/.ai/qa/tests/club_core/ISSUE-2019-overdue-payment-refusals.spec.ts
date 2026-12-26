@@ -15,6 +15,11 @@ import { uiText } from '../_fixtures/ui-text'
 // allow flag.
 test.describe.configure({ timeout: 300_000 })
 
+/** The `error` text of a refusal's body. */
+function errorText(body: unknown): string {
+  return String((body as { error?: unknown } | null)?.error)
+}
+
 const ACTIVE = { VEREINO_PILOT_LAPSE_RULE: 'on', VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: '1' }
 
 test('ISSUE-2019 refusals under payment_overdue name the overdue payment, under pilot_ended the pilot', async ({
@@ -75,12 +80,12 @@ test('ISSUE-2019 refusals under payment_overdue name the overdue payment, under 
     const overdue = await refusals()
     expect(overdue.save.status, JSON.stringify(overdue.save.body)).toBe(403)
     expect(overdue.save.body).toMatchObject({ code: 'club_read_only' })
-    expect(String(overdue.save.body?.error)).toMatch(
+    expect(errorText(overdue.save.body)).toMatch(
       uiText('club_core.errors.club_read_only_payment_overdue', { exact: true }),
     )
     expect(overdue.read.status, JSON.stringify(overdue.read.body)).toBe(403)
     expect(overdue.read.body).toMatchObject({ code: 'club_access_lapsed' })
-    expect(String(overdue.read.body?.error)).toMatch(
+    expect(errorText(overdue.read.body)).toMatch(
       uiText('club_core.errors.club_access_lapsed_payment_overdue', { exact: true }),
     )
 
@@ -89,10 +94,10 @@ test('ISSUE-2019 refusals under payment_overdue name the overdue payment, under 
     const pilot = await refusals()
     expect(pilot.save.status, JSON.stringify(pilot.save.body)).toBe(403)
     expect(pilot.save.body).toMatchObject({ code: 'club_read_only' })
-    expect(String(pilot.save.body?.error)).toMatch(uiText('club_core.errors.club_read_only', { exact: true }))
+    expect(errorText(pilot.save.body)).toMatch(uiText('club_core.errors.club_read_only', { exact: true }))
     expect(pilot.read.status, JSON.stringify(pilot.read.body)).toBe(403)
     expect(pilot.read.body).toMatchObject({ code: 'club_access_lapsed' })
-    expect(String(pilot.read.body?.error)).toMatch(uiText('club_core.errors.club_access_lapsed', { exact: true }))
+    expect(errorText(pilot.read.body)).toMatch(uiText('club_core.errors.club_access_lapsed', { exact: true }))
 
     const cleared = setAccessStateAsJob(club, { source: 'qa_writer', state: null }, ACTIVE)
     expect(cleared, JSON.stringify(cleared)).toMatchObject({ ok: true, changed: true })
