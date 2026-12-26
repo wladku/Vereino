@@ -12,6 +12,7 @@ import {
 import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
 import { addMembership, createGroup, signedInStaff } from '../_fixtures/groups'
 import { createGuardianship } from '../_fixtures/people'
+import { uiTextIn } from '../_fixtures/ui-text'
 import {
   bankDecide,
   bankImports,
@@ -268,6 +269,26 @@ test('TEST-042 bank statement import, matching and the confirmation queue', asyn
     await page.goto('/backend/payments/bank')
     await expect(page.getByRole('tab', { name: /To confirm\s*\(1\)|Do potwierdzenia\s*\(1\)/ })).toBeVisible()
     await expect(page.getByTestId('bank-transfer-payer')).toContainText(codes.kot)
+    // #1986: the Format select shows its whole value ("Rozpoznaj automatycznie") on desktop and at 375 px.
+    const formatValueClipped = () =>
+      page
+        .getByTestId('bank-import-format')
+        .locator('span')
+        .first()
+        .evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+    const origin = new URL(page.url()).origin
+    for (const locale of ['pl', 'en'] as const) {
+      await page.context().addCookies([{ name: 'locale', value: locale, url: origin }])
+      for (const width of [1280, 375]) {
+        await page.setViewportSize({ width, height: 800 })
+        await page.goto('/backend/payments/bank')
+        await expect(page.getByTestId('bank-import-format')).toHaveText(
+          uiTextIn(locale, 'payments.bank.import.formats.auto'),
+        )
+        await expect.poll(formatValueClipped).toBe(false)
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByTestId('bank-import-file').setInputFiles({
       name: 'wyciag.csv',
       mimeType: 'text/csv',

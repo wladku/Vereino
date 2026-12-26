@@ -24,7 +24,7 @@ import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Progress } from '@open-mercato/ui/primitives/progress'
 import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primitives/segmented-control'
-import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
 import { Notice, TableLoadError } from '@vereino/ui'
 import { OWN_FORBIDDEN_STATE, errorMessage, type TableColumns, type Translate } from '../client-helpers'
@@ -173,6 +173,7 @@ function CommitProgress({ t, progress }: { t: Translate; progress: ImportRow['co
 
 export function ImportRecord({ id }: { id: string }) {
   const t = useT()
+  const locale = useLocale()
   const features = useGrantedFeatures()
   const queryClient = useQueryClient()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
@@ -543,7 +544,7 @@ export function ImportRecord({ id }: { id: string }) {
       <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-2xl font-semibold break-words">
-            {t('people.imports.record.title', { at: instantLabel(current.createdAt) })}
+            {t('people.imports.record.title', { at: instantLabel(current.createdAt, locale) })}
           </h1>
           <span className="text-muted-foreground text-sm break-words">
             {t('people.imports.record.meta', {
@@ -610,7 +611,7 @@ export function ImportRecord({ id }: { id: string }) {
           <AlertDescription>
             {t('people.imports.record.committed', {
               name: current.committedBy?.name ?? t('people.common.empty'),
-              at: instantLabel(current.committedAt),
+              at: instantLabel(current.committedAt, locale),
             })}
             {/* The next step after the import (family invitations spec DD-FI09; #1846). */}
             {features['people.accounts.manage'] ? (
@@ -631,14 +632,14 @@ export function ImportRecord({ id }: { id: string }) {
       {current.status === 'cancelled' ? (
         <Notice>
           <AlertDescription>
-            {t('people.imports.record.cancelled', { at: instantLabel(current.cancelledAt) })}
+            {t('people.imports.record.cancelled', { at: instantLabel(current.cancelledAt, locale) })}
           </AlertDescription>
         </Notice>
       ) : null}
       {current.purgedAt ? (
         <Notice>
           <AlertDescription>
-            {t('people.imports.record.purged', { at: instantLabel(current.purgedAt) })}
+            {t('people.imports.record.purged', { at: instantLabel(current.purgedAt, locale) })}
           </AlertDescription>
         </Notice>
       ) : null}
