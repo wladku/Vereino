@@ -20,12 +20,17 @@ jest.mock('../../api/errors', () => ({
   clubCoreErrors: { create: (code: string) => createError(code), throw: (code: string) => throwError(code) },
 }))
 jest.mock('@/modules/foundation', () => ({}))
+jest.mock('@open-mercato/shared/lib/i18n/server', () => ({
+  resolveTranslations: () => Promise.resolve({ translate: (key: string, fallback: string) => `${key}|${fallback}` }),
+}))
 
 const CLUB = { tenantId: 'club-t', organizationId: 'club-o' }
+const PILOT_CLUB = { ...CLUB, cause: 'pilot_ended' as const }
+const OVERDUE_CLUB = { ...CLUB, cause: 'payment_overdue' as const }
 
 type Access = {
   active: boolean
-  restricted: typeof CLUB | null
+  restricted: typeof PILOT_CLUB | typeof OVERDUE_CLUB | null
   admins: string[]
 }
 
@@ -44,7 +49,10 @@ function containerWith(access: Access) {
   return { container: container as never, restrictedClubOf, holdsClubAdmin }
 }
 
-const RESTRICTED: Access = { active: true, restricted: CLUB, admins: [] }
+const RESTRICTED: Access = { active: true, restricted: PILOT_CLUB, admins: [] }
+const OVERDUE: Access = { ...RESTRICTED, restricted: OVERDUE_CLUB }
+const OVERDUE_READ_ONLY = 'club_core.errors.club_read_only_payment_overdue|club_read_only'
+const OVERDUE_LAPSED = 'club_core.errors.club_access_lapsed_payment_overdue|club_access_lapsed'
 const member = { sub: 'u-1', tenantId: 'club-t', orgId: 'club-o' } as unknown as AuthContext
 
 beforeEach(() => {
@@ -98,6 +106,41 @@ describe('readOnlyRefusal (command interceptor)', () => {
   })
 })
 
+describe('the refusal texts follow the restriction cause (#2019)', () => {
+  const write = (container: never) => readOnlyRefusal({ commandId: 'x.y', input: {}, auth: member, container })
+  const request = (container: never) => restrictedApiRefusal({ auth: member, pathname: '/groups/groups', container })
+
+  it('names the overdue payment for payment_overdue, with the same code and status', async () => {
+    expect(await write(containerWith(OVERDUE).container)).toEqual({
+      status: 403,
+      body: { error: OVERDUE_READ_ONLY, code: 'club_read_only' },
+    })
+    const refused = await request(containerWith(OVERDUE).container)
+    expect(refused?.status).toBe(403)
+    expect(await refused?.json()).toEqual({ error: OVERDUE_LAPSED, code: 'club_access_lapsed' })
+    await expect(
+      createAccountLinksClubAccess(containerWith(OVERDUE).container).assertWritable(CLUB),
+    ).rejects.toMatchObject({ status: 403, body: { error: OVERDUE_READ_ONLY, code: 'club_read_only' } })
+    expect(throwError).not.toHaveBeenCalled()
+  })
+
+  it('keeps the pilot text for pilot_ended (the cause a missing stored one reads as)', async () => {
+    expect((await write(containerWith(RESTRICTED).container))?.body.error).toBe('club_read_only')
+    expect(await (await request(containerWith(RESTRICTED).container))?.json()).toEqual({
+      error: 'club_access_lapsed',
+      code: 'club_access_lapsed',
+    })
+  })
+
+  it('still refuses when the restriction read fails: the guards never let a request through on an error', async () => {
+    const { container, restrictedClubOf } = containerWith(OVERDUE)
+    restrictedClubOf.mockRejectedValue(new Error('db down'))
+    await expect(write(container)).rejects.toThrow('db down')
+    await expect(request(container)).rejects.toThrow('db down')
+    await expect(createAccountLinksClubAccess(container).assertWritable(CLUB)).rejects.toThrow('db down')
+  })
+})
+
 describe('restrictedApiRefusal (API request guard)', () => {
   it('refuses a user without club_admin with club_access_lapsed, but not on an allowed path', async () => {
     const { container } = containerWith(RESTRICTED)
@@ -112,7 +155,7 @@ describe('restrictedApiRefusal (API request guard)', () => {
     expect(await restrictedApiRefusal({ auth: member, pathname: '/groups/groups', container })).toBeNull()
     const key = { sub: 'key-1', tenantId: 'club-t', isApiKey: true, userId: 'u-key-owner' } as unknown as AuthContext
     expect(await restrictedApiRefusal({ auth: key, pathname: '/groups/groups', container })).toBeNull()
-    expect(holdsClubAdmin).toHaveBeenLastCalledWith(CLUB, 'u-key-owner')
+    expect(holdsClubAdmin).toHaveBeenLastCalledWith(PILOT_CLUB, 'u-key-owner')
     const open = containerWith({ ...RESTRICTED, restricted: null }).container
     expect(await restrictedApiRefusal({ auth: member, pathname: '/groups/groups', container: open })).toBeNull()
   })
@@ -203,7 +246,7 @@ describe('createAccountLinksClubAccess', () => {
   it('refuses the read of a user without club_admin of a restricted club, and every write into it', async () => {
     const hook = createAccountLinksClubAccess(containerWith(RESTRICTED).container)
     expect(await hook.readRefused(CLUB, 'u-1')).toBe(true)
-    await expect(hook.assertWritable(CLUB)).rejects.toThrow('club_read_only')
+    await expect(hook.assertWritable(CLUB)).rejects.toMatchObject({ status: 403, body: { code: 'club_read_only' } })
   })
 
   it('lets the club administrator read, and an open club or restrictions off answer nothing', async () => {

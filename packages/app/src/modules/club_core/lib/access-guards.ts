@@ -86,3 +86,24 @@ export const RIGHTS_PAGE_PATTERNS: readonly RegExp[] = [
 export function pagePathAllowedWhileRestricted(pathname: string): boolean {
   return pathname === RESTRICTED_PAGE_PATH || RIGHTS_PAGE_PATTERNS.some((pattern) => pattern.test(pathname))
 }
+
+/** The two refusals of a restricted club whose text follows the restriction's cause (#2019). */
+export type RestrictionRefusalCode = 'club_read_only' | 'club_access_lapsed'
+
+/**
+ * The texts of the refusals for an overdue payment (#2019). The administrator's names the overdue payment; the
+ * member's only says that access is paused, like the `/club/lapsed` title (#1953), and never reveals the payment.
+ */
+export const PAYMENT_OVERDUE_REFUSAL_KEYS: Readonly<Record<RestrictionRefusalCode, string>> = {
+  club_read_only: 'club_core.errors.club_read_only_payment_overdue',
+  club_access_lapsed: 'club_core.errors.club_access_lapsed_payment_overdue',
+}
+
+/**
+ * The message key that replaces a refusal's table text for the restriction's cause, or null to keep the table text
+ * (`pilot_ended`, no stored cause, or a value that is no known cause). Only the text changes: the code, the 403 and the
+ * refusal itself stay.
+ */
+export function restrictionRefusalMessageKey(code: RestrictionRefusalCode, cause: unknown): string | null {
+  return cause === 'payment_overdue' ? PAYMENT_OVERDUE_REFUSAL_KEYS[code] : null
+}

@@ -477,6 +477,8 @@
   "club_core.errors.club_list_refused": "The club list is available only outside any club.",
   "club_core.errors.club_read_only": "The club is read-only: its pilot ended without a decision. You can read and export the club's data; contact the operator to continue.",
   "club_core.errors.club_access_lapsed": "The club's pilot has ended. Contact the club's administrator.",
+  "club_core.errors.club_read_only_payment_overdue": "The club is read-only: a payment is overdue. You can read and export the club's data; full access comes back as soon as the overdue payment is recorded.",
+  "club_core.errors.club_access_lapsed_payment_overdue": "Access to the club is paused. Contact the club's administrator.",
   "club_core.errors.club_unavailable": "This club is not taking sign-ups in Vereino at the moment. Contact the club directly.",
   "club_core.errors.offboarding_not_due": "The club can be deleted only after its notice period has ended.",
   "club_core.errors.export_unavailable": "The club data export is available only while the club is leaving Vereino.",

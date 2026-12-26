@@ -14,6 +14,7 @@ import {
   restrictionSwitchOn,
   restrictionsActive as restrictionsActiveIn,
   stageRestricts,
+  storedRestrictionCause,
   type AccessStatus,
   type ClubAccessStateView,
   type RestrictionCause,
@@ -28,6 +29,9 @@ export const CLUB_CORE_ACCESS_STATE = 'clubCore.accessState' as const
 
 export type ClubScope = { tenantId: string; organizationId: string }
 
+/** A restricted club with the cause of its restriction (#2019; a missing or unknown stored cause is `pilot_ended`). */
+export type RestrictedClub = ClubScope & { cause: RestrictionCause }
+
 export type ClubCoreAccessState = {
   /** The club administrator's read model on the club's today, or null without a state. */
   viewOf(club: ClubScope, now?: Date): Promise<ClubAccessStateView | null>
@@ -36,9 +40,9 @@ export type ClubCoreAccessState = {
   /**
    * The restricted club of a tenant (one club = one tenant, DD-M01): its live state's stage is `read_only` or
    * `due_for_deletion` and restrictions are active; null otherwise (no state, another stage, restrictions off). Reads
-   * only that tenant's row.
+   * only that tenant's row. The cause only picks the refusals' texts (#2019).
    */
-  restrictedClubOf(tenantId: string): Promise<ClubScope | null>
+  restrictedClubOf(tenantId: string): Promise<RestrictedClub | null>
   /** True when the user holds `club_admin` in the club (the scope contract's grants, never a role name). */
   holdsClubAdmin(club: ClubScope, userId: string): Promise<boolean>
 }
@@ -97,9 +101,15 @@ export function createClubCoreAccessState(container: AwilixContainer, env: Env =
         .findOne(
           ClubAccessState,
           { tenantId, restrictionStage: { $in: RESTRICTING_STAGES }, deletedAt: null },
-          { fields: ['id', 'tenantId', 'organizationId'] },
+          { fields: ['id', 'tenantId', 'organizationId', 'restrictionCause'] },
         )
-      return row ? { tenantId: row.tenantId, organizationId: row.organizationId } : null
+      return row
+        ? {
+            tenantId: row.tenantId,
+            organizationId: row.organizationId,
+            cause: storedRestrictionCause(row.restrictionCause),
+          }
+        : null
     },
     async holdsClubAdmin(club, userId) {
       const grants = await scopeContract.resolve({
