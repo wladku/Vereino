@@ -52,20 +52,14 @@ import {
   type TableColumns,
   type Translate,
 } from './client-helpers'
-import { StatusTag } from '@vereino/ui'
+import { useIsMobile } from '@open-mercato/ui/hooks/useIsMobile'
+import { ChargeCards } from './ChargeCards'
+import { OverdueBadge } from './ChargeOverdueBadge'
 import { ChargeStatusBadge } from './ChargeStatusBadge'
 
 const PAGE_SIZE = 50
 const EXPORT_PAGE_SIZE = 100
 const EXPORT_MAX_PAGES = 50
-
-export function OverdueBadge({ t }: { t: Translate }) {
-  return (
-    <span data-testid="charge-overdue">
-      <StatusTag status="error">{t('payments.charges.overdue')}</StatusTag>
-    </span>
-  )
-}
 
 /** The payee: the club, or the owner institution's name when the charge names one, else "Municipality". */
 function payeeLabel(row: Pick<ChargeRow, 'payee' | 'payeeInstitution'>, t: Translate): string {
@@ -274,6 +268,10 @@ export function ChargesTable() {
   })
 
   const columns = React.useMemo(() => chargeColumns(t, locale), [t, locale])
+  // Below `md` the table's rows give way to one card per charge (#1983); the table keeps its toolbar (search, filters,
+  // actions) and pager, so the list works the same on a phone. Only the phone renders the cards, so the desktop page
+  // holds each charge once.
+  const phone = useIsMobile()
 
   // DD-C02: the response says whether the club shows "Rentals (municipality)"; a link that opens it keeps its tab.
   // DD-C10: "To refund" shows only while an overpayment waits; a link that opens it keeps its tab until the list loads.
@@ -341,121 +339,138 @@ export function ChargesTable() {
           </TabsList>
         </div>
         {/* The active perspective's panel: every tab controls the one list (aria-controls must resolve). */}
-        <TabsContent value={perspective} className="pt-2">
-          <DataTable<ChargeRow>
-            title={t('payments.charges.title')}
-            titleHeadingLevel={1}
-            entityId="payments:charge"
-            extensionTableId="payments.charges"
-            actions={
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-testid="charges-export"
-                  disabled={exporting}
-                  onClick={() => {
-                    void exportCsv()
-                  }}
-                >
-                  {exporting ? t('payments.charges.export.pending') : t('payments.charges.export.action')}
-                </Button>
-                <AcceptCashButton
-                  origin="charges"
-                  onDone={async () => {
-                    await queryClient.invalidateQueries({ queryKey: ['payments-charges'] })
-                  }}
-                />
-                <Button asChild variant="outline">
-                  <Link href={BANK_HREF} data-testid="charges-import-statement">
-                    {t('payments.charges.actions.importStatement')}
-                  </Link>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-testid="add-charge-open"
-                  onClick={() => {
-                    setAdding(true)
-                  }}
-                >
-                  {t('payments.manual.action')}
-                </Button>
-                <Button asChild variant="outline">
-                  <Link href={GENERATIONS_HREF} data-testid="charges-generations">
-                    {t('payments.charges.actions.generations')}
-                  </Link>
-                </Button>
-                <Button
-                  type="button"
-                  data-testid="generate-period-open"
-                  onClick={() => {
-                    setGenerating(true)
-                  }}
-                >
-                  {t('payments.charges.actions.generate')}
-                </Button>
-              </div>
-            }
-            searchValue={search}
-            onSearchChange={(value: string) => {
-              setSearch(value)
-              setUrlSearch(value)
-              navigate({ search: value })
-            }}
-            searchPlaceholder={t('payments.charges.search')}
-            filters={[
-              {
-                id: 'period',
-                label: t('payments.charges.filters.period'),
-                type: 'text',
-              },
-              {
-                id: 'payee',
-                label: t('payments.charges.filters.payee'),
-                type: 'select',
-                options: PAYEES.map((value) => ({ value, label: t(`payments.charges.payee.${value}`) })),
-              },
-            ]}
-            filterValues={{ period, payee }}
-            onFiltersApply={(values: Record<string, unknown>) => {
-              navigate({
-                period: typeof values.period === 'string' ? values.period.trim() : '',
-                payee:
-                  typeof values.payee === 'string' && (PAYEES as readonly string[]).includes(values.payee)
-                    ? (values.payee as ChargeListUrlState['payee'])
-                    : '',
-              })
-            }}
-            onFiltersClear={() => {
-              navigate({ period: '', payee: '' })
-            }}
-            columns={columns}
-            data={data?.items ?? []}
-            isLoading={isLoading}
-            error={
-              error ? (
-                <TableLoadError
-                  message={t('payments.charges.errors.load')}
-                  retryLabel={t('payments.common.retry')}
-                  onRetry={() => void refetch()}
-                />
-              ) : null
-            }
-            emptyState={<p className="text-muted-foreground text-sm">{t('payments.charges.empty')}</p>}
-            onRowClick={(row: ChargeRow) => {
-              router.push(chargeHref(row.id))
-            }}
-            pagination={{
-              page,
-              pageSize: PAGE_SIZE,
-              total: data?.total ?? 0,
-              totalPages: data?.totalPages ?? 0,
-              onPageChange: (next: number) => {
+        <TabsContent value={perspective} className="flex min-w-0 flex-col gap-3 pt-2">
+          <div className={phone ? 'vereino-table-rows-hidden min-w-0' : 'min-w-0'} data-testid="charges-table">
+            <DataTable<ChargeRow>
+              title={t('payments.charges.title')}
+              titleHeadingLevel={1}
+              entityId="payments:charge"
+              extensionTableId="payments.charges"
+              actions={
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    data-testid="charges-export"
+                    disabled={exporting}
+                    onClick={() => {
+                      void exportCsv()
+                    }}
+                  >
+                    {exporting ? t('payments.charges.export.pending') : t('payments.charges.export.action')}
+                  </Button>
+                  <AcceptCashButton
+                    origin="charges"
+                    onDone={async () => {
+                      await queryClient.invalidateQueries({ queryKey: ['payments-charges'] })
+                    }}
+                  />
+                  <Button asChild variant="outline">
+                    <Link href={BANK_HREF} data-testid="charges-import-statement">
+                      {t('payments.charges.actions.importStatement')}
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    data-testid="add-charge-open"
+                    onClick={() => {
+                      setAdding(true)
+                    }}
+                  >
+                    {t('payments.manual.action')}
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link href={GENERATIONS_HREF} data-testid="charges-generations">
+                      {t('payments.charges.actions.generations')}
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    data-testid="generate-period-open"
+                    onClick={() => {
+                      setGenerating(true)
+                    }}
+                  >
+                    {t('payments.charges.actions.generate')}
+                  </Button>
+                </div>
+              }
+              searchValue={search}
+              onSearchChange={(value: string) => {
+                setSearch(value)
+                setUrlSearch(value)
+                navigate({ search: value })
+              }}
+              searchPlaceholder={t('payments.charges.search')}
+              filters={[
+                {
+                  id: 'period',
+                  label: t('payments.charges.filters.period'),
+                  type: 'text',
+                },
+                {
+                  id: 'payee',
+                  label: t('payments.charges.filters.payee'),
+                  type: 'select',
+                  options: PAYEES.map((value) => ({ value, label: t(`payments.charges.payee.${value}`) })),
+                },
+              ]}
+              filterValues={{ period, payee }}
+              onFiltersApply={(values: Record<string, unknown>) => {
+                navigate({
+                  period: typeof values.period === 'string' ? values.period.trim() : '',
+                  payee:
+                    typeof values.payee === 'string' && (PAYEES as readonly string[]).includes(values.payee)
+                      ? (values.payee as ChargeListUrlState['payee'])
+                      : '',
+                })
+              }}
+              onFiltersClear={() => {
+                navigate({ period: '', payee: '' })
+              }}
+              columns={columns}
+              data={data?.items ?? []}
+              isLoading={isLoading}
+              error={
+                error ? (
+                  <TableLoadError
+                    message={t('payments.charges.errors.load')}
+                    retryLabel={t('payments.common.retry')}
+                    onRetry={() => void refetch()}
+                  />
+                ) : null
+              }
+              emptyState={<p className="text-muted-foreground text-sm">{t('payments.charges.empty')}</p>}
+              onRowClick={(row: ChargeRow) => {
+                router.push(chargeHref(row.id))
+              }}
+              pagination={{
+                page,
+                pageSize: PAGE_SIZE,
+                total: data?.total ?? 0,
+                totalPages: data?.totalPages ?? 0,
+                onPageChange: (next: number) => {
+                  navigate({ page: next })
+                },
+              }}
+            />
+          </div>
+          {phone ? (
+            <ChargeCards
+              rows={data?.items ?? []}
+              t={t}
+              locale={locale}
+              isLoading={isLoading}
+              failed={Boolean(error)}
+              onRetry={() => void refetch()}
+              page={page}
+              totalPages={data?.totalPages ?? 0}
+              onPageChange={(next: number) => {
                 navigate({ page: next })
-              },
-            }}
-          />
+              }}
+            />
+          ) : null}
         </TabsContent>
       </Tabs>
       {adding ? (

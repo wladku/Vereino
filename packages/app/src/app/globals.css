@@ -1443,3 +1443,9 @@ body[data-demo-feedback-fab="visible"] #main-content:has(+ footer) {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: var(--om-space-gutter);
 }
+
+/* A staff list that shows cards on a phone (B-21 Charges, #1983) keeps the platform DataTable for its toolbar, filters
+   and pager but hides its table, whose 640 px minimum width would scroll sideways; the cards follow the table. */
+.vereino-table-rows-hidden table {
+  display: none;
+}
