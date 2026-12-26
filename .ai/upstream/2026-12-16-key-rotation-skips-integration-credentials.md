@@ -36,3 +36,7 @@ credentials need re-entry" from both rows and check the rotation runbook against
 ## Text to file
 
 Nothing to file: fixed upstream by #11818.
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0 (`entities/cli.ts:958-965`, `lib/rotate-integration-credentials.ts`); the two doc rows were updated in #1930.

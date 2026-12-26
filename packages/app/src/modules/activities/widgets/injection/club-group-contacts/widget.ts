@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<ClubGroupContactsContext, Record<string, unk
     id: 'activities.injection.club-group-contacts',
     title: 'Group: guardians’ contacts',
     description: 'The phone and e-mail of the guardians of the group’s children who share them with the coaches.',
-    features: ['activities.coach'],
     priority: 100,
     enabled: true,
   },

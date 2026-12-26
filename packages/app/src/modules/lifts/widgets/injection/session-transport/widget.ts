@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<SessionTransportContext, Record<string, unkn
     id: 'lifts.injection.session-transport',
     title: 'Session transport',
     description: 'Cars with their passengers, present children without a lift and open requests of a session.',
-    features: ['lifts.transport.view'],
     priority: 90,
     enabled: true,
   },

@@ -6,7 +6,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CalendarDate } from '@vereino/core'
-import { ConsentEvent, Guardianship, Person } from '../data/entities'
+import { PersonConsentEvent, Guardianship, Person } from '../data/entities'
 import { holdsOwnConsents, parseStoredConsents } from '../lib/people-rules'
 import { clubToday, type ClubScope } from './club-clock'
 import { currentWordingHashes } from './consent-events'
@@ -55,14 +55,14 @@ export async function imageHistory(
 ): Promise<ImageHistory> {
   const where = { ...scope, subjectPersonId, kind: 'image' }
   const [rows, total, first] = await Promise.all([
-    em.find(ConsentEvent, where, {
+    em.find(PersonConsentEvent, where, {
       orderBy: { createdAt: 'desc', id: 'desc' },
       limit: pageSize,
       offset: (page - 1) * pageSize,
       fields: ['id', 'granted', 'createdAt', 'byPersonId', 'byRole', 'wordingSha256', 'locale'],
     }),
-    em.count(ConsentEvent, where),
-    em.findOne(ConsentEvent, where, { orderBy: { createdAt: 'asc' }, fields: ['id', 'createdAt'] }),
+    em.count(PersonConsentEvent, where),
+    em.findOne(PersonConsentEvent, where, { orderBy: { createdAt: 'asc' }, fields: ['id', 'createdAt'] }),
   ])
   const hashes = await currentWordingHashes(
     container,

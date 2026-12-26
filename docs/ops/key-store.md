@@ -181,7 +181,7 @@ vault token revoke -self
 | App token `vereino-app` | every 12 months, or at once when `encryption-keys status` warns 30 days before expiry | create a new token (step 5), set it on app, worker and scheduler, deploy (rolling), check, then `vault token revoke <old token accessor>` | none |
 | Snapshot and key-admin tokens | every 12 months | as the app token | none |
 | Unseal shares | when a share holder leaves or a share may have leaked | root token for a task, `vault operator rekey -init -key-shares=3 -key-threshold=2`, two shares; replace the two service variables (Railway; a host of Vereino's own has none) and the password-manager entries | none (Vault stays unsealed) |
-| Tenant DEKs | only on suspected compromise of a DEK | platform `mercato entities rotate-encryption-key`, club in maintenance (spec DD-K06c; integration credentials need re-entry) | the club's data, while it runs |
+| Tenant DEKs | only on suspected compromise of a DEK | platform `mercato entities rotate-encryption-key`, club in maintenance (spec DD-K06c; since Open Mercato 0.11.0 the command also re-seals the integration credentials, #11818) | the club's data, while it runs |
 
 Record every rotation in [`key-inventory.md`](../compliance/key-inventory.md) (*Rotation log*).
 
@@ -278,13 +278,14 @@ Platform gaps to report to Open Mercato (the owner files them; link each issue h
 `.ai/upstream/` (verified on upstream `main` at `dfb5dded5`, 2026-12-16):
 
 - fail-closed writes while no DEK is reachable (encryption mode `unavailable` should refuse the write — Vereino's
-  guard covers the unit of work only) — **fixed upstream** by #11616 (`OM_ENCRYPTION_UNAVAILABLE_POLICY=reject`), not
-  yet released:
+  guard covers the unit of work only) — **fixed upstream** by #11616 (`OM_ENCRYPTION_UNAVAILABLE_POLICY=reject`),
+  released in 0.11.0 (#1930; the policy defaults to `reject`); Vereino's guard stays until `TEST-K05` runs against the
+  platform's refusal:
   [record](../../.ai/upstream/2026-12-16-encrypted-writes-without-dek-go-out-in-plaintext.md);
 - versioned DEKs with a key id in the envelope, so a DEK can rotate online — draft:
   [record](../../.ai/upstream/2026-12-16-versioned-deks-key-id-in-envelope.md);
-- rotation of DEK-sealed data outside the encryption maps (integration credentials) — **fixed upstream** by #11818, not
-  yet released: [record](../../.ai/upstream/2026-12-16-key-rotation-skips-integration-credentials.md);
+- rotation of DEK-sealed data outside the encryption maps (integration credentials) — **fixed upstream** by #11818,
+  released in 0.11.0 (#1930): [record](../../.ai/upstream/2026-12-16-key-rotation-skips-integration-credentials.md);
 - Vault token renewal and AppRole login in `HashicorpVaultKmsService` (upstream #12330 reads a rotating
   `VAULT_TOKEN_FILE`, but nothing renews or logs in) — draft:
   [record](../../.ai/upstream/2026-12-16-vault-token-renewal-and-approle-login.md);

@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<Record<string, never>, Record<string, unknow
     id: 'web_push.injection.today-push',
     title: 'Today: push offer',
     description: 'Offers push notifications once in the installed app; "Not now" hides it for 30 days.',
-    features: ['web_push.use'],
     priority: 120,
     enabled: true,
   },

@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'payments.injection.club-today-order',
     title: 'Today: kit order',
     description: 'Open kit order campaigns for my children and what each child ordered.',
-    features: ['payments.orders.place'],
     priority: 90,
     enabled: true,
   },

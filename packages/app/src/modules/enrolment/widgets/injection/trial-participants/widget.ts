@@ -12,7 +12,6 @@ const widget: InjectionWidgetModule<TrialParticipantsContext, Record<string, unk
     id: 'enrolment.injection.trial-participants',
     title: 'Session: trial participants',
     description: 'The trial participants of the session, with present and absent toggles for the coach.',
-    features: ['enrolment.trials.mark'],
     priority: 100,
     enabled: true,
   },

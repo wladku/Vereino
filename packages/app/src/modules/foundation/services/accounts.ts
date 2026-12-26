@@ -795,10 +795,10 @@ export async function endPasswordSetupLinks(
   return em.nativeUpdate(PasswordReset, { user: user.id, usedAt: null }, { usedAt: now })
 }
 
-export type UpdateAccountInput = { email?: string; blocked?: boolean }
+export type UpdateAccountInput = { email?: string; password?: string; blocked?: boolean }
 
 /**
- * Changes the login e-mail and/or blocks (`isConfirmed = false`, which ends the user's sessions and refuses sign-in)
+ * Changes the login e-mail (and, for the own change, the password) and/or blocks (`isConfirmed = false`, which ends the user's sessions and refuses sign-in)
  * or unblocks the platform user through `auth.users.update`; roles and data stay. A duplicate e-mail in the tenant
  * becomes 409 `email_taken`. A new login e-mail ends every unused password-setup and password-reset link of the user
  * in the same transaction: a link stays bound to the address it was sent to.
@@ -814,6 +814,7 @@ export async function updateAccount(
       input: {
         id: userId,
         ...(input.email !== undefined ? { email: input.email } : {}),
+        ...(input.password !== undefined ? { password: input.password } : {}),
         ...(input.blocked !== undefined ? { isConfirmed: !input.blocked } : {}),
       },
       ctx: runCtx,

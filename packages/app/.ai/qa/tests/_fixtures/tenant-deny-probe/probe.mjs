@@ -17,6 +17,7 @@
 //     { op: 'cli', module, args }                           runs a CLI command here: `{ lines }` (its JSON stdout lines)
 //     { op: 'sql', sql, params }                            a read for the assertions: `{ rows }`
 //   the last stdout line is the JSON result `{ outputs }`.
+import '../app-boot-hooks.mjs'
 import fs from 'node:fs'
 import { createRequire, registerHooks } from 'node:module'
 import path from 'node:path'
@@ -182,7 +183,9 @@ async function runStep(step) {
       const headers = { authorization: `Bearer ${step.token}` }
       if (step.guard) headers['x-qa-guard'] = 'on'
       const slug = new URL(url).pathname.replace(/^\/api\//, '').split('/')
-      const response = await catchAll.GET(new Request(url, { method: 'GET', headers }), {
+      // A `NextRequest`, as Next.js hands the route: the 0.11.0 catch-all's admission reads `nextUrl` and `cookies` (#1930).
+      const { NextRequest } = await import('next/server.js')
+      const response = await catchAll.GET(new NextRequest(url, { method: 'GET', headers }), {
         params: Promise.resolve({ slug }),
       })
       return { status: response.status }
@@ -208,7 +211,10 @@ async function runStep(step) {
       const command = commands.find((entry) => entry.command === step.args[0])
       if (!command) throw new Error(`[probe] no command ${step.module} ${step.args[0]}`)
       const lines = await captureStdout(() => command.run(step.args.slice(1)))
-      return { lines: lines.filter((line) => line.startsWith('{')).map((line) => JSON.parse(line)) }
+      // Open Mercato 0.11.0 writes its pino log records (`{"level":30,"time":…,"msg":…}`) to stdout too: keep the
+      // command's own JSON lines only.
+      const parsed = lines.filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
+      return { lines: parsed.filter((line) => !(typeof line.level === 'number' && 'msg' in line && 'time' in line)) }
     }
     case 'sql': {
       const container = await di.createRequestContainer()

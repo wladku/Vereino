@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<ClubWardAbsencesContext, Record<string, unkn
     id: 'activities.injection.club-ward-absences',
     title: 'Member pages: absences of a ward',
     description: 'The ward’s absence notices and “Report an absence”.',
-    features: ['activities.attendance.declare'],
     priority: 200,
     enabled: true,
   },

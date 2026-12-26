@@ -17,7 +17,7 @@ returned by the API. "Password managers" = the team password managers of the own
 
 | Key / secret | Protects | Location | Owner | Rotation period | Rotation method | Loss / leak impact |
 |---|---|---|---|---|---|---|
-| Tenant DEK (one per tenant: each club, the training library tenant) | the tenant's encrypted columns (encryption maps), integration credentials (Stripe keys), audit payloads, index documents; AES-256-GCM | today derived from `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (PBKDF2-SHA512, salt = tenant id); after the phase 2 cutover Vault KV `secret/data/tenant_key_<tenantId>` ([`key-store.md`](../ops/key-store.md)) | owner | on suspected compromise only (DD-K06c) | platform `mercato entities rotate-encryption-key`, club in maintenance; integration credentials re-entered | loss: the tenant's encrypted data; leak + database dump: that tenant only (today: every tenant, see the fallback key) |
+| Tenant DEK (one per tenant: each club, the training library tenant) | the tenant's encrypted columns (encryption maps), integration credentials (Stripe keys), audit payloads, index documents; AES-256-GCM | today derived from `TENANT_DATA_ENCRYPTION_FALLBACK_KEY` (PBKDF2-SHA512, salt = tenant id); after the phase 2 cutover Vault KV `secret/data/tenant_key_<tenantId>` ([`key-store.md`](../ops/key-store.md)) | owner | on suspected compromise only (DD-K06c) | platform `mercato entities rotate-encryption-key`, club in maintenance (it re-seals the integration credentials since 0.11.0) | loss: the tenant's encrypted data; leak + database dump: that tenant only (today: every tenant, see the fallback key) |
 | Vault barrier key | every DEK at rest in Vault | Vault keyring (Raft volume) | owner | 12 months | `vault operator rotate` (online, [`key-store.md`](../ops/key-store.md) *Rotation*) | — (protected by the unseal shares) |
 | Vault unseal shares (3, threshold 2) | the barrier key | on Railway, shares 1 and 2: sealed variables `VAULT_UNSEAL_KEY_1`, `VAULT_UNSEAL_KEY_2` of the Vault service only; on a host of Vereino's own none on the host, entered by the owner after every start (VPS spec DD-H19, #1063); all 3: password managers | owner + second person | when a holder leaves or a share may have leaked | `vault operator rekey` | loss of 2 (and the Vault service variables): Vault cannot be unsealed, restore fails; leak of 2 + the Vault volume or a snapshot: every stored DEK |
 | Vault root token | Vault administration | revoked after setup; generated from 2 shares for a task and revoked after | owner | per use | `vault operator generate-root`, then `vault token revoke -self` | — |
@@ -54,7 +54,7 @@ guard, `delete-club` step 5 and the Vault snapshot of the backup job. The platfo
 [`key-store.md`](../ops/key-store.md) → *Upstream* with their records in `.ai/upstream/`:
 [fail-closed writes](../../.ai/upstream/2026-12-16-encrypted-writes-without-dek-go-out-in-plaintext.md) and
 [rotation of integration credentials](../../.ai/upstream/2026-12-16-key-rotation-skips-integration-credentials.md)
-(both fixed upstream, not yet released),
+(both fixed upstream, released in Open Mercato 0.11.0, #1930),
 [versioned DEKs](../../.ai/upstream/2026-12-16-versioned-deks-key-id-in-envelope.md),
 [token renewal and AppRole](../../.ai/upstream/2026-12-16-vault-token-renewal-and-approle-login.md) and
 [the check-and-set 403](../../.ai/upstream/2026-12-16-vault-cas-create-403-not-a-lost-race.md) (drafts); link each

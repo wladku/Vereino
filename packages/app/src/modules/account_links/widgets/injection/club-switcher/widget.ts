@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'account_links.injection.club-switcher',
     title: 'Club switcher',
     description: 'Switch to another club linked to the own account.',
-    features: ['account_links.use'],
     priority: 100,
     enabled: true,
   },

@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<ClubWardGroupsContext, Record<string, unknow
     id: 'groups.injection.club-ward-groups',
     title: 'Member pages: groups of a ward',
     description: 'The groups and sections a ward (or the member) belongs to on the club day.',
-    features: ['people.self'],
     priority: 100,
     enabled: true,
   },

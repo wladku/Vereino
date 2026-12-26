@@ -31,7 +31,10 @@ export const departureRequestDeclineReason = encryptedField({
   field: 'decline_reason',
 })
 
-export const CONSENT_EVENT_ENTITY_ID = 'people:consent_event'
+// `people:consent_event` until Open Mercato 0.11.0, whose `auth` module brought its own `ConsentEvent` class: entity ids
+// and the query index resolve a class by its bare name, so the two collided and `initialize` failed (#1930). The deploy's
+// `foundation encryption-keys sync-maps` adds this map to every tenant; the old map row is left unused.
+export const CONSENT_EVENT_ENTITY_ID = 'people:person_consent_event'
 /** A staff withdrawal's note on a consent event (event photos spec BR-I05, `people_consent_events.note`; #871). */
 export const consentEventNote = encryptedField({ entityId: CONSENT_EVENT_ENTITY_ID, field: 'note' })
 

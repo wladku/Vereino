@@ -7,6 +7,7 @@ import { notFound } from '@open-mercato/shared/lib/crud/errors'
 import { assertInScope, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import { Section, SectionMaterial } from '../data/entities'
 import { SECTION_READ_KINDS } from '../api/shared'
+import { staffFileUrl } from '../lib/files'
 
 export type StaffMaterialItem = {
   id: string
@@ -16,7 +17,7 @@ export type StaffMaterialItem = {
   mimeType: string
   fileSize: number
   isPublic: boolean
-  /** The file through the platform's authenticated attachment route (same organization only). */
+  /** The file through club_core's authenticated file route (`staffFileUrl`). */
   downloadUrl: string
   createdAt: string
   updatedAt: string
@@ -47,7 +48,7 @@ export async function listSectionMaterials(
       mimeType: row.mimeType,
       fileSize: row.fileSize,
       isPublic: row.isPublic,
-      downloadUrl: `/api/attachments/file/${row.attachmentId}`,
+      downloadUrl: staffFileUrl(row.attachmentId),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     })),

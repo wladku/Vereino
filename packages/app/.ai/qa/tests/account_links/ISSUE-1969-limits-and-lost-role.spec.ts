@@ -26,7 +26,9 @@ import { endGuardianship, guardianships } from '../_fixtures/people'
 //    pass, whatever they answer), and one user's fourth merge request of the day answers 429 while another user of the
 //    same club still starts one. The first two are counted by the opt-in test limiter (`x-om-test-rate-limit: on`,
 //    fresh counters of this process); the merge limit is counted by the platform limiter of the request container,
-//    which `OM_INTEGRATION_TEST` switches off, so the club address process runs with `OM_TEST_RATE_LIMIT_MODE=enabled`.
+//    which the runner switches off. Since Open Mercato 0.11.0 a production build ignores `OM_INTEGRATION_TEST` and
+//    `OM_TEST_RATE_LIMIT_MODE` and reads `RATE_LIMIT_ENABLED`, which the runner sets to `false` (#1930), so the club
+//    address process runs with `RATE_LIMIT_ENABLED=true` (and `OM_TEST_RATE_LIMIT_MODE=enabled` for a dev build).
 //    The per-invitation and per-code layers (30 a minute) sit behind the per-client one and cannot be reached alone
 //    from one client; their keys are covered by the unit tests of `foundation/lib/sessionless-limits.ts`.
 test.describe.configure({ timeout: 600_000 })
@@ -38,7 +40,11 @@ const cleanups: Array<() => Promise<void>> = []
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(300_000)
-  app = await startClubDomainApp({ VEREINO_ACCOUNT_LINKS: '1', OM_TEST_RATE_LIMIT_MODE: 'enabled' })
+  app = await startClubDomainApp({
+    VEREINO_ACCOUNT_LINKS: '1',
+    OM_TEST_RATE_LIMIT_MODE: 'enabled',
+    RATE_LIMIT_ENABLED: 'true',
+  })
   cleanups.push(() => app.stop())
   clubA = await clubAtAddress(request, app, 'i1969a')
   cleanups.push(() => clubA.club.cleanup())

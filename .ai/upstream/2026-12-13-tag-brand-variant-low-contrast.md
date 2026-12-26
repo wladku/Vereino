@@ -1,6 +1,6 @@
 ---
 title: "fix(ui): give the Tag brand variant a text color that meets 4.5:1"
-status: filed
+status: fixed-upstream
 channel: pull-request
 upstream: "https://github.com/open-mercato/open-mercato/pull/12494"
 found: 2026-12-13
@@ -50,3 +50,7 @@ Lesson `tag-brand-variant-low-contrast` (#121, #276), plus the `AGENTS.md` "Neve
 ## Linked issues
 
 None found.
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0 (landed through #12793): `tag.tsx:18-20` darkens the brand text variant. The AGENTS.md rule against the brand variant stays until an axe run on a page using it confirms the contrast (#1930).

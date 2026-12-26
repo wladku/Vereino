@@ -1,6 +1,6 @@
 ---
 title: "bug(kms-driver-vault): a create-only (cas 0) write answered 403 by a create-only policy is treated as a Vault fault, not a lost race"
-status: filed
+status: fixed-upstream
 channel: issue
 upstream: "https://github.com/open-mercato/open-mercato/issues/13078"
 found: 2026-12-16
@@ -58,3 +58,7 @@ failed", marks a transient failure and returns no key.
 **Proposal.** For a cas-0 write answered 403, read the slot once with the same token: if it holds a valid key, adopt it
 as the winner (as for 400) without touching the breaker; if the read is also refused, keep today's `denied`/fault
 handling. Document that the recommended app policy is `create` + `read` (no `update`, no `delete`).
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0 (closed by #13123): `kms-driver-vault/src/client.ts:503,550-561,628-637` tells a check-and-set conflict from a refused create. Vereino had no workaround in code (#1930).

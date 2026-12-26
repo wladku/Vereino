@@ -5,6 +5,7 @@
 //
 // Usage (cwd = packages/app, a private QUEUE_BASE_DIR): node .ai/qa/tests/_fixtures/payments-charge-service-probe/probe.mjs '<json>'
 //   input: { tenantId, organizationId, userId, statusOf: string[] } — the last stdout line is the JSON result.
+import '../app-boot-hooks.mjs'
 import { randomUUID } from 'node:crypto'
 
 const input = JSON.parse(process.argv[2] ?? '{}')

@@ -63,3 +63,5 @@ export default async function LoginRoutePage({ searchParams }: LoginRouteProps) 
     </div>
   )
 }
+
+export const dynamic = 'force-dynamic'

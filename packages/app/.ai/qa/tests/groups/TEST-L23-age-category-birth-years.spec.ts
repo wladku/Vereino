@@ -264,12 +264,14 @@ test('TEST-L23 the age categories carry their PZPN birth years and a team propos
     await expect(page.getByTestId('age-birth-years-orlik')).toHaveText('2016–2017')
     const skrzat = page.getByTestId('age-range-editor-skrzat')
     await skrzat.locator('input').nth(1).fill('5')
-    // The switcher answers now; the list loads again under the real scope and the typed value stays.
-    const scopedList = page.waitForResponse(
-      (response) => response.url().includes(`/api/groups/age-categories?seasonId=${season}`) && response.ok(),
+    // The switcher answers now; whatever the list does then (0.10 loaded it again under the real scope, 0.11.0 no longer
+    // bumps the scope version on the first answer; #1930), the typed value stays.
+    const switcherAnswer = page.waitForResponse((response) =>
+      response.url().includes('/api/directory/organization-switcher'),
     )
     releaseSwitcher()
-    await scopedList
+    await switcherAnswer
+    await page.waitForLoadState('networkidle')
     await expect(skrzat.locator('input').nth(1)).toHaveValue('5')
     await page.unroute('**/api/directory/organization-switcher**')
     await skrzat.getByRole('button', { name: uiText('groups.common.save', { exact: true }) }).click()

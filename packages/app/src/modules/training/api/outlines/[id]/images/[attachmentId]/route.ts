@@ -36,7 +36,7 @@ export async function GET(request: Request, context: Params): Promise<Response> 
       ? outlineImages(found.view.parts).find((ref) => ref.attachmentId === params.data.attachmentId)
       : undefined
     if (!image) return notFound()
-    const file = await readOutlineImage(ctx.container, ctx.auth, image)
+    const file = await readOutlineImage(ctx.container, scope, image)
     if (!file) return notFound()
     return new Response(new Uint8Array(file.buffer), {
       headers: {

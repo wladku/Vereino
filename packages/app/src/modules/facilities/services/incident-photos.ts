@@ -6,7 +6,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { AwilixContainer } from 'awilix'
 import type { Scope } from '@vereino/core'
-import { assertInScope } from '@/modules/foundation'
+import { assertInScope, readOwnedFile } from '@/modules/foundation'
 import { INCIDENT_REPORT_KINDS } from '../commands/incidents'
 import { placeTarget } from '../commands/shared'
 import { Incident, IncidentPhoto } from '../data/entities'
@@ -58,7 +58,6 @@ export async function readIncidentPhoto(
   container: AwilixContainer,
   scope: FacilitiesScope,
   grants: Scope,
-  auth: Parameters<AttachmentService['readScoped']>[0]['auth'],
   ids: { incidentId: string; photoId: string },
 ): Promise<PhotoFile | null> {
   const em = container.resolve<EntityManager>('em').fork()
@@ -72,13 +71,12 @@ export async function readIncidentPhoto(
     deletedAt: null,
   })
   if (!photo || !container.hasRegistration('attachmentService')) return null
-  const file = await container.resolve<AttachmentService>('attachmentService').readScoped({
+  // The grants above authorized the caller on the incident; the read is the incident's own file (#1930).
+  const file = await readOwnedFile(container.resolve<AttachmentService>('attachmentService'), incident, {
     attachmentId: photo.attachmentId,
-    auth,
     expectedOwner: { entityId: INCIDENT_PHOTO_OWNER_ENTITY, recordId: incident.id },
     expectedAssignment: { type: INCIDENT_PHOTO_ASSIGNMENT, id: photo.id },
     expectedPartitionCode: INCIDENT_PHOTO_PARTITION,
-    requirePrivatePartition: true,
   })
   return { buffer: file.buffer, mimeType: photo.mimeType, fileName: photo.fileName }
 }

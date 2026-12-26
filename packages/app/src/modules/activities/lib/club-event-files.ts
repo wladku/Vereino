@@ -29,7 +29,7 @@ export function isPictureKind(kind: string): kind is ClubEventPictureKind {
 /** The attachment owner of a picture; the record is the picture's own id, the owner its only assignment (DD-I12). */
 export const CLUB_EVENT_PICTURE_OWNER_ENTITY = 'activities:club_event_picture'
 
-/** Attachment owner (the club event) and assignment (the file link); `readScoped` matches them exactly. */
+/** Attachment owner (the club event) and assignment (the file link); `readScopedForOwner` matches them exactly. */
 export const CLUB_EVENT_FILE_OWNER_ENTITY = 'activities:club_event'
 export const CLUB_EVENT_FILE_ASSIGNMENT = 'activities:club_event_file'
 /** The private partition of the platform `attachments` module. */
@@ -128,15 +128,16 @@ export function reorderedPositions(
   return changes
 }
 
-/** The manager-only route that streams a picture's bytes (never the platform image route, DD-I12). */
-export function pictureContentUrl(clubEventId: string, fileId: string): string {
+/**
+ * The route that streams a file's bytes: a picture for the event's managers only (never the platform image route,
+ * DD-I12), the poster or a funder logo for anyone who may read the event (#1930).
+ */
+export function clubEventFileContentUrl(clubEventId: string, fileId: string): string {
   return `/api/activities/club-events/${encodeURIComponent(clubEventId)}/files/${encodeURIComponent(fileId)}/content`
 }
 
-/** The staff preview URL of an image attachment (the authenticated platform image route). */
-export function staffImageUrl(attachmentId: string): string {
-  return `/api/attachments/image/${encodeURIComponent(attachmentId)}`
-}
+/** The manager-only route that streams a picture's bytes (DD-I12). */
+export const pictureContentUrl = clubEventFileContentUrl
 
 export type ClubEventFileRow = {
   id: string

@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<SessionDutiesContext, Record<string, unknown
     id: 'duties.injection.session-duties',
     title: 'Session duties',
     description: 'The volunteer duty slots of a session with one-tap sign-up and withdrawal.',
-    features: ['duties.use'],
     priority: 80,
     enabled: true,
   },

@@ -1,8 +1,9 @@
 // `PUT /api/foundation/profile/email` (S8.5, ENG-Q-12 answered 2026-11-26; #737): the signed-in user changes their own
 // login e-mail after confirming the current password (`changeOwnEmail`). The platform's `PUT /api/auth/profile` changed
 // the e-mail without it; the command interceptor `foundation.email-change-confirmation` now refuses every own e-mail
-// change that does not come through here (403 `email_change_confirmation_required`). After the change the
-// `auth_token` cookie is signed again with the new e-mail for the same session, as the platform's profile route does.
+// change that does not come through here (403 `email_change_confirmation_required`). An optional new password is changed
+// in the same command. Since Open Mercato 0.11.0 the change ends every session of the user, and this route clears the
+// session cookies, as the platform's profile route does: the user signs in again with the new e-mail (#1930).
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -18,9 +19,8 @@ export const metadata = {
 const emailChangeSchema = z.object({
   email: z.string().trim().pipe(z.email().max(320)),
   currentPassword: z.string().min(1).max(512),
+  password: z.string().min(1).max(512).optional(),
 })
-
-const ACCESS_TOKEN_MAX_AGE_SECONDS = 60 * 60 * 8
 
 export async function PUT(request: Request): Promise<Response> {
   try {
@@ -30,14 +30,16 @@ export async function PUT(request: Request): Promise<Response> {
     const result = await changeOwnEmail(request, auth, input)
     if (!result) return Response.json({ error: 'Unauthorized' }, { status: 401 })
     const response = NextResponse.json({ ok: true, email: result.email })
-    if (result.token) {
-      response.cookies.set('auth_token', result.token, {
-        httpOnly: true,
-        path: '/',
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        maxAge: ACCESS_TOKEN_MAX_AGE_SECONDS,
-      })
+    if (result.changed) {
+      for (const cookie of ['auth_token', 'session_token']) {
+        response.cookies.set(cookie, '', {
+          httpOnly: true,
+          path: '/',
+          sameSite: 'lax',
+          secure: process.env.NODE_ENV === 'production',
+          maxAge: 0,
+        })
+      }
     }
     return response
   } catch (error: unknown) {
@@ -54,7 +56,7 @@ export const openApi: OpenApiRouteDoc = {
     PUT: {
       summary: 'Change the own login e-mail',
       description:
-        'Changes the login e-mail of the signed-in user after checking the current password, and signs the session token again.',
+        'Changes the login e-mail (and, when given, the password) of the signed-in user after checking the current password. Every session of the user ends and the session cookies are cleared: the user signs in again.',
       requestBody: { contentType: 'application/json', schema: emailChangeSchema },
       responses: [
         { status: 200, description: 'E-mail changed', schema: z.object({ ok: z.literal(true), email: z.string() }) },

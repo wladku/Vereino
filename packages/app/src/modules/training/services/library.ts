@@ -19,6 +19,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import type { AwilixContainer } from 'awilix'
 import { detectFileFormat, FORMAT_MIME_TYPES } from '@vereino/core'
+import { readOwnedFile } from '@/modules/foundation'
 import { libraryErrorsFor, trainingErrors } from '../api/errors'
 import { LibraryEntry, LibraryRating, LibraryReport, LibraryUse, SharedExercise } from '../data/entities'
 import {
@@ -887,11 +888,9 @@ export function createTrainingLibrary(
         const service = attachments(container)
         if (!row?.image || !service) return null
         try {
-          const file = await service.readScoped({
+          const file = await readOwnedFile(service, scope, {
             attachmentId: row.image.attachmentId,
-            auth: { sub: 'training:library', tenantId: scope.tenantId, orgId: scope.organizationId, roles: [] },
             ...imageOwner(row.id, LIBRARY_EXERCISE_IMAGE_OWNER_ENTITY),
-            requirePrivatePartition: true,
           })
           return { buffer: file.buffer, mimeType: file.mimeType, fileName: file.fileName }
         } catch {
@@ -962,12 +961,7 @@ export function createTrainingLibrary(
       const service = attachments(container)
       if (!row || typeof attachmentId !== 'string' || !service) return null
       try {
-        const file = await service.readScoped({
-          attachmentId,
-          auth: { sub: 'training:library', tenantId: scope.tenantId, orgId: scope.organizationId, roles: [] },
-          ...imageOwner(row.id),
-          requirePrivatePartition: true,
-        })
+        const file = await readOwnedFile(service, scope, { attachmentId, ...imageOwner(row.id) })
         return { buffer: file.buffer, mimeType: file.mimeType, fileName: file.fileName }
       } catch {
         return null

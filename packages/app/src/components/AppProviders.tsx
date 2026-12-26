@@ -23,12 +23,11 @@ type AppProvidersProps = {
   dict: Dict
   localeLocked: boolean
   supportedLocales: readonly Locale[]
-  demoModeEnabled: boolean
   noticeBarsEnabled: boolean
   nonce?: string
 }
 
-export function AppProviders({ children, locale, dict, localeLocked, supportedLocales, demoModeEnabled, noticeBarsEnabled, nonce }: AppProvidersProps) {
+export function AppProviders({ children, locale, dict, localeLocked, supportedLocales, noticeBarsEnabled, nonce }: AppProvidersProps) {
   const pathname = usePathname()
   const profile = resolveClientBootstrapProfile(pathname)
   return (
@@ -41,9 +40,9 @@ export function AppProviders({ children, locale, dict, localeLocked, supportedLo
                 <PlatformFlashTranslator />
                 <WebPushClient pathname={pathname} />
                 <WebAppClient pathname={pathname}>
-                  <FrontendLayout footer={<AuthFooter />}>{children}</FrontendLayout>
+                  <FrontendLayout footer={<AuthFooter hideOnLogin />}>{children}</FrontendLayout>
                 </WebAppClient>
-                {noticeBarsEnabled ? <GlobalNoticeBars demoModeEnabled={demoModeEnabled} /> : null}
+                {noticeBarsEnabled ? <GlobalNoticeBars /> : null}
               </QueryProvider>
             </ThemeProvider>
           </ComponentOverridesBootstrap>

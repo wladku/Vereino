@@ -39,8 +39,9 @@ export const DEFAULT_PORT = 5001
 export const PORT_RANGE_SIZE = 999
 /** Ports of that range Next.js refuses to start on (`KNOWN_RESERVED_PORTS` in `next/dist/lib/helpers/get-reserved-port.js`: SIP). */
 export const RESERVED_PORTS = new Set([5060, 5061])
-// Accounts seeded by `yarn initialize` for tests; the passwords are pinned below (test-only).
-export const SEEDED_ADMIN = { email: 'admin@acme.com', password: 'secret' }
+// Accounts seeded by `yarn initialize` for tests; the passwords are pinned below (test-only). Since Open Mercato 0.11.0
+// `initialize` checks a pinned password against the password policy (12 characters here, see below; #1930).
+export const SEEDED_ADMIN = { email: 'admin@acme.com', password: 'qa-placeholder-admin' }
 export const POSTGRES_INIT_SQL = [
   'CREATE EXTENSION IF NOT EXISTS vector;',
   'CREATE EXTENSION IF NOT EXISTS pgcrypto;',
@@ -195,6 +196,10 @@ export function buildAppEnv({
     OM_TEST_EMAIL_CAPTURE_PATH: path.join(stateDir, 'email-capture.jsonl'),
     NOTIFICATIONS_EMAIL_FROM: 'Vereino QA <no-reply@vereino.test>',
     OM_TEST_AUTH_RATE_LIMIT_MODE: 'opt-in',
+    // Since Open Mercato 0.11.0 `OM_INTEGRATION_TEST` switches the platform limiter off only outside a production build,
+    // and the runner starts one: the switch keeps it off as before (#1930), so a suite's thousands of calls are not
+    // refused. The foundation's own limiter still answers a request with `x-om-test-rate-limit: on` (ISSUE-738).
+    RATE_LIMIT_ENABLED: 'false',
     OM_ENABLE_ENTERPRISE_MODULES: 'false',
     // The production password policy (docs/ops/deploy.md → *Password policy*, #747), so the password check of #779 and
     // the forms that state it are tested as production runs them.

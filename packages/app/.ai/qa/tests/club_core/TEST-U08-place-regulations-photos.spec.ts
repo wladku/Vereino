@@ -104,7 +104,10 @@ test('TEST-U08 place regulations and photos: byte checks, the 10-photo limit und
     expect(second.body?.replacedId).toBe(first.body?.id)
     const regulations = (await listFiles(request, token, orlik)).filter((item) => item.kind === 'regulations')
     expect(regulations.map((item) => item.fileName)).toEqual(['regulamin-2026.pdf'])
-    expect(regulations[0].url).toMatch(/^\/api\/attachments\/file\//)
+    // club_core's authenticated file route (the platform attachment routes refuse Vereino's files since 0.11.0, #1930).
+    expect(regulations[0].url).toMatch(/^\/api\/club_core\/files\//)
+    const regulationsBytes = await request.fetch(regulations[0].url, { headers: { Authorization: `Bearer ${token}` } })
+    expect(regulationsBytes.status()).toBe(200)
 
     // Nine photos, then two parallel uploads: exactly one more is stored (the place row is locked while counting).
     for (let index = 1; index <= 9; index += 1) {

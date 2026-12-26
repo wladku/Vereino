@@ -11,7 +11,7 @@ import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import type { CalendarDate } from '@vereino/core'
 import { eraseRecipientDeliveries } from '@/modules/foundation'
 import {
-  ConsentEvent,
+  PersonConsentEvent,
   DepartureRequest,
   Guardianship,
   PersonImportRow,
@@ -199,7 +199,7 @@ export async function erasePersonData(
   )
   // The subject's consent decisions (event photos spec *Erasure*, #871): `nativeDelete`, the only exception to the
   // append-only guard, which watches the unit of work only.
-  const consentEvents = await em.nativeDelete(ConsentEvent, { ...scope, subjectPersonId: person.id })
+  const consentEvents = await em.nativeDelete(PersonConsentEvent, { ...scope, subjectPersonId: person.id })
   return { guardianships, departureRequests, importRows, consentEvents }
 }
 

@@ -17,6 +17,7 @@ import {
   foundationErrors,
   scopeContract,
   trustedScopeOf,
+  readOwnedFile,
 } from '@/modules/foundation'
 import { withPhotoUpload, type PhotoCommandResult, type PhotoUpload } from '../../../../commands/photos'
 import { PERSON_PHOTO_OWNER_ENTITY, PERSON_PHOTO_PARTITION, checkPersonPhoto } from '../../../../lib/person-photo'
@@ -123,13 +124,12 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     // The photo is personal data outside a coordinator's basic read.
     if (isBasicRead(actingRole)) return await foundationErrors.throw('scope_denied')
     if (!person.photoAttachmentId) return notFound()
-    const file = await attachmentService(ctx.container).readScoped({
+    // The scope check above authorized the caller on the person; the read is the person's own photo (#1930).
+    const file = await readOwnedFile(attachmentService(ctx.container), person, {
       attachmentId: person.photoAttachmentId,
-      auth: ctx.auth,
       expectedOwner: { entityId: PERSON_PHOTO_OWNER_ENTITY, recordId: person.id },
       expectedAssignment: { type: PERSON_PHOTO_OWNER_ENTITY, id: person.id },
       expectedPartitionCode: PERSON_PHOTO_PARTITION,
-      requirePrivatePartition: true,
     })
     return new Response(new Uint8Array(file.buffer), {
       headers: {

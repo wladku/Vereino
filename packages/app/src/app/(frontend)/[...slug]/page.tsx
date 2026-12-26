@@ -7,12 +7,12 @@ import { AccessDeniedMessage } from '@open-mercato/ui/backend/detail'
 import { AccessDeniedActions } from '@/components/AccessDeniedActions'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { runInOwnedRequestScope } from '@open-mercato/shared/lib/di/request-scope'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import type { CustomerRbacService } from '@open-mercato/core/modules/customer_accounts/services/customerRbacService'
-import { Organization } from '@open-mercato/core/modules/directory/data/entities'
+import { resolvePortalOrganization } from '@open-mercato/core/modules/directory/lib/resolvePortalOrganization'
 import type { Metadata } from 'next'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { resolveLocalizedTitleMetadata } from '@/lib/metadata'
 import type { ClubCorePublicSite } from '@/modules/club_core/services/public-site'
 import { instancePageRedirect, publicPageRedirect, requestHost } from '@/modules/club_core/lib/club-host'
@@ -132,7 +132,11 @@ function pathAndQuery(pathname: string, query: SearchParams): string {
   return search ? `${pathname}?${search}` : pathname
 }
 
-export default async function SiteCatchAll({ params, searchParams }: FrontendParams) {
+export default async function SiteCatchAll(props: FrontendParams) {
+  return runInOwnedRequestScope(() => renderSiteCatchAll(props))
+}
+
+async function renderSiteCatchAll({ params, searchParams }: FrontendParams) {
   const p = await params
   const query = (await searchParams) ?? {}
   // The path in the address bar; on a host a module declared a pattern for, the page rendered is the module's (#1893).
@@ -165,16 +169,8 @@ export default async function SiteCatchAll({ params, searchParams }: FrontendPar
       redirect(`/${orgSlug}/portal/login`)
     }
     const portalContainer = await createRequestContainer()
-    const em = portalContainer.resolve('em') as EntityManager
-    const org = orgSlug
-      ? await em.findOne(Organization, {
-          id: customerAuth.orgId,
-          slug: orgSlug,
-          deletedAt: null,
-        } as any)
-      : null
-    const organizationId = org ? String(org.id) : null
-    if (!organizationId || organizationId !== customerAuth.orgId) return renderAccessDenied()
+    const org = await resolvePortalOrganization(portalContainer, orgSlug, (await headers()).get('host'))
+    if (org?.id !== customerAuth.orgId || org.tenantId !== customerAuth.tenantId) return renderAccessDenied()
 
     const customerFeatures = match.route.requireCustomerFeatures
     if (customerFeatures && customerFeatures.length) {

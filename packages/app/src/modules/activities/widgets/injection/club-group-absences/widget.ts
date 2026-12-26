@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<ClubGroupAbsencesContext, Record<string, unk
     id: 'activities.injection.club-group-absences',
     title: 'Group: absences',
     description: 'The number of open absence notices of the group and the link to their list.',
-    features: ['activities.coach'],
     priority: 120,
     enabled: true,
   },

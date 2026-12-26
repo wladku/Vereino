@@ -24,7 +24,7 @@ export async function GET(
     const ctx = await commandContextForRequest(request)
     const scope = ctx ? trustedScopeOf(ctx) : null
     if (!ctx || !scope || !ctx.auth) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    const photo = await readIncidentPhoto(ctx.container, scope, await scopeContract.resolve(ctx), ctx.auth, {
+    const photo = await readIncidentPhoto(ctx.container, scope, await scopeContract.resolve(ctx), {
       incidentId: params.data.id,
       photoId: params.data.photoId,
     })

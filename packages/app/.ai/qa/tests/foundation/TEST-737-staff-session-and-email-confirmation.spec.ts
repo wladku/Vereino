@@ -86,12 +86,17 @@ test('TEST-737 staff sessions end after the idle timeout; an own e-mail change n
 
     // An own e-mail change without the password: refused on the platform profile route and the users admin route.
     const newMemberEmail = `t737-new-${uniqueSuffix()}@example.org`
-    const viaProfile = await call<Coded>(request, 'PUT', '/api/auth/profile', memberLogin.token, {
-      data: { email: newMemberEmail },
-    })
-    expect(viaProfile.status, JSON.stringify(viaProfile.body)).toBe(403)
-    expect(viaProfile.body?.code).toBe('email_change_confirmation_required')
-    expect(viaProfile.body?.error).toMatch(uiText('foundation.errors.email_change_confirmation_required'))
+    // Since Open Mercato 0.11.0 the platform profile route asks for the current password itself (400 with an issue on
+    // `currentPassword`) before Vereino's interceptor would answer 403 `email_change_confirmation_required` (#1930).
+    const viaProfile = await call<Coded & { issues?: Array<{ path?: unknown[] }> }>(
+      request,
+      'PUT',
+      '/api/auth/profile',
+      memberLogin.token,
+      { data: { email: newMemberEmail } },
+    )
+    expect(viaProfile.status, JSON.stringify(viaProfile.body)).toBe(400)
+    expect(viaProfile.body?.issues?.some((issue) => issue.path?.[0] === 'currentPassword')).toBe(true)
     const adminPerson = await getPerson(request, club.adminToken, club.adminPersonId)
     const ownViaAccountTab = await call<Coded>(
       request,
@@ -121,7 +126,11 @@ test('TEST-737 staff sessions end after the idle timeout; an own e-mail change n
     )
     expect(right.status, JSON.stringify(right.body)).toBe(200)
     expect(right.body).toEqual({ ok: true, email: newMemberEmail })
-    const profile = await call<{ email?: string }>(request, 'GET', '/api/auth/profile', memberLogin.token)
+    // Since Open Mercato 0.11.0 the change ends every session of the user (#1930): the old token is refused, and the
+    // user signs in again with the new e-mail.
+    expect((await call(request, 'GET', '/api/auth/profile', memberLogin.token)).status).toBe(401)
+    const renewed = await signIn(request, newMemberEmail, member.password)
+    const profile = await call<{ email?: string }>(request, 'GET', '/api/auth/profile', renewed.token)
     expect(profile.body?.email).toBe(newMemberEmail)
 
     // An administrator still changes another user's e-mail without a password.
@@ -150,7 +159,10 @@ test('TEST-737 staff sessions end after the idle timeout; an own e-mail change n
     await form.getByRole('button', { name: uiText('auth.profile.form.save', { exact: true }) }).click()
     expect((await saved).status()).toBe(200)
     await expect(page.getByText(uiText('auth.profile.form.success'))).toBeVisible()
-    await expect(form.locator('[data-crud-field-id="email"] input')).toHaveValue(newStaffEmail)
+    // The sessions ended (0.11.0, #1930): the new e-mail signs in again.
+    const staffAgain = await signIn(request, newStaffEmail, password)
+    const staffProfile = await call<{ email?: string }>(request, 'GET', '/api/auth/profile', staffAgain.token)
+    expect(staffProfile.body?.email).toBe(newStaffEmail)
   } finally {
     await club.cleanup()
   }

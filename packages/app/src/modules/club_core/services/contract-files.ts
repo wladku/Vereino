@@ -1,6 +1,6 @@
 // The contract a signed-PDF read names (people life-cycle spec REQ-L12; #312): a live contract of the trusted
 // organization with its attachment pointer, for `GET /api/club_core/contracts/{id}/attachment`. The route checks the
-// caller's scope on it and reads the file through `attachmentService.readScoped`.
+// caller's scope on it and reads the file through `readOwnedFile` (`attachmentService.readScopedForOwner`, #1930).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { Contract } from '../data/entities'

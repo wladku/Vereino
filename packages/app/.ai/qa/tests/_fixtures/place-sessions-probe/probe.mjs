@@ -6,6 +6,8 @@
 // Usage (cwd = packages/app, a private QUEUE_BASE_DIR): node .ai/qa/tests/_fixtures/place-sessions-probe/probe.mjs '<json>'
 //   input: { tenantId, organizationId, placeIds, start, end, include? } — `include` absent means the default read (no
 //   options argument at all); the last stdout line is the JSON result `{ items }` (dates as ISO strings).
+import '../app-boot-hooks.mjs'
+
 const input = JSON.parse(process.argv[2] ?? '{}')
 if (!process.env.QUEUE_BASE_DIR) throw new Error('[internal] the probe needs a private QUEUE_BASE_DIR')
 

@@ -41,6 +41,12 @@
       },
       "DELETE": { "probe": "foreign-id", "params": { "id": "$B:contract" } }
     },
+    "/api/club_core/files/[attachmentId]": {
+      "GET": [
+        { "probe": "foreign-id", "params": { "attachmentId": "$B:clubLogo" } },
+        { "probe": "foreign-id", "params": { "attachmentId": "$B:sectionLogo" }, "query": { "size": "64" } }
+      ]
+    },
     "/api/club_core/institutions": {
       "GET": [{ "probe": "read" }, { "probe": "read", "query": { "ids": "$B:institution" } }],
       "POST": {

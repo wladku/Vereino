@@ -12,7 +12,7 @@ import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { tryGetModules } from '@open-mercato/shared/lib/modules/registry'
 import { accountView, personDeliveriesForExport } from '@/modules/foundation'
 import {
-  ConsentEvent,
+  PersonConsentEvent,
   DepartureRequest,
   Guardianship,
   Person,
@@ -223,7 +223,7 @@ export async function peoplePart(em: EntityManager, subject: PersonDataExportSub
       em.count(PersonImport, { ...live, createdByPersonId: personId }),
       em.count(PersonImport, { ...live, committedByPersonId: personId }),
       // The subject's consent history (event photos spec REQ-I11, #871); a staff note may name others and stays out.
-      em.find(ConsentEvent, { ...scope, subjectPersonId: personId }, { orderBy: { createdAt: 'asc' } }),
+      em.find(PersonConsentEvent, { ...scope, subjectPersonId: personId }, { orderBy: { createdAt: 'asc' } }),
     ])
   const importRows =
     rowIds.length > 0

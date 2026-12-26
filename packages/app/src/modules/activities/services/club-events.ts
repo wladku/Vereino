@@ -11,7 +11,7 @@ import { pastClubEventIds } from '../data/queries'
 import {
   CLUB_EVENT_DOCUMENT_KINDS,
   sortClubEventFiles,
-  staffImageUrl,
+  clubEventFileContentUrl,
   type ClubEventFileKind,
 } from '../lib/club-event-files'
 import { clubEventDates, clubEventPublicPath, partKind } from '../lib/club-events'
@@ -331,10 +331,23 @@ export function clubEventFileView(row: ClubEventFile): ClubEventFileView {
     mimeType: row.mimeType,
     fileSize: row.fileSize,
     position: row.position,
-    url: staffImageUrl(row.attachmentId),
+    url: clubEventFileContentUrl(row.clubEventId, row.id),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+/** One live file of a club event (poster, funder logo or picture), or null. */
+export function findLiveClubEventFile(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  eventId: string,
+  fileId: string,
+): Promise<ClubEventFile | null> {
+  return container
+    .resolve<EntityManager>('em')
+    .fork()
+    .findOne(ClubEventFile, { ...scope, id: fileId, clubEventId: eventId, deletedAt: null })
 }
 
 /** The live poster and funder logos of a club event: the poster first, then the logos in upload order. */

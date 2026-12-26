@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'payments.injection.club-today-payments',
     title: 'Today: payments',
     description: 'The open total and the nearest due date of the payer’s charges.',
-    features: ['payments.view_own'],
     priority: 100,
     enabled: true,
   },

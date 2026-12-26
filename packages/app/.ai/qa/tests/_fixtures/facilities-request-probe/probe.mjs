@@ -10,6 +10,7 @@
 //          { tenantId, organizationId, op: 'rental', placeId, startsAt, endsAt, renterId, renterDisplayName,
 //            contactName, contactPhone } → `{ id }` (an institution's `requested` phone rental, 150 zł)
 //   the last stdout line is the JSON result.
+import '../app-boot-hooks.mjs'
 import { randomUUID } from 'node:crypto'
 
 const input = JSON.parse(process.argv[2] ?? '{}')

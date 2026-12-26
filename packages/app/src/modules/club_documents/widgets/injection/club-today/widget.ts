@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'club_documents.injection.club-today',
     title: 'Today: documents to confirm',
     description: 'How many club documents await the member’s confirmation.',
-    features: ['club_documents.confirm'],
     priority: 95,
     enabled: true,
   },

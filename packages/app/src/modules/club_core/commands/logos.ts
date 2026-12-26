@@ -33,7 +33,7 @@ import {
 /** The private partition every Vereino file of `club_core` is stored in. */
 export const CLUB_CORE_PARTITION = 'privateAttachments'
 
-/** Attachment owners and assignments of the logos (`readScoped` and `releaseScoped` match them exactly). */
+/** Attachment owners and assignments of the logos (`readScopedForOwner` and `releaseScoped` match them exactly). */
 export const CLUB_LOGO_OWNER_ENTITY = 'club_core:club_settings'
 export const CLUB_LOGO_ASSIGNMENT = 'club_core:club_logo'
 export const SECTION_LOGO_OWNER_ENTITY = 'club_core:section'

@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<SessionRowBadgeContext, Record<string, unkno
     id: 'lifts.injection.session-row-badge',
     title: 'Without a lift',
     description: 'The number of present children without a lift on an upcoming session.',
-    features: ['lifts.transport.view'],
     priority: 100,
     enabled: true,
   },

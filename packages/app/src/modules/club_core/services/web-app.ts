@@ -10,6 +10,7 @@ import type { AwilixContainer } from 'awilix'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
+import { readOwnedFile } from '@/modules/foundation'
 import { requestHost } from '../lib/club-host'
 import { clubIdentity, vereinoIdentity, webAppClubSlug, type WebAppIdentity } from '../lib/web-app'
 import type { ClubCorePublicSite } from './public-site'
@@ -43,13 +44,11 @@ async function readClubLogo(
   try {
     const ref = await site.clubLogo(slug)
     if (ref.status !== 'ok' || !container.hasRegistration('attachmentService')) return null
-    const file = await container.resolve<AttachmentService>('attachmentService').readScoped({
+    const file = await readOwnedFile(container.resolve<AttachmentService>('attachmentService'), ref.value, {
       attachmentId: ref.value.attachmentId,
-      auth: { sub: 'club_core:web-app', tenantId: ref.value.tenantId, orgId: ref.value.organizationId, roles: [] },
       expectedOwner: ref.value.owner,
       expectedAssignment: ref.value.assignment,
       expectedPartitionCode: CLUB_CORE_PARTITION,
-      requirePrivatePartition: true,
     })
     return { bytes: new Uint8Array(file.buffer), mimeType: file.contentType }
   } catch (error: unknown) {

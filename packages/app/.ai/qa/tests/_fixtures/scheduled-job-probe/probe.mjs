@@ -7,6 +7,7 @@
 // Usage (cwd = packages/app): node .ai/qa/tests/_fixtures/scheduled-job-probe/probe.mjs '<json>'
 //   input: { steps: [{ op: 'execute', scheduleId, tenantId, organizationId } | { op: 'run', worker, payload }] }
 //   — the last stdout line is the JSON result. It prints ids, queue payload keys and command ids only.
+import '../app-boot-hooks.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 

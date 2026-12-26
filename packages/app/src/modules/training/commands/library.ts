@@ -207,13 +207,9 @@ const publishCommand: CommandHandler<Record<string, unknown>, PublishResult> = {
         images: outlineImages(readParts(row.parts)),
       }
     })
-    const auth = {
-      sub: 'training:library-publish',
-      tenantId: prepared.club.tenantId,
-      orgId: prepared.club.organizationId,
-      roles: [],
-    }
-    const files = await Promise.all(prepared.images.map((image) => readOutlineImage(ctx.container, auth, image)))
+    const files = await Promise.all(
+      prepared.images.map((image) => readOutlineImage(ctx.container, prepared.club, image)),
+    )
     const uploaded = await library.uploadImages(prepared.entryId, files)
     const kept: OutlineImageRef[] = prepared.images.filter((_image, index) => uploaded[index] !== null)
     const keptIds = uploaded.filter((id): id is string => id !== null)
