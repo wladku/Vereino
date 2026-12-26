@@ -59,3 +59,29 @@ export function clubResetRedirect(input: { appUrl: string | undefined; hostTenan
   const tenant = tenantHintValue(input.hostTenantId)
   return tenant ? `${appUrl}/reset?${TENANT_HINT_PARAM}=${encodeURIComponent(tenant)}` : `${appUrl}/reset`
 }
+
+/** The longest raw reset token the club-framed password page looks up (the platform issues 64 hex characters). */
+export const SETUP_TOKEN_MAX_LENGTH = 256
+
+/** Whether a raw token is worth looking up: the platform's minimum of 10 characters, at most `SETUP_TOKEN_MAX_LENGTH`. */
+export function setupTokenShape(raw: unknown): raw is string {
+  return typeof raw === 'string' && raw.length >= 10 && raw.length <= SETUP_TOKEN_MAX_LENGTH
+}
+
+/**
+ * The tenant whose invited account the password-setup page `/reset/{token}` may show its club for (#1947): on a club's
+ * address that club's tenant (from the approved host lookup), and only when a `?tenant=` hint, if any, names the same
+ * one; elsewhere (`APP_URL`) the hint. Null shows the platform page as it is. The tenant only narrows the token lookup:
+ * the token itself must still be live and belong to an invited account of that tenant before anything of the club shows.
+ */
+export function passwordSetupTenant(input: {
+  onClubHost: boolean
+  hostTenantId: unknown
+  hint: unknown
+}): string | null {
+  const hint = tenantHintValue(input.hint)
+  if (!input.onClubHost) return hint
+  const host = tenantHintValue(input.hostTenantId)
+  if (!host) return null
+  return hint === null || hint === host ? host : null
+}
