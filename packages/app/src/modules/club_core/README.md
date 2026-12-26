@@ -83,6 +83,11 @@ sends the club administrators' end reminders and restriction notices (`lib/acces
 and the club settings' section (`widgets/injection/access-settings`). No row: nothing is shown. The shell command
 `club_core access-state clear --slug <slug>` clears one club's state.
 
+A restriction carries its cause (#1953): `pilot_ended` (the default, also for a row stored without one) or
+`payment_overdue`. The cause chooses only the texts: the banner, the message page's title and the notices (an overdue
+payment has its own template `club_core.access_payment_overdue` and needs no term end). The enforcement, the switch and
+the dates are the same for both.
+
 While restrictions are active (`VEREINO_PILOT_LAPSE_RULE=on` on production or with the runner's allow flag; DD-AS05), a
 club whose stage is `read_only` or `due_for_deletion` is restricted by `club_core`'s own guards (`services/access-guards.ts`,
 allow-lists in `lib/access-guards.ts`): the command interceptor `club_core.access-read-only` (403 `club_read_only`), the

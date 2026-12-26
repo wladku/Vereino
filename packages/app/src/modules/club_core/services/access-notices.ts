@@ -12,6 +12,7 @@ import { messageVocabulary, resolveMembers, type DispatchService } from '@/modul
 import type { PersonDirectory } from '../../people/services/person-directory'
 import {
   ACCESS_ENDING_TEMPLATE,
+  ACCESS_PAYMENT_OVERDUE_TEMPLATE,
   ACCESS_RESTRICTED_TEMPLATE,
   type AccessEndingParams,
   type AccessRestrictedParams,
@@ -23,7 +24,7 @@ import {
   restrictionNoticeKey,
   type AccessNoticeKind,
 } from '../lib/access-notices'
-import type { StoredAccessState } from '../lib/access-state'
+import { restrictionCauseOf, type StoredAccessState } from '../lib/access-state'
 
 const FOUNDATION_DISPATCH = 'foundationDispatch'
 const PEOPLE_PERSON_DIRECTORY = 'people.personDirectory'
@@ -58,9 +59,9 @@ function templateOf(request: AccessNoticeRequest): {
   key: string
 } {
   const { state, kind, club } = request
-  // `dueAccessNotices` returns a notice only with a term end (and a restriction for a restriction notice).
-  const endDate = state.termEndsOn as CalendarDate
   if (isEndingNotice(kind)) {
+    // `dueAccessNotices` returns an end reminder only with a term end.
+    const endDate = state.termEndsOn as CalendarDate
     return {
       template: ACCESS_ENDING_TEMPLATE,
       params: {
@@ -72,17 +73,19 @@ function templateOf(request: AccessNoticeRequest): {
       key: endingNoticeKey(club.organizationId, endDate, kind),
     }
   }
+  // A restriction notice comes only with a restriction (and, for a pilot that ended, a term end).
   const restriction = state.restriction as NonNullable<StoredAccessState['restriction']>
+  const cause = restrictionCauseOf(restriction)
   return {
-    template: ACCESS_RESTRICTED_TEMPLATE,
+    template: cause === 'payment_overdue' ? ACCESS_PAYMENT_OVERDUE_TEMPLATE : ACCESS_RESTRICTED_TEMPLATE,
     params: {
       notice: kind,
-      endDate,
+      endDate: cause === 'payment_overdue' ? null : state.termEndsOn,
       readOnlyFrom: restriction.readOnlyFrom,
       deletionDate: restriction.deletionDate,
       contactEmail: state.contactEmail,
     },
-    key: restrictionNoticeKey(club.organizationId, restriction.startedOn, kind),
+    key: restrictionNoticeKey(club.organizationId, restriction.startedOn, kind, cause),
   }
 }
 

@@ -113,3 +113,36 @@ describe('fields and keys', () => {
     expect(restrictionNoticeKey(ORG, '2027-05-02', 'del30')).toBe(`pilot-lapse:${ORG}:2027-05-02:del30`)
   })
 })
+
+describe('restriction notices of an overdue payment (#1953)', () => {
+  const overdue = { ...READ_ONLY, cause: 'payment_overdue' as const }
+  const grace = { ...overdue, stage: 'grace' as const }
+
+  it('needs no term end', () => {
+    const paid = { status: 'paid' as const, termEndsOn: null, firstPaidMonth: null, priceGuaranteedUntil: null }
+    expect(dueRestrictionNotice(state({ ...paid, restriction: grace }), '2027-05-02')).toBe('grace')
+    expect(dueRestrictionNotice(state({ ...paid, restriction: overdue }), '2027-05-16')).toBe('read_only')
+    const sent = { ...paid, restriction: overdue, readOnlyNoticeSentAt: SENT }
+    expect(dueRestrictionNotice(state(sent), '2027-07-15')).toBe('del30')
+    expect(dueRestrictionNotice(state(sent), '2027-08-07')).toBe('del7')
+    expect(
+      dueAccessNotices(state({ ...paid, restriction: grace }), '2027-05-02', {
+        mayAct: true,
+        restrictionsActive: false,
+      }),
+    ).toEqual([])
+  })
+
+  it('still needs the term end for a pilot that ended, also when the cause is explicit', () => {
+    const pilot = { ...grace, cause: 'pilot_ended' as const }
+    expect(dueRestrictionNotice(state({ restriction: pilot, termEndsOn: null }), '2027-05-02')).toBeNull()
+    expect(dueRestrictionNotice(state({ restriction: pilot }), '2027-05-02')).toBe('grace')
+  })
+
+  it('has its own dispatch key; the pilot key is unchanged', () => {
+    expect(restrictionNoticeKey(ORG, '2027-05-02', 'grace', 'payment_overdue')).toBe(
+      `payment-overdue:${ORG}:2027-05-02:grace`,
+    )
+    expect(restrictionNoticeKey(ORG, '2027-05-02', 'grace', 'pilot_ended')).toBe(`pilot-lapse:${ORG}:2027-05-02:grace`)
+  })
+})
