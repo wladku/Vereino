@@ -45,7 +45,7 @@ issue and on #2021. Migrations were generated offline and never applied to any r
 ## Commands and results
 
 - `yarn typecheck`, `yarn typecheck:qa`, `yarn lint` (0 errors), `yarn test` (375 suites, 4310 tests, coverage
-  threshold met), `route-isolation:check`, `qa-texts:check`, `i18n:check-hardcoded --strict`, `format:check`: pass.
+  threshold met), full `yarn verify` (28 steps) passed after the last fix, `route-isolation:check`, `qa-texts:check`, `i18n:check-hardcoded --strict`, `format:check`: pass.
 - First `yarn lint`: 3 errors (unneeded assertion in `_fixtures/plan.ts`, unused import in SP06, a type parameter
   used once in `commands/plan.ts`); fixed.
 - First `yarn test`: `club-tables.test.ts` expected the old list; added `training_plan_weeks`.
@@ -54,7 +54,7 @@ issue and on #2021. Migrations were generated offline and never applied to any r
 - Integration (local, one id per run): TEST-SP04, SP05, SP06, SP07, SP08, SP14 passed. First ISSUE-628 run failed:
   `GET /api/training/plan/overview #2 (foreign-ref) as admin (...?sectionId=<club B section>): club B's record answered
   200 {"weeks":[...],"groups":[]}` — an administrator's `sectionId` was used as a filter without checking the section
-  exists in the club. Fixed: `sectionExists` (club_core directory) and 404 `group_not_in_scope`; ISSUE-628 and SP07 rerun.
+  exists in the club. Fixed: `sectionExists` (club_core directory) and 404 `group_not_in_scope`; ISSUE-628 (5.0 min, 1 passed) and SP07 (1 passed) rerun green. `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
