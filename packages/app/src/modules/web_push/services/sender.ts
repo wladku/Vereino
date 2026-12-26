@@ -49,7 +49,11 @@ export async function sendPush(
     return { status: null, refused: 'request_invalid' }
   }
   const headers: Record<string, string> = {}
-  for (const [name, value] of Object.entries(details.headers)) headers[name] = String(value)
+  for (const [name, value] of Object.entries(details.headers)) {
+    // `fetch` counts the body itself. A `Content-Length` of our own is refused ("invalid content-length header") on Node 25
+    // once `undici` 8 is loaded in the process, and no push leaves the queue.
+    if (name.toLowerCase() !== 'content-length') headers[name] = String(value)
+  }
   try {
     const response = await fetch(details.endpoint, {
       method: details.method,
