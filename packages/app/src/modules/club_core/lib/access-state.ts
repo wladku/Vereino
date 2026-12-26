@@ -109,6 +109,16 @@ export function restrictionCauseOf(restriction: AccessRestriction): RestrictionC
   return restriction.cause ?? DEFAULT_RESTRICTION_CAUSE
 }
 
+/**
+ * The cause a stored row names (#2019): a known cause as is; null, absent or an unknown value reads as `pilot_ended`, so
+ * a row the guards cannot interpret still restricts and keeps the old texts.
+ */
+export function storedRestrictionCause(value: unknown): RestrictionCause {
+  return (RESTRICTION_CAUSES as readonly unknown[]).includes(value)
+    ? (value as RestrictionCause)
+    : DEFAULT_RESTRICTION_CAUSE
+}
+
 /** True for a stage that restricts the club (read-only for its administrator, no access for its other users). */
 export function stageRestricts(stage: RestrictionStage | null): boolean {
   return stage === 'read_only' || stage === 'due_for_deletion'
