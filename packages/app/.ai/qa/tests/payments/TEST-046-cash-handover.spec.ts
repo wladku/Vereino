@@ -247,9 +247,20 @@ test('TEST-046 B-33: cash held by a coach, a numbered handover, 409 on a settled
     )
     expect(violations).toEqual({})
     await expectNoPageOverflow(page)
-    // The handover history keeps its number, state, collector and amount on screen at 375 px (#1982).
-    await page.setViewportSize({ width: 375, height: 812 })
-    for (const testId of ['handover-number', 'handover-status']) await expectInsideViewport(page, testId)
+    // The handover history keeps its number and state on screen at 375 px (#1982) and at 320 px (#2009): below `md`
+    // one card per handover, with the number, the state, the collector and the amount, and no sideways scroll.
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 812 })
+      await expect(page.getByTestId('handover-card')).toHaveCount(1)
+      await expect(page.getByTestId('handover-number')).toHaveText(number)
+      await expect(page.getByTestId('handover-card')).toContainText('Rafał Trener')
+      for (const testId of ['handover-number', 'handover-status']) await expectInsideViewport(page, testId)
+      await expectNoPageOverflow(page, width)
+    }
+    // From `md` the table again.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(page.getByTestId('handover-card')).toHaveCount(0)
+    await expect(page.getByTestId('handover-number')).toHaveText(number)
   } finally {
     await club.cleanup()
   }

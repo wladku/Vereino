@@ -1245,6 +1245,7 @@
   "payments.errors.cash_handover_not_pending": "This handover was already confirmed, rejected or withdrawn.",
   "payments.cashCustody.inPendingHandover": "in a handover waiting for confirmation",
   "payments.cashCustody.history.columns.status": "Status",
+  "payments.cashCustody.history.pages": "Handover history pages",
   "payments.cashCustody.history.status.pending": "Waiting for confirmation",
   "payments.cashCustody.history.status.confirmed": "Confirmed",
   "payments.cashCustody.history.status.settled": "Settled without the collector",
