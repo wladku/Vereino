@@ -2,10 +2,12 @@ import { describe, expect, it } from '@jest/globals'
 import {
   DATA_SUBJECT_RIGHTS_COMMANDS,
   RESTRICTED_PAGE_PATH,
+  PAYMENT_OVERDUE_REFUSAL_KEYS,
   RIGHTS_PAGE_PATTERNS,
   apiPathAllowedWhileRestricted,
   commandAllowedWhileRestricted,
   pagePathAllowedWhileRestricted,
+  restrictionRefusalMessageKey,
 } from '../access-guards'
 
 // The guards' allow-lists (club access state spec REQ-AS04, DD-AS11; #1529; moved from the pilot register, #1027,
@@ -93,4 +95,23 @@ describe('pagePathAllowedWhileRestricted', () => {
     expect(pagePathAllowedWhileRestricted('/club')).toBe(false)
     expect(pagePathAllowedWhileRestricted('/backend')).toBe(false)
   })
+})
+
+describe('restrictionRefusalMessageKey (#2019)', () => {
+  it('names the overdue payment text of both refusals for payment_overdue', () => {
+    expect(restrictionRefusalMessageKey('club_read_only', 'payment_overdue')).toBe(
+      'club_core.errors.club_read_only_payment_overdue',
+    )
+    expect(restrictionRefusalMessageKey('club_access_lapsed', 'payment_overdue')).toBe(
+      PAYMENT_OVERDUE_REFUSAL_KEYS.club_access_lapsed,
+    )
+  })
+
+  it.each([['pilot_ended'], [null], [undefined], ['something_else']])(
+    'keeps the table text for the cause %p',
+    (cause) => {
+      expect(restrictionRefusalMessageKey('club_read_only', cause)).toBeNull()
+      expect(restrictionRefusalMessageKey('club_access_lapsed', cause)).toBeNull()
+    },
+  )
 })

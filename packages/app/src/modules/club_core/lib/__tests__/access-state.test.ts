@@ -10,6 +10,7 @@ import {
   restrictionSwitchOn,
   restrictionsActive,
   stageRestricts,
+  storedRestrictionCause,
   type AccessStateInput,
   type StoredAccessState,
 } from '../access-state'
@@ -239,5 +240,13 @@ describe('the cause of a restriction (#1953)', () => {
   it('keeps the notices of the same overdue payment', () => {
     const plan = nextAccessState(stored({ restriction: overdue }), { ...INPUT, restriction: overdue })
     expect(plan).toMatchObject({ changed: false, next: { readOnlyNoticeSentAt: SENT } })
+  })
+})
+
+describe('storedRestrictionCause (#2019)', () => {
+  it('keeps a known cause and reads anything else as pilot_ended', () => {
+    expect(storedRestrictionCause('payment_overdue')).toBe('payment_overdue')
+    expect(storedRestrictionCause('pilot_ended')).toBe('pilot_ended')
+    for (const value of [null, undefined, '', 'unknown', 7]) expect(storedRestrictionCause(value)).toBe('pilot_ended')
   })
 })
