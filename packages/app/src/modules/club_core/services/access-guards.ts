@@ -17,8 +17,13 @@
 // - `createPublicIntakeGuard`: the optional service `clubCore.publicIntake` the sessionless public intakes call once
 //   they have narrowed to a club; a restricted club answers 403 `club_unavailable`.
 // - `createAccountLinksClubAccess`: the optional hook `account_links.clubAccess`, the same rule for a linked club.
+//
+// The text of `club_read_only` and `club_access_lapsed` follows the restriction's cause (#2019, `restrictionRefusal`):
+// an overdue payment replaces the pilot text; the code, the 403 and the refusal never change.
 import type { AwilixContainer } from 'awilix'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
+import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
+import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { CONTINUE_PAGE_MIDDLEWARE, type PageMiddlewareResult } from '@open-mercato/shared/modules/middleware/page'
 import type { PublicIntakeGuard } from '@/modules/foundation'
@@ -28,8 +33,11 @@ import {
   apiPathAllowedWhileRestricted,
   commandAllowedWhileRestricted,
   pagePathAllowedWhileRestricted,
+  restrictionRefusalMessageKey,
+  type RestrictionRefusalCode,
 } from '../lib/access-guards'
-import { CLUB_CORE_ACCESS_STATE, type ClubCoreAccessState, type ClubScope } from './access-state'
+import type { RestrictionCause } from '../lib/access-state'
+import { CLUB_CORE_ACCESS_STATE, type ClubCoreAccessState, type ClubScope, type RestrictedClub } from './access-state'
 
 const logger = createLogger('club_core').child({ component: 'access-guards' })
 
@@ -56,6 +64,22 @@ function accessStateOf(container: AwilixContainer): ClubCoreAccessState {
   return container.resolve<ClubCoreAccessState>(CLUB_CORE_ACCESS_STATE)
 }
 
+/**
+ * The coded refusal of a restricted club, its text chosen by the restriction's cause (#2019): the table text for
+ * `pilot_ended`, the overdue payment text otherwise. The cause comes with the same read that found the restriction, so
+ * the refusal never waits on a second read; an unknown cause keeps the table text.
+ */
+export async function restrictionRefusal(
+  code: RestrictionRefusalCode,
+  cause: RestrictionCause,
+): Promise<CrudHttpError> {
+  const error = await clubCoreErrors.create(code)
+  const messageKey = restrictionRefusalMessageKey(code, cause)
+  if (!messageKey) return error
+  const { translate } = await resolveTranslations()
+  return new CrudHttpError(error.status, { ...error.body, error: translate(messageKey, String(error.body.error)) })
+}
+
 type CommandCall = {
   commandId: string
   input: unknown
@@ -73,31 +97,36 @@ export async function readOnlyRefusal(
   if (!auth?.sub || !auth.tenantId) return null
   const actorId = auth.isApiKey ? null : auth.sub
   if (commandAllowedWhileRestricted(call.commandId, call.input as { id?: unknown } | null, actorId)) return null
-  if (!(await access.restrictedClubOf(auth.tenantId))) return null
-  const error = await clubCoreErrors.create('club_read_only')
+  const club = await access.restrictedClubOf(auth.tenantId)
+  if (!club) return null
+  const error = await restrictionRefusal('club_read_only', club.cause)
   return { status: error.status, body: error.body }
 }
 
 type RequestCall = { auth: AuthContext | null; pathname: string; container: AwilixContainer }
 
 /**
- * True for a user of a restricted club who is refused (no `club_admin` grant). An API key acts for its user; a key
- * without one is refused like any other caller without the grant.
+ * The restricted club of a user who is refused there (no `club_admin` grant), or null. An API key acts for its user; a
+ * key without one is refused like any other caller without the grant.
  */
-async function restrictedUser(access: ClubCoreAccessState, auth: AuthContext | null): Promise<boolean> {
-  if (!auth?.sub || !auth.tenantId) return false
+async function restrictedClubRefusing(
+  access: ClubCoreAccessState,
+  auth: AuthContext | null,
+): Promise<RestrictedClub | null> {
+  if (!auth?.sub || !auth.tenantId) return null
   const club = await access.restrictedClubOf(auth.tenantId)
-  if (!club) return false
+  if (!club) return null
   const userId = auth.isApiKey ? (auth.userId ?? null) : auth.sub
-  return !(userId && (await access.holdsClubAdmin(club, userId)))
+  return userId && (await access.holdsClubAdmin(club, userId)) ? null : club
 }
 
 /** The answer to an API request of such a user (403 `club_access_lapsed`), or null to let it run. */
 export async function restrictedApiRefusal(call: RequestCall): Promise<Response | null> {
   const access = accessStateOf(call.container)
   if (!access.restrictionsActive() || apiPathAllowedWhileRestricted(call.pathname)) return null
-  if (!(await restrictedUser(access, call.auth))) return null
-  const error = await clubCoreErrors.create('club_access_lapsed')
+  const club = await restrictedClubRefusing(access, call.auth)
+  if (!club) return null
+  const error = await restrictionRefusal('club_access_lapsed', club.cause)
   return Response.json(error.body, { status: error.status })
 }
 
@@ -109,7 +138,7 @@ export async function restrictedPageRedirect(call: RequestCall): Promise<string 
   const messagePage = call.pathname === RESTRICTED_PAGE_PATH
   const access = accessStateOf(call.container)
   if (!access.restrictionsActive()) return messagePage ? '/club' : null
-  const restricted = await restrictedUser(access, call.auth)
+  const restricted = (await restrictedClubRefusing(access, call.auth)) !== null
   if (messagePage) return restricted ? null : '/club'
   // The pages of the data-subject rights stay open to such a user (#1233, M-1).
   if (pagePathAllowedWhileRestricted(call.pathname)) return null
@@ -163,7 +192,8 @@ export function createAccountLinksClubAccess(container: AwilixContainer): Accoun
     },
     // Link, merge and unlink: a restricted club takes no write, whoever asks (as `readOnlyRefusal` for a club user).
     async assertWritable(club) {
-      if (await accessStateOf(container).restrictedClubOf(club.tenantId)) await clubCoreErrors.throw('club_read_only')
+      const restricted = await accessStateOf(container).restrictedClubOf(club.tenantId)
+      if (restricted) throw await restrictionRefusal('club_read_only', restricted.cause)
     },
   }
 }

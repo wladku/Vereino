@@ -477,6 +477,8 @@
   "club_core.errors.club_list_refused": "Lista klubów jest dostępna tylko poza klubem.",
   "club_core.errors.club_read_only": "Klub jest w trybie tylko do odczytu: jego pilotaż zakończył się bez decyzji. Możesz przeglądać i eksportować dane klubu; aby kontynuować, skontaktuj się z operatorem.",
   "club_core.errors.club_access_lapsed": "Pilotaż klubu zakończył się — skontaktuj się z administratorem klubu.",
+  "club_core.errors.club_read_only_payment_overdue": "Klub jest w trybie tylko do odczytu: płatność jest zaległa. Możesz przeglądać i eksportować dane klubu; pełny dostęp wróci, gdy tylko zaległa płatność zostanie odnotowana.",
+  "club_core.errors.club_access_lapsed_payment_overdue": "Dostęp do klubu jest wstrzymany — skontaktuj się z administratorem klubu.",
   "club_core.errors.club_unavailable": "Ten klub nie przyjmuje teraz zgłoszeń w Vereino. Skontaktuj się bezpośrednio z klubem.",
   "club_core.errors.offboarding_not_due": "Klub można usunąć dopiero po upływie okresu wypowiedzenia.",
   "club_core.errors.export_unavailable": "Eksport danych klubu jest dostępny tylko wtedy, gdy klub kończy korzystanie z Vereino.",
