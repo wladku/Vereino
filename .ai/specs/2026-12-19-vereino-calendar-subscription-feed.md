@@ -110,6 +110,15 @@ coach's groups follow in phase 2.
   instance.
   - The rows of a person who is anonymised, or whose account is deleted, are deleted.
   - A member who merely has no current group (for example after leaving every group) gets a valid empty calendar.
+- **REQ-CF09** — A feed ends with its holder's password (owner decision on #1954, 2026-12-25; security report since
+  2026-12-06, A07). When the holder changes their password, has one set for them by staff, resets it through the
+  e-mail link, or has their own new password copied into a linked club account (account links), every live feed of
+  that user in that club is revoked in the same step, as their sessions are ended: each old address answers 404, and the
+  person turns the feed on again and adds the new address to the calendar.
+  - Only that user's feeds end: another guardian's feed of the same child is not touched.
+  - An ordinary sign-out (one session) keeps the feeds.
+  - The feed section and the member's password screen say so beforehand.
+  - Vereino has no "sign out everywhere" action today; when one is built, it revokes the user's feeds the same way.
 
 ## Non-goals
 
@@ -182,6 +191,7 @@ and one profile widget. It needs no new module, queue, notification or club job;
 | Perspectives | A non-empty subset of `self`, `wards` and (from phase 2) `coach`, chosen at creation and changeable. On each read, a perspective the user no longer holds yields nothing (no error) | the row's `perspectives` | Empty, unknown, or `coach` before phase 2 → 422 `calendar_feed_perspectives_invalid` |
 | Feed window | Club-zone dates from 14 days before today to 62 days after today: 77 days, today included (Q-CF05). The feed calls the calendar functions directly and does not pass through `isServedCalendarRange` (the 62-day limit of the page's API) | constant in `activities/lib/calendar-feed.ts` | — |
 | Active holder | The platform user of the row exists, is not deleted, is not blocked (`people.persons.update_account`), and holds `people.self` in the club (`rbacService.userHasAllFeatures`) | `auth`, `people` | Not active → 404, the same body as an unknown token |
+| Feed ends with the password | A password change, a staff-set password, a reset or a linked club's copy of the user's own new password revokes that user's live feeds in the club (REQ-CF09) | `activities` subscribers | The old address answers 404; the member turns the feed on again |
 | Holder's grants | `grantsForUser({ userId, tenantId, organizationId })` of the found club, on today's club date. The `coach` perspective also needs `activities.coach` | `people.scopeService`, `rbacService` | An active holder with no grants → a valid empty calendar (200), so the client keeps the subscription and fills it when access returns |
 | Event title | `{group name} · {activity name, or the localized activity type when the activity has no name}`; for a part of a club event, the club event's name. With `show_first_names`, it ends with the concerned wards' first names: `U10 · Training (Ola, Kuba)`. Never an opponent, coach or other person | `activities/lib/calendar-feed.ts` | — |
 | Event status | `cancelled` → `STATUS:CANCELLED` and the "Cancelled: " prefix; `planned` and `done` → `STATUS:CONFIRMED`; a session marked `needsReschedule` → `STATUS:TENTATIVE`. Detached sessions are ordinary sessions | same | — |
@@ -328,7 +338,9 @@ Calendar app (no session) -> GET {club base URL}/api/activities/calendar-feeds/{
    - the account is blocked or deleted: 404;
    - the person is anonymised: 404;
    - the club becomes read-only or is deleted: 404;
-   - the operator turns `VEREINO_CALENDAR_FEEDS` off: 404.
+   - the operator turns `VEREINO_CALENDAR_FEEDS` off: 404;
+   - the holder's password is changed, set by staff, reset or copied from a linked club: the feed is revoked, 404
+     (REQ-CF09).
 2. Calendar apps keep the last events they fetched until their next successful fetch, and some keep them after a 404
    (risk R-CF3).
 
@@ -382,6 +394,8 @@ Calendar app (no session) -> GET {club base URL}/api/activities/calendar-feeds/{
     per client in TEST-CF08 (Q-CF02).
   - `PUT` sends `updatedAt`; a 409 reloads the section and says the settings changed elsewhere.
   - Turn off and reissue ask for confirmation first.
+  - The section says that a password change or reset turns the link off (REQ-CF09); the member's password screen
+    (`/club/profile/password`) says the same before the change.
 - **Widget rules:** the widget makes no call the caller would be refused.
   - `GET /api/activities/calendar-feed` answers 200 with `available: false` while the switch is off (the web push
     `available` pattern), and the widget hides on that.
@@ -468,8 +482,10 @@ contracts were Ask First (Q-CF10) and were approved by the owner on PR #1804 on 
 | Account deletion (`people/services/account-deletion.ts`) | `people` | `activities` (the same deletion, through the contributor) | the user's feeds deleted; until then the active-holder check already answers 404 | existing contract |
 | Club data export / delete (`club_core`) | `club_core` | `ACTIVITIES_CLUB_TABLES` | rows exported / deleted | existing contract |
 | Person data export | `people` | `activities` data-export contributor | feed metadata listed | existing contract |
+| `auth.password.changed` (platform; the user's own change or one set by staff) and `auth.password.reset.completed` (the reset link) | `auth` | `activities:revoke-calendar-feeds-on-password-changed`, `…-on-password-reset` | the user's live feeds in the club revoked (`deleted_at` set; REQ-CF09, #1954) | persistent subscribers, delivered inline after the change and retried by the worker; idempotent (a second run finds no live feed); logs counts only |
+| `account_links.password.copied` (new, #1954; after `account_links.password.copy` copied a person's own new password into their linked account in one club; payload `id`, `membershipId`, `userId`, `tenantId`, `organizationId` of that club) | `account_links` | `activities:revoke-calendar-feeds-on-linked-password-copied` | the linked account's live feeds in that club revoked | as above |
 
-There is no new event, notification or club job. Cancellation and change notices stay as they are and remain the
+Before #1954 there was no new event, notification or club job; that change adds the event `account_links.password.copied`. Cancellation and change notices stay as they are and remain the
 alert.
 
 ## Security, Privacy, and Compliance
@@ -531,6 +547,7 @@ route always answers 404.
 | TEST-CF08 | manual QA (staging) | one guardian feed (phase 1); one coach feed (phase 2) | subscribe with Google Calendar (Android, through calendar.google.com), Apple Calendar (iOS), and Outlook (iOS and Android); cancel and move a session | each client shows the sessions, and shows the cancellation after its own refresh; the measured refresh times go into the run log and the profile text | REQ-CF01, REQ-CF04 |
 | TEST-CF09 | UI (browser) | a guardian (phase 1); a coach (phase 2) | `/club/profile` at 375 px, in en and pl, light and dark: turn on, copy, reissue, turn off; keyboard only; the switch off | the states listed in *UI*; axe clean; focus and live-region announcements; the section and the calendar link hidden while the switch is off; no 403 or 404 in the console (ISSUE-483 rule); the coach option only for the coach | REQ-CF01, REQ-CF03, REQ-CF06 |
 | TEST-CF10 | integration (API) | a coach of U10 who substitutes once in U12 (phase 2) | create with `coach`; withdraw `activities.coach` | the coached group's sessions and the substituted session appear; without the feature they disappear on the next read, and create with `coach` answers 403 | REQ-CF03 |
+| TEST-CF12 | integration (API) | two guardians of one child in club A, each with a feed; one of them linked into club B with a feed there (#1954) | an ordinary sign-out; the own password change at A; a password set by staff; a reset through the e-mail link | the sign-out keeps the feed; each password event revokes that holder's feeds (404), the own change also in the linked club B; the other guardian's feed answers throughout | REQ-CF09 |
 | TEST-CF11 | integration (API) | a feed in each of two clubs | anonymise the person; delete another user's account; `club_core delete-club` the second club (staging fixture) | the rows are gone and the tokens answer 404; the first club's other feeds are untouched | REQ-CF08 |
 | unit | unit | `activities/lib/calendar-feed.ts` | escaping, folding, CRLF, UTC times, title, status and description rules, the expiry reminder event, the window | 100 % line, branch and function coverage | REQ-CF04, REQ-CF05 |
 
@@ -604,6 +621,7 @@ route always answers 404.
 | REQ-CF06 | J-CF04 | `PUT`, `reissue`, `DELETE` | 1 | TEST-CF04, TEST-CF09 | AC-CF06 |
 | REQ-CF07 | — | token, limits, isolation | 1 | TEST-CF05, TEST-CF06, TEST-CF07 | AC-CF07 |
 | REQ-CF08 | J-CF05 | active-holder check, departure and account deletion, access state, switch, club deletion | 1 | TEST-CF05, TEST-CF11 | AC-CF08 |
+| REQ-CF09 | J-CF05 | password subscribers, `account_links.password.copied`, profile and password texts | #1954 | TEST-CF12 | AC-CF09 |
 
 ## Rollout, Migration, and Rollback
 
@@ -654,6 +672,8 @@ route always answers 404.
   429; the cross-club tests pass; no log line holds a token. — #1827, PR #1829: `activities/TEST-CF05-calendar-feed-refusals.spec.ts` (TEST-CF05, TEST-CF07), `activities/TEST-CF06-calendar-feed-cross-club.spec.ts`, the route family in `ISSUE-738-sessionless-rate-limits` (#1875)
 - [x] **AC-CF08** — A blocked or deleted account, anonymisation, a restricted or deleted club, and the switch turned off
   each end the feed. — #1827, PR #1829: `activities/TEST-CF05-calendar-feed-refusals.spec.ts`, `activities/TEST-CF11-calendar-feeds-leave-with-the-account-and-the-club.spec.ts` (#1875)
+- [x] **AC-CF09** — A password change, a staff-set password, a reset and a linked club's copy each end the holder's
+  feeds; an ordinary sign-out keeps them; another guardian's feed of the same child stays. — #1954: `activities/TEST-CF12-calendar-feeds-end-with-the-password.spec.ts`
 - [ ] The profile section matches its reference (`ProfilePushSection`) and uses the shared member components, semantic
   tokens, and complete loading, empty, error, conflict, keyboard, accessibility, responsive, light and dark states.
 - [ ] Every affected API and UI path has self-contained integration coverage, and `yarn verify` passes.

@@ -2,7 +2,10 @@
 // DD-AS04, DD-AS08; #1529), both transactional (`optOut: 'never'`), sent to the club administrators in the club's
 // language by `club_core.access_state.set`, each with its in-app twin (`notifications.ts`):
 // - `club_core.access_ending`: the term ends on a date, what to decide and whom to contact (`end − 30`, `end − 7`);
-// - `club_core.access_restricted`: the grace start, the read-only start, 30 and 7 days before the deletion date.
+// - `club_core.access_restricted`: the grace start, the read-only start, 30 and 7 days before the deletion date, of a
+//   club whose pilot ended;
+// - `club_core.access_payment_overdue`: the same four notices of a club restricted for an overdue payment (#1953): no
+//   term end, no amounts, its own in-app type so the title names the cause.
 // Texts and parameters are the pilot register's club e-mails unchanged (REQ-PR08, REQ-PR12). The old ids
 // `pilot_register.pilot_ending` and `pilot_register.pilot_lapse` stay registered with the same rendering, so a dispatch
 // enqueued before the switch-over is still sent and a stored in-app notice still renders (DD-AS08).
@@ -22,6 +25,7 @@ const h = React.createElement
 
 export const ACCESS_ENDING_TEMPLATE = 'club_core.access_ending'
 export const ACCESS_RESTRICTED_TEMPLATE = 'club_core.access_restricted'
+export const ACCESS_PAYMENT_OVERDUE_TEMPLATE = 'club_core.access_payment_overdue'
 /** The old ids of the same e-mails (stored notifications and dispatches enqueued before #1529). */
 export const LEGACY_ACCESS_ENDING_TEMPLATE = 'pilot_register.pilot_ending'
 export const LEGACY_ACCESS_RESTRICTED_TEMPLATE = 'pilot_register.pilot_lapse'
@@ -42,7 +46,8 @@ export type AccessEndingParams = z.output<typeof accessEndingParams>
 export const accessRestrictedParams = z
   .object({
     notice: z.enum(RESTRICTION_NOTICES),
-    endDate: calendarDateSchema,
+    /** The term end of a pilot that ended; null for an overdue payment, whose texts name no term end. */
+    endDate: calendarDateSchema.nullable(),
     readOnlyFrom: calendarDateSchema,
     deletionDate: calendarDateSchema,
     contactEmail: z.email().nullable(),
@@ -109,7 +114,15 @@ function endingTemplate(id: string): EmailTemplate<AccessEndingParams> {
   })
 }
 
-const RESTRICTED_LEADS: Record<RestrictionNotice, string> = {
+type RestrictedTexts = {
+  /** The i18n key prefix of the texts. */
+  prefix: string
+  leads: Record<RestrictionNotice, string>
+  subjects: Record<RestrictionNotice, string>
+  restore: string
+}
+
+const PILOT_ENDED_LEADS: Record<RestrictionNotice, string> = {
   grace:
     'The free pilot of {club} ended on {end} without a decision. From {readOnlyFrom} the club becomes read-only: its administrators can still read and export its data, coaches and parents lose access.',
   read_only:
@@ -118,23 +131,52 @@ const RESTRICTED_LEADS: Record<RestrictionNotice, string> = {
   del7: 'The data of {club} may be deleted from {deletion}, in 7 days. Export it from the club settings before then.',
 }
 
+const PILOT_ENDED_TEXTS: RestrictedTexts = {
+  prefix: 'club_core.access.email.restricted',
+  leads: PILOT_ENDED_LEADS,
+  subjects: {
+    grace: 'Your Vereino pilot has ended: {club} becomes read-only on {readOnlyFrom}',
+    read_only: '{club} is read-only in Vereino from today',
+    del30: '{club}: data may be deleted from {deletion} (30 days)',
+    del7: '{club}: data may be deleted from {deletion} (7 days)',
+  },
+  restore: 'To keep using Vereino, tell us that the club continues: full access comes back at once.',
+}
+
+const PAYMENT_OVERDUE_TEXTS: RestrictedTexts = {
+  prefix: 'club_core.access.email.paymentOverdue',
+  leads: {
+    grace:
+      'A payment for {club} in Vereino is overdue. From {readOnlyFrom} the club becomes read-only: its administrators can still read and export its data, coaches and parents lose access.',
+    read_only:
+      'Because of an overdue payment, {club} is read-only from today: its administrators can read and export the club’s data until {deletion}; coaches and parents no longer have access.',
+    del30: PILOT_ENDED_LEADS.del30,
+    del7: PILOT_ENDED_LEADS.del7,
+  },
+  subjects: {
+    grace: 'Overdue payment: {club} becomes read-only on {readOnlyFrom}',
+    read_only: '{club} is read-only in Vereino from today (overdue payment)',
+    del30: '{club}: data may be deleted from {deletion} (30 days)',
+    del7: '{club}: data may be deleted from {deletion} (7 days)',
+  },
+  restore: 'Full access comes back as soon as the overdue payment is recorded.',
+}
+
 function restrictedLines(
   t: TranslateWithFallbackFn,
+  texts: RestrictedTexts,
   params: AccessRestrictedParams,
   ctx: EmailRenderContext,
 ): string[] {
   const dates = {
     club: ctx.clubName,
-    end: formatCalendarDate(params.endDate, ctx.locale),
+    end: params.endDate ? formatCalendarDate(params.endDate, ctx.locale) : '—',
     readOnlyFrom: formatCalendarDate(params.readOnlyFrom, ctx.locale),
     deletion: formatCalendarDate(params.deletionDate, ctx.locale),
   }
   return [
-    t(`club_core.access.email.restricted.lead.${params.notice}`, RESTRICTED_LEADS[params.notice], dates),
-    t(
-      'club_core.access.email.restricted.restore',
-      'To keep using Vereino, tell us that the club continues: full access comes back at once.',
-    ),
+    t(`${texts.prefix}.lead.${params.notice}`, texts.leads[params.notice], dates),
+    t(`${texts.prefix}.restore`, texts.restore),
     contactLine(t, params.contactEmail),
     t(
       'club_core.access.email.restricted.noAutomaticDeletion',
@@ -143,21 +185,21 @@ function restrictedLines(
   ]
 }
 
-function restrictedTemplate(id: string): EmailTemplate<AccessRestrictedParams> {
+function restrictedTemplate(id: string, texts: RestrictedTexts): EmailTemplate<AccessRestrictedParams> {
   return defineEmailTemplate<AccessRestrictedParams>({
     id,
     notificationType: id,
     optOut: 'never',
     params: accessRestrictedParams,
     subject: (t, params, ctx) =>
-      t(`club_core.access.email.restricted.subject.${params.notice}`, 'Your Vereino pilot has ended: {club}', {
+      t(`${texts.prefix}.subject.${params.notice}`, texts.subjects[params.notice], {
         club: ctx.clubName,
         readOnlyFrom: formatCalendarDate(params.readOnlyFrom, ctx.locale),
         deletion: formatCalendarDate(params.deletionDate, ctx.locale),
       }),
-    preheader: (t, params, ctx) => restrictedLines(t, params, ctx)[0],
-    body: (t, params, ctx) => paragraphs(restrictedLines(t, params, ctx)),
-    text: (t, params, ctx) => restrictedLines(t, params, ctx).join('\n\n'),
+    preheader: (t, params, ctx) => restrictedLines(t, texts, params, ctx)[0],
+    body: (t, params, ctx) => paragraphs(restrictedLines(t, texts, params, ctx)),
+    text: (t, params, ctx) => restrictedLines(t, texts, params, ctx).join('\n\n'),
     actionLabel: (t) => t('club_core.access.email.ending.action', 'Open the club settings'),
     link: () => CLUB_SETTINGS_PATH,
     inAppLink: () => CLUB_SETTINGS_PATH,
@@ -165,6 +207,7 @@ function restrictedTemplate(id: string): EmailTemplate<AccessRestrictedParams> {
 }
 
 export const accessEnding = endingTemplate(ACCESS_ENDING_TEMPLATE)
-export const accessRestricted = restrictedTemplate(ACCESS_RESTRICTED_TEMPLATE)
+export const accessRestricted = restrictedTemplate(ACCESS_RESTRICTED_TEMPLATE, PILOT_ENDED_TEXTS)
+export const accessPaymentOverdue = restrictedTemplate(ACCESS_PAYMENT_OVERDUE_TEMPLATE, PAYMENT_OVERDUE_TEXTS)
 export const legacyAccessEnding = endingTemplate(LEGACY_ACCESS_ENDING_TEMPLATE)
-export const legacyAccessRestricted = restrictedTemplate(LEGACY_ACCESS_RESTRICTED_TEMPLATE)
+export const legacyAccessRestricted = restrictedTemplate(LEGACY_ACCESS_RESTRICTED_TEMPLATE, PILOT_ENDED_TEXTS)

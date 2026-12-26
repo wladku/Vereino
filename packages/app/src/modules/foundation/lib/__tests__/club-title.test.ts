@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { baseTitleKey, clubTitleKey, splitByClubTitle } from '../club-title'
+import { NOTICE_CHANNELS, baseTitleKey, clubTitleKey, inAppOnly, splitByClubTitle } from '../club-title'
 
 const KEY = 'communication.notifications.reply.title'
 
@@ -61,5 +61,20 @@ describe('splitByClubTitle', () => {
     const untitled = { recipientUserIds: ['u1'], titleKey: KEY }
     const parts = splitByClubTitle(untitled, { club: 'KS', userIds: ['u1'] })
     expect('title' in parts[0]).toBe(false)
+  })
+})
+
+describe('inAppOnly (AC-M04, #1977)', () => {
+  it('targets every part of a split batch at the in-app channel only', () => {
+    const parts = splitByClubTitle(batch(['u1', 'u2']), { club: 'KS Orzeł', userIds: ['u2'] }).map(inAppOnly)
+    expect(parts).toHaveLength(2)
+    for (const part of parts) expect(part.channels).toEqual(['in_app'])
+  })
+
+  it('replaces channels the caller set and never shares the constant', () => {
+    const part = inAppOnly(batch(['u1'], { channels: ['in_app', 'email'] }))
+    expect(part).toMatchObject({ recipientUserIds: ['u1'], titleKey: KEY, channels: ['in_app'] })
+    part.channels.push('email')
+    expect(NOTICE_CHANNELS).toEqual(['in_app'])
   })
 })

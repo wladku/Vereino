@@ -1,13 +1,13 @@
 // `/api/club_core/access-state` (club access state spec *API* table, REQ-AS02; Q-AS02 approved by the owner on #1529,
 // 2026-12-13): the access state of the caller's own club as the club administrator sees it in the panel banner and the
 // club settings — status, term end, days left, first paid month, price guarantee, the contact, the banner and (while
-// the restriction switch is on) the restriction stage with its dates. The club is always the session's trusted scope,
+// the restriction switch is on) the restriction stage with its cause and dates. The club is always the session's trusted scope,
 // never input. `accessState` is null when the club has none: the banner reads this on every backend page, so no
 // state is not an error.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, trustedScopeOf } from '@/modules/foundation'
-import { ACCESS_STATUSES, RESTRICTION_STAGES } from '../../lib/access-state'
+import { ACCESS_STATUSES, RESTRICTION_CAUSES, RESTRICTION_STAGES } from '../../lib/access-state'
 import { CLUB_CORE_ACCESS_STATE, type ClubCoreAccessState } from '../../services/access-state'
 import { errorSchema } from '../shared'
 
@@ -44,6 +44,12 @@ export const accessStateViewSchema = z.object({
     .enum(RESTRICTION_STAGES)
     .nullable()
     .describe('The restriction stage; null while the restriction switch is off'),
+  restrictionCause: z
+    .enum(RESTRICTION_CAUSES)
+    .nullable()
+    .describe(
+      'Why the club is restricted (`pilot_ended` or `payment_overdue`, #1953); null with no restriction stage. A restriction stored without a cause reads as `pilot_ended`',
+    ),
   readOnlyFrom: date.describe('The first read-only day of a restriction (club calendar)'),
   deletionDate: date.describe('Due for deletion from this day; nothing is deleted automatically'),
 })

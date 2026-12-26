@@ -2085,6 +2085,7 @@
   "activities.calendarFeed.lastReadNever": "jeszcze nie",
   "activities.calendarFeed.endsOn": "Link wygasa",
   "activities.calendarFeed.refreshNote": "Kalendarze odświeżają się według własnego harmonogramu (Google: do doby). Odwołania przychodzą też jako powiadomienia. Po wyłączeniu linku niektóre kalendarze zachowują ostatnie terminy, dopóki nie usuniesz kalendarza.",
+  "activities.calendarFeed.passwordNote": "Zmiana lub zresetowanie hasła wyłącza ten link, tak jak wylogowuje cię na innych urządzeniach. Potem włącz go ponownie i dodaj nowy link do kalendarza.",
   "activities.calendarFeed.saved": "Zapisano. Kalendarz pokaże zmianę przy najbliższym odświeżeniu.",
   "activities.calendarFeed.turnedOff": "Link do kalendarza jest wyłączony.",
   "activities.calendarFeed.reissue.title": "Wygenerować nowy link do kalendarza?",

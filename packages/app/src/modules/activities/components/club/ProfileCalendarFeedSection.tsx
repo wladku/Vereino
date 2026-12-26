@@ -357,6 +357,9 @@ export function ProfileCalendarFeedSection() {
     return frame(
       <div className="flex flex-col gap-4" data-testid="club-profile-calendar-feed-off">
         <p className="text-sm">{t('activities.calendarFeed.intro')}</p>
+        <p className="text-muted-foreground text-sm" data-testid="club-profile-calendar-feed-password-note">
+          {t('activities.calendarFeed.passwordNote')}
+        </p>
         {settings}
         {notice}
         <Button
@@ -445,6 +448,9 @@ export function ProfileCalendarFeedSection() {
         </div>
       </dl>
       <Notice>{t('activities.calendarFeed.refreshNote')}</Notice>
+      <p className="text-muted-foreground text-sm" data-testid="club-profile-calendar-feed-password-note">
+        {t('activities.calendarFeed.passwordNote')}
+      </p>
       {settings}
       {notice}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

@@ -16,11 +16,24 @@ export const RESTRICTION_STAGES = ['grace', 'read_only', 'due_for_deletion'] as 
 
 export type RestrictionStage = (typeof RESTRICTION_STAGES)[number]
 
+/**
+ * Why a club is restricted (#1953): its free pilot ended without a decision, or a payment is overdue. The cause
+ * chooses only the texts (banner, notices); the enforcement, the switch and the dates are the same for both.
+ */
+export const RESTRICTION_CAUSES = ['pilot_ended', 'payment_overdue'] as const
+
+export type RestrictionCause = (typeof RESTRICTION_CAUSES)[number]
+
+/** A restriction (or stored row) without a cause is a pilot that ended (the only cause before #1953). */
+export const DEFAULT_RESTRICTION_CAUSE: RestrictionCause = 'pilot_ended'
+
 /** The panel banner: the term ends soon (`deciding`), or ended without a decision (`no_decision`). */
 export type AccessBanner = 'ending' | 'ended' | null
 
 export type AccessRestriction = {
   stage: RestrictionStage
+  /** Absent = `pilot_ended` (`restrictionCauseOf`). */
+  cause?: RestrictionCause
   startedOn: CalendarDate
   readOnlyFrom: CalendarDate
   deletionDate: CalendarDate
@@ -60,6 +73,8 @@ export type ClubAccessStateView = {
   banner: AccessBanner
   /** Shown only while the restriction switch is on (DD-AS05); the banner then shows the stage instead. */
   restrictionStage: RestrictionStage | null
+  /** The restriction's cause, with the stage (null without one). */
+  restrictionCause: RestrictionCause | null
   readOnlyFrom: CalendarDate | null
   deletionDate: CalendarDate | null
 }
@@ -87,6 +102,11 @@ export function instanceMayAct(env: Env): boolean {
 /** Restrictions act only while the switch is on and the instance may act (DD-AS05). */
 export function restrictionsActive(env: Env): boolean {
   return restrictionSwitchOn(env) && instanceMayAct(env)
+}
+
+/** The cause of a restriction; absent reads as `pilot_ended`. */
+export function restrictionCauseOf(restriction: AccessRestriction): RestrictionCause {
+  return restriction.cause ?? DEFAULT_RESTRICTION_CAUSE
 }
 
 /** True for a stage that restricts the club (read-only for its administrator, no access for its other users). */
@@ -126,6 +146,7 @@ export function accessStateView(state: AccessStateInput, today: CalendarDate, sw
     contactEmail: state.contactEmail,
     banner: accessBannerOf(state.status),
     restrictionStage: restriction?.stage ?? null,
+    restrictionCause: restriction ? restrictionCauseOf(restriction) : null,
     readOnlyFrom: restriction?.readOnlyFrom ?? null,
     deletionDate: restriction?.deletionDate ?? null,
   }
@@ -141,17 +162,18 @@ const NO_RESTRICTION_STAMPS = {
 } as const
 
 /**
- * A new restriction: none before, or one that starts later than the stored one (an earlier start is the same
- * restriction, e.g. a corrected start). Its notices start unsent.
+ * A new restriction: none before, one that starts later than the stored one (an earlier start is the same
+ * restriction, e.g. a corrected start), or one with another cause. Its notices start unsent.
  */
 function newRestriction(before: AccessRestriction | null, after: AccessRestriction): boolean {
-  return !before || after.startedOn > before.startedOn
+  return !before || after.startedOn > before.startedOn || restrictionCauseOf(after) !== restrictionCauseOf(before)
 }
 
 function sameRestriction(a: AccessRestriction | null, b: AccessRestriction | null): boolean {
   if (!a || !b) return a === b
   return (
     a.stage === b.stage &&
+    restrictionCauseOf(a) === restrictionCauseOf(b) &&
     a.startedOn === b.startedOn &&
     a.readOnlyFrom === b.readOnlyFrom &&
     a.deletionDate === b.deletionDate

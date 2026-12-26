@@ -16,7 +16,13 @@ import { clubCorePilotSeedContributor } from './services/pilot-seed-contributor'
 import { CLUB_CORE_CLUB_TABLES } from './lib/club-tables'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import { registerEmailTemplate } from '@/modules/foundation'
-import { accessEnding, accessRestricted, legacyAccessEnding, legacyAccessRestricted } from './emails/templates'
+import {
+  accessEnding,
+  accessPaymentOverdue,
+  accessRestricted,
+  legacyAccessEnding,
+  legacyAccessRestricted,
+} from './emails/templates'
 import notificationTypes from './notifications'
 import { CLUB_CORE_ACCESS_STATE, createClubCoreAccessState } from './services/access-state'
 import {
@@ -106,6 +112,7 @@ export function register(container: AppContainer) {
   registerNotificationTypes(notificationTypes)
   registerEmailTemplate(container, accessEnding)
   registerEmailTemplate(container, accessRestricted)
+  registerEmailTemplate(container, accessPaymentOverdue)
   registerEmailTemplate(container, legacyAccessEnding)
   registerEmailTemplate(container, legacyAccessRestricted)
   container.register({

@@ -137,6 +137,9 @@ function PasswordForm() {
         </Link>
         <h1 className="text-2xl font-semibold">{t('people.club.password.title')}</h1>
         <p className="text-muted-foreground max-w-prose text-sm">{t('people.club.password.lead')}</p>
+        <p className="text-muted-foreground max-w-prose text-sm" data-testid="club-password-calendar-note">
+          {t('people.club.password.calendarNote')}
+        </p>
       </div>
       <form
         className="flex flex-col gap-4 pb-24"

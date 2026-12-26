@@ -4,6 +4,9 @@
 // subscriber runs in the CLI process), the club administrator's sign-in and the register row of a club; phase 2 (#994):
 // the size tiers, a club's monthly snapshots and one run of its daily job.
 import { spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, type APIRequestContext } from '@playwright/test'
 import { deleteOrganizationIfExists, deleteUserIfExists } from '@open-mercato/core/helpers/integration/authFixtures'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
@@ -361,6 +364,8 @@ export type ClubAccessState = {
   contactEmail: string | null
   banner: 'ending' | 'ended' | null
   restrictionStage: string | null
+  /** `pilot_ended` or `payment_overdue` with a stage, else null (#1953). */
+  restrictionCause: string | null
   readOnlyFrom: string | null
   deletionDate: string | null
 }
@@ -466,4 +471,46 @@ export async function runDailyJob(club: Pick<CliClub, 'tenantId' | 'organization
     )
     .toBe(true)
   return (await dailyJobRow(club))?.last_error ?? null
+}
+
+const ACCESS_STATE_PROBE = path.join(APP_ROOT, '.ai', 'qa', 'tests', '_fixtures', 'access-state-probe', 'probe.mjs')
+
+export type AccessStateProbeResult = {
+  ok: boolean
+  changed: boolean | null
+  notices: { kind: string; recipients: number }[]
+  status: number | null
+  code: string | null
+}
+
+/**
+ * Runs `club_core.access_state.set` with `input` in a writer's club job context of `club` (no session, the system
+ * actor; #1953) in a probe process with `env` added (e.g. the restriction switch). The probe gets its own private queue
+ * directory.
+ */
+export function setAccessStateAsJob(
+  club: Pick<CliClub, 'tenantId' | 'organizationId'>,
+  input: Record<string, unknown>,
+  env: Record<string, string> = {},
+): AccessStateProbeResult {
+  const queueDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-probe-queue-'))
+  try {
+    const payload = { tenantId: club.tenantId, organizationId: club.organizationId, input }
+    const run = spawnSync(process.execPath, [ACCESS_STATE_PROBE, JSON.stringify(payload)], {
+      cwd: APP_ROOT,
+      env: { ...process.env, ...env, QUEUE_BASE_DIR: queueDir },
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      timeout: 300_000,
+    })
+    const last = run.stdout.trimEnd().split(/\r?\n/).pop() ?? ''
+    if (run.status !== 0 || !last.startsWith('{')) {
+      throw new Error(
+        `[internal] the access state probe exited ${String(run.status)}: ${run.stderr}\n${run.stdout.slice(-4000)}`,
+      )
+    }
+    return JSON.parse(last) as AccessStateProbeResult
+  } finally {
+    fs.rmSync(queueDir, { recursive: true, force: true })
+  }
 }

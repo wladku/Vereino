@@ -150,6 +150,28 @@ export function deleteCalendarFeedsOfUser(
   return em.nativeDelete(CalendarFeed, { tenantId: scope.tenantId, organizationId: scope.organizationId, userId })
 }
 
+/**
+ * Revokes every live calendar feed of a user in one club (calendar subscription feed spec REQ-CF09, owner decision on
+ * #1954): the holder's password was changed, reset or copied from a linked club. Sets `deleted_at` (as
+ * `activities.calendar_feed.revoke` does), so each old address answers 404 at once; the user issues a new one. Only
+ * that user's rows: other people's feeds of the same child stay. Returns the rows revoked.
+ */
+export function revokeCalendarFeedsOfUserIn(
+  container: AwilixContainer,
+  scope: { tenantId: string; organizationId: string },
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  return container
+    .resolve<EntityManager>('em')
+    .fork()
+    .nativeUpdate(
+      CalendarFeed,
+      { tenantId: scope.tenantId, organizationId: scope.organizationId, userId, deletedAt: null },
+      { deletedAt: now, updatedAt: now },
+    )
+}
+
 /** The same with a fresh entity manager of the container (the `people.person.account_closed` subscriber). */
 export function deleteCalendarFeedsOfUserIn(
   container: AwilixContainer,

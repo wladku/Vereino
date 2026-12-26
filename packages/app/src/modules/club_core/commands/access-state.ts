@@ -20,6 +20,7 @@ import {
   clubTodayIn,
   instanceMayAct,
   nextAccessState,
+  restrictionCauseOf,
   restrictionsActive,
   type AccessStateInput,
   type StoredAccessState,
@@ -52,6 +53,7 @@ function assign(row: ClubAccessState, source: string, next: StoredAccessState, n
   row.priceGuaranteedUntil = next.priceGuaranteedUntil
   row.contactEmail = next.contactEmail
   row.restrictionStage = next.restriction?.stage ?? null
+  row.restrictionCause = next.restriction ? restrictionCauseOf(next.restriction) : null
   row.restrictionStartedOn = next.restriction?.startedOn ?? null
   row.readOnlyFrom = next.restriction?.readOnlyFrom ?? null
   row.deletionDate = next.restriction?.deletionDate ?? null

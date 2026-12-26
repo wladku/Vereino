@@ -3,7 +3,8 @@
 // deciding (ends soon) or ended without a decision; with the restriction switch on it names the restriction stage
 // instead — the grace and the day the club becomes read-only, the read-only window with its deletion date (the export
 // is in the club's offboarding notice), or the club being due for deletion. Loading, no state, any other status and a
-// failed read render nothing (the settings section shows the dates). The `pilot-register-*` test ids stay (DD-AS09).
+// failed read render nothing (the settings section shows the dates). A restriction for an overdue payment (#1953) shows
+// its own texts whatever the status and the term end (it names neither). The `pilot-register-*` test ids stay (DD-AS09).
 import * as React from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
@@ -32,14 +33,16 @@ export default function AccessBanner() {
   const locale = useLocale()
   const state = useClubAccessState()
   const pilot = state.data
-  if (!pilot?.banner || !pilot.termEndsOn) return null
-  const date = formatAccessDate(pilot.termEndsOn, locale)
+  if (!pilot) return null
+  const paymentOverdue = pilot.restrictionCause === 'payment_overdue'
+  if (!paymentOverdue && (!pilot.banner || !pilot.termEndsOn)) return null
   if (pilot.restrictionStage && pilot.readOnlyFrom && pilot.deletionDate) {
     const dates = {
-      end: date,
+      end: pilot.termEndsOn ? formatAccessDate(pilot.termEndsOn, locale) : '—',
       readOnlyFrom: formatAccessDate(pilot.readOnlyFrom, locale),
       deletion: formatAccessDate(pilot.deletionDate, locale),
     }
+    const prefix = paymentOverdue ? 'club_core.access.banner.paymentOverdue' : 'club_core.access.banner.lapse'
     return (
       <Alert
         style="light"
@@ -47,18 +50,19 @@ export default function AccessBanner() {
         className="mb-4"
         data-testid="pilot-register-banner"
         data-lapse-stage={pilot.restrictionStage}
+        data-restriction-cause={pilot.restrictionCause ?? undefined}
       >
-        <AlertTitle>{t(`club_core.access.banner.lapse.${pilot.restrictionStage}.title`)}</AlertTitle>
+        <AlertTitle>{t(`${prefix}.${pilot.restrictionStage}.title`)}</AlertTitle>
         <AlertDescription className="flex flex-col gap-2">
-          <p data-testid="pilot-register-banner-date">
-            {t(`club_core.access.banner.lapse.${pilot.restrictionStage}.body`, dates)}
-          </p>
-          <p>{t('club_core.access.banner.lapse.restore')}</p>
+          <p data-testid="pilot-register-banner-date">{t(`${prefix}.${pilot.restrictionStage}.body`, dates)}</p>
+          <p>{t(`${prefix}.restore`)}</p>
           <Contact pilot={pilot} t={t} />
         </AlertDescription>
       </Alert>
     )
   }
+  if (!pilot.banner || !pilot.termEndsOn) return null
+  const date = formatAccessDate(pilot.termEndsOn, locale)
   return (
     <Alert style="light" status="warning" className="mb-4" data-testid="pilot-register-banner">
       <AlertTitle>

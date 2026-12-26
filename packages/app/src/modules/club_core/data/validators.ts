@@ -9,7 +9,7 @@ import {
   type CoachTermField,
   type FacilityTermField,
 } from '../lib/contracts'
-import { ACCESS_STATUSES, RESTRICTION_STAGES } from '../lib/access-state'
+import { ACCESS_STATUSES, RESTRICTION_CAUSES, RESTRICTION_STAGES } from '../lib/access-state'
 import { CONSENT_TEXT_KEYS } from '../lib/consent-texts'
 import {
   EXTERNAL_PLACE_ADDRESS_MAX,
@@ -406,10 +406,14 @@ export type InstitutionUpdateInput = z.output<typeof institutionUpdateSchema>
 
 const accessDate = z.string().refine(isCalendarDate, { error: 'Expected a calendar date (YYYY-MM-DD)' })
 
-/** A restriction: the stage with its three dates, all set together (a partial set fails the parse, 422). */
+/**
+ * A restriction: the stage with its three dates, all set together (a partial set fails the parse, 422), and its
+ * optional cause (absent = `pilot_ended`, #1953).
+ */
 export const accessRestrictionSchema = z
   .object({
     stage: z.enum(RESTRICTION_STAGES),
+    cause: z.enum(RESTRICTION_CAUSES).optional(),
     startedOn: accessDate,
     readOnlyFrom: accessDate,
     deletionDate: accessDate,
