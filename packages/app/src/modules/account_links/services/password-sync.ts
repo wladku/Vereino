@@ -29,6 +29,7 @@ import {
   syncSource,
   type SyncState,
 } from '../lib/password-sync'
+import { emitAccountLinksEvent } from '../events'
 import { accountLinksEnabled, type MembershipRow } from '../lib/rules'
 
 const logger = createLogger('account_links.password-sync')
@@ -60,10 +61,33 @@ async function copyInto(container: AwilixContainer, target: MembershipRow, sourc
         },
         ctx: jobCommandContext(container, scopeOf(target)),
       })
+    if (result.outcome === 'copied') await announceCopy(target)
     return result.outcome === 'copied' || result.outcome === 'already_synced'
   } catch (error: unknown) {
     logger.warn('A linked club keeps its old password until the club job retries', { err: error })
     return false
+  }
+}
+
+/**
+ * After the copy committed: tells the club of `target` that its user's password changed (#1954; `activities` ends that
+ * user's calendar feeds). A failed emit is logged, never thrown: the password itself is already copied.
+ */
+async function announceCopy(target: MembershipRow): Promise<void> {
+  try {
+    await emitAccountLinksEvent(
+      'account_links.password.copied',
+      {
+        id: target.id,
+        tenantId: target.tenantId,
+        organizationId: target.organizationId,
+        membershipId: target.id,
+        userId: target.userId,
+      },
+      { persistent: true, tenantId: target.tenantId, organizationId: target.organizationId },
+    )
+  } catch (error: unknown) {
+    logger.warn('The copied password was not announced to the linked club', { err: error })
   }
 }
 

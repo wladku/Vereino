@@ -176,6 +176,7 @@
   "people.club.password.back": "‹ Profil",
   "people.club.password.title": "Zmień hasło",
   "people.club.password.lead": "Wpisz obecne hasło, a potem dwa razy nowe.",
+  "people.club.password.calendarNote": "Nowe hasło wylogowuje cię na innych urządzeniach i wyłącza link do kalendarza, jeśli go masz. Dodaj kalendarz ponownie z nowym linkiem w swoim profilu.",
   "people.club.password.current": "Obecne hasło",
   "people.club.password.new": "Nowe hasło",
   "people.club.password.repeat": "Powtórz nowe hasło",

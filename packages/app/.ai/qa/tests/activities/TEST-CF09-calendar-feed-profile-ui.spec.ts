@@ -117,6 +117,10 @@ test('TEST-CF09 a guardian turns the calendar feed on, copies, reissues and turn
         uiTextIn(locale, 'activities.calendarFeed.title'),
       )
       await expect(page.locator('#club-profile-calendar-feed-wards')).toBeChecked()
+      // The section says beforehand that a password change or reset turns the link off (REQ-CF09, #1954).
+      await expect(sectionBox.getByTestId('club-profile-calendar-feed-password-note')).toHaveText(
+        uiTextIn(locale, 'activities.calendarFeed.passwordNote'),
+      )
       // Not a coach: the coach option is not offered (phase 2, #1852).
       await expect(page.locator('#club-profile-calendar-feed-coach')).toHaveCount(0)
       await expectNoPageOverflow(page, 375)
@@ -178,6 +182,9 @@ test('TEST-CF09 a guardian turns the calendar feed on, copies, reissues and turn
     await expect(sectionBox.getByTestId('club-profile-calendar-feed-issued')).toHaveCount(0)
     await expect(sectionBox.getByTestId('club-profile-calendar-feed-last-read')).toHaveText(
       uiTextIn('en', 'activities.calendarFeed.lastReadNever'),
+    )
+    await expect(sectionBox.getByTestId('club-profile-calendar-feed-password-note')).toHaveText(
+      uiTextIn('en', 'activities.calendarFeed.passwordNote'),
     )
 
     // Reissue after a confirmation: a new address.

@@ -2085,6 +2085,7 @@
   "activities.calendarFeed.lastReadNever": "not yet",
   "activities.calendarFeed.endsOn": "Link ends on",
   "activities.calendarFeed.refreshNote": "Calendars refresh on their own schedule (Google: up to a day). Cancellations also come as notices. After the link is turned off, some calendars keep the last sessions until you remove the calendar.",
+  "activities.calendarFeed.passwordNote": "Changing or resetting your password turns this link off, as it signs you out on your other devices. Then turn it on again and add the new link to your calendar.",
   "activities.calendarFeed.saved": "Saved. Your calendar shows the change at its next refresh.",
   "activities.calendarFeed.turnedOff": "The calendar link is turned off.",
   "activities.calendarFeed.reissue.title": "Reissue the calendar link?",
