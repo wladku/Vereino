@@ -72,6 +72,15 @@ export const errorCodes = [
   { code: 'plan_week_exists', status: 409, messageKey: 'training.errors.plan_week_exists' },
   { code: 'plan_forbidden_by_setting', status: 403, messageKey: 'training.errors.plan_forbidden_by_setting' },
   { code: 'outline_not_in_group', status: 422, messageKey: 'training.errors.outline_not_in_group' },
+  // The coordinator's review (phase 3; #2028): only an outline of a session or a recurring activity is submitted; a
+  // review needs a submitted outline unchanged since the reviewer read it; a return needs a note.
+  { code: 'outline_not_attached', status: 409, messageKey: 'training.errors.outline_not_attached' },
+  { code: 'outline_not_submitted', status: 409, messageKey: 'training.errors.outline_not_submitted' },
+  { code: 'outline_changed', status: 409, messageKey: 'training.errors.outline_changed' },
+  { code: 'note_required', status: 422, messageKey: 'training.errors.note_required' },
+  { code: 'note_too_long', status: 422, messageKey: 'training.errors.note_too_long' },
+  // An outline the reviewer does not coordinate (or of another club) answers like an unknown one.
+  { code: 'outline_not_in_scope', status: 404, messageKey: 'training.errors.outline_not_in_scope' },
 ] as const satisfies ErrorCodeTable
 
 export type TrainingErrorCode = (typeof errorCodes)[number]['code']

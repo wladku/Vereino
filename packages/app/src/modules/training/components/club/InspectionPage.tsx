@@ -17,6 +17,7 @@ import { MemberNotFound, MemberSkeleton, StatusTag } from '@vereino/ui'
 import { isCalendarMonth, shiftMonth } from '../../lib/coverage'
 import { OUTLINES_HREF, outlineHref } from './club-client'
 import { inspectionHref, monthLabel, sessionWhen, useInspectionPack } from './inspection-client'
+import { ReviewStatusTag } from './ReviewStatusTag'
 import { TrainingClubFrame } from './TrainingClubFrame'
 
 const selectClass =
@@ -137,6 +138,9 @@ function Inspection() {
                       <StatusTag status="info" data-testid="training-inspection-series">
                         {t('training.inspection.fromSeries')}
                       </StatusTag>
+                    ) : null}
+                    {outline.reviewStatus ? (
+                      <ReviewStatusTag status={outline.reviewStatus} testId="training-inspection-review" />
                     ) : null}
                   </div>
                 ) : (

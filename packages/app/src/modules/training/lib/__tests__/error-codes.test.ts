@@ -38,6 +38,12 @@ describe('training error codes', () => {
       'plan_week_exists',
       'plan_forbidden_by_setting',
       'outline_not_in_group',
+      'outline_not_attached',
+      'outline_not_submitted',
+      'outline_changed',
+      'note_required',
+      'note_too_long',
+      'outline_not_in_scope',
     ])
     for (const entry of errorCodes) {
       expect(entry.messageKey).toBe(`training.errors.${entry.code}`)

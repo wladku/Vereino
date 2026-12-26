@@ -3,7 +3,7 @@
 - **Date:** 2026-12-26
 - **Agent / tool:** Claude Code (Opus 5.5), om-auto-fix-issue through a Cezar run
 - **Trigger:** label `cezar` on issue #2027 (owner-authored)
-- **Spec / issue / branch:** `.ai/specs/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md` phase 2; #2027 (epic #2025, after #2026); branch `feat/issue-2027-season-plan-per-group`
+- **Spec / issue / branch:** `.ai/specs/implemented/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md` phase 2; #2027 (epic #2025, after #2026); branch `feat/issue-2027-season-plan-per-group`
 - **Status:** completed
 
 ## Goal

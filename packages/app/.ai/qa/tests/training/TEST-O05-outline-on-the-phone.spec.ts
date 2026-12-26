@@ -12,7 +12,9 @@ import { uiText } from '../_fixtures/ui-text'
 // of Żaki writes an outline with the three parts (warm-up, main, cool-down) and an image on the main exercise, copies
 // it into Tuesday's training from the session page ("From my outlines") and reads it there while running the session,
 // in Polish and in English. A save with a stale version answers 409; another coach (of the pool group) reaches neither
-// the outline nor the session's copy.
+// the outline nor the session's copy. Season plan and inspection pack spec phase 3 (*Editing a session outline* →
+// "Edit after approval"; #2028): the session's copy, approved by the coordinator with a note, goes back to draft when
+// the coach changes its goal on the phone, and the note stays visible.
 test.describe.configure({ timeout: 300_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -184,6 +186,41 @@ test('TEST-O05 a coach writes an outline on the phone, attaches it to a session 
       page.getByTestId('training-outline-save').click(),
     ])
     expect(conflict.status()).toBe(409)
+
+    // --- Edit after approval (#2028): the approved copy's goal changes on the phone → draft, the note stays ---
+    const submitCopy = await call<{ updatedAt?: string }>(
+      request,
+      'POST',
+      `/api/training/outlines/${String(copy?.id)}/submit`,
+      coachToken,
+      { data: {} },
+    )
+    expect(submitCopy.status, JSON.stringify(submitCopy.body)).toBe(200)
+    const approval = await call(
+      request,
+      'POST',
+      `/api/training/outlines/${String(copy?.id)}/review`,
+      family.academyCoordinator.token,
+      {
+        data: { decision: 'approve', note: 'Dobrze, tak trzymać', updatedAt: submitCopy.body?.updatedAt },
+      },
+    )
+    expect(approval.status, JSON.stringify(approval.body)).toBe(200)
+    await page.goto(`/club/training/outlines/${String(copy?.id)}`)
+    const review = page.getByTestId('training-review-panel')
+    await expect(review.getByTestId('training-review-status')).toHaveAttribute('data-review-status', 'approved')
+    await expect(review.getByTestId('training-review-note')).toContainText('Dobrze, tak trzymać')
+    await page.getByTestId('training-outline-goal').fill('Odbiór piłki i szybki kontratak')
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.url().includes('/api/training/outlines') && response.request().method() === 'PUT',
+      ),
+      page.getByTestId('training-outline-save').click(),
+    ])
+    expect(saved.status()).toBe(200)
+    await expect(review.getByTestId('training-review-status')).toHaveAttribute('data-review-status', 'draft')
+    await expect(review.getByTestId('training-review-note')).toContainText('Dobrze, tak trzymać')
+    await expect(review.getByTestId('training-review-submit')).toBeVisible()
 
     // --- Another coach (the pool group's) reaches neither the outline nor the session's copy ---
     const other = family.instructor.token

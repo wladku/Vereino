@@ -5,7 +5,8 @@
 // administrator); filters by topic text, age category (a select of the club's categories, #1693) and part (an outline
 // with exercises in it; #847); "New outline". States: loading, error with retry, empty.
 // "Sessions" and "All" list by session date, the next session first; "Show more" loads the next page (#1270).
-// "For an inspection" opens the inspection pack of a group and month (#2026).
+// "For an inspection" opens the inspection pack of a group and month (#2026). Each card shows its review status and the
+// list filters by it; "To review" opens the review list for a caller who may review (#2028).
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -16,12 +17,15 @@ import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primiti
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { MemberSkeleton, StatusTag } from '@vereino/ui'
 import { OUTLINE_PARTS, type OutlinePart } from '../../lib/outline'
+import { OUTLINE_REVIEW_STATUSES } from '../../lib/review'
 import { AgeCategoryFilter } from './AgeCategoryFilter'
 import { TrainingClubFrame } from './TrainingClubFrame'
 import { EXERCISES_HREF } from '../exercise-client'
 import { INSPECTION_HREF } from './inspection-client'
 import { PLAN_HREF } from './plan-client'
 import { LIBRARY_HREF } from './library-client'
+import { REVIEW_HREF, useCanReview } from './review-client'
+import { ReviewStatusTag } from './ReviewStatusTag'
 import {
   newOutlineHref,
   outlineHref,
@@ -58,6 +62,7 @@ function OutlineCard({ item }: { item: OutlineListItem }) {
             .join(' · ')}
         </span>
         <span className="flex flex-wrap gap-2">
+          {item.reviewStatus ? <ReviewStatusTag status={item.reviewStatus} /> : null}
           {item.occurrenceId ? <StatusTag status="info">{t('training.list.kind.session')}</StatusTag> : null}
           {item.activityId ? <StatusTag status="info">{t('training.list.kind.series')}</StatusTag> : null}
           {!item.occurrenceId && !item.activityId ? (
@@ -77,8 +82,10 @@ function Outlines() {
     search: '',
     ageCategory: '',
     part: '',
+    reviewStatus: '',
   })
   const [search, setSearch] = React.useState('')
+  const canReview = useCanReview()
   const query = useOutlinePages(filters)
   const items = query.data?.pages.flatMap((page) => page.items) ?? []
   const total = query.data?.pages[0]?.total ?? 0
@@ -109,7 +116,7 @@ function Outlines() {
     body = (
       <p className="text-muted-foreground" data-testid="training-outlines-empty">
         {t(
-          filters.search || filters.ageCategory || filters.part
+          filters.search || filters.ageCategory || filters.part || filters.reviewStatus
             ? 'training.list.emptyFiltered'
             : `training.list.empty.${filters.view}`,
         )}
@@ -172,6 +179,13 @@ function Outlines() {
               {t('training.plan.title')}
             </Link>
           </Button>
+          {canReview ? (
+            <Button asChild variant="outline" className="min-h-11">
+              <Link href={REVIEW_HREF} data-testid="training-review-link">
+                {t('training.review.listTitle')}
+              </Link>
+            </Button>
+          ) : null}
           <Button asChild variant="outline" className="min-h-11">
             <Link href={LIBRARY_HREF} data-testid="training-library-link">
               {t('training.library.title')}
@@ -201,7 +215,7 @@ function Outlines() {
           </SegmentedControlItem>
         ))}
       </SegmentedControl>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-search`}>{t('training.list.search')}</Label>
           <Input
@@ -239,6 +253,26 @@ function Outlines() {
             {OUTLINE_PARTS.map((part) => (
               <option key={part} value={part}>
                 {t(`training.outline.parts.${part}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-review`}>{t('training.review.filter')}</Label>
+          <select
+            id={`${id}-review`}
+            className={selectClass}
+            value={filters.reviewStatus ?? ''}
+            onChange={(event) => {
+              const reviewStatus = OUTLINE_REVIEW_STATUSES.find((status) => status === event.target.value) ?? ''
+              setFilters((current) => ({ ...current, reviewStatus }))
+            }}
+            data-testid="training-outlines-review-status"
+          >
+            <option value="">{t('training.review.anyStatus')}</option>
+            {OUTLINE_REVIEW_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {t(`training.review.status.${status}`)}
               </option>
             ))}
           </select>

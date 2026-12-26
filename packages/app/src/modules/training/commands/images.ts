@@ -18,6 +18,7 @@ import { readParts, withExerciseImage, withoutImage, type OutlineImageRef, type 
 import { findOccurrence } from '../services/directory'
 import { releaseUnusedFiles } from '../services/images'
 import {
+  resetReview,
   OUTLINE_KINDS,
   OUTLINE_RESOURCE_KIND,
   assertNotLocked,
@@ -128,6 +129,7 @@ const addImageCommand: CommandHandler<Record<string, unknown>, ImageCommandResul
         const before = outlineSnapshot(row)
         const ref: OutlineImageRef = { attachmentId, ownerOutlineId: row.id }
         row.parts = withExerciseImage(parts, part, index, ref) ?? parts
+        resetReview(row)
         row.updatedAt = new Date()
         await tx.flush()
         box.replaced = replaced
@@ -168,6 +170,7 @@ const removeImageCommand: CommandHandler<Record<string, unknown>, ImageCommandRe
       if (!found?.image) throw new CrudHttpError(404, { error: 'Not found' })
       box.removed = found.image
       row.parts = withoutImage(parts, attachmentId)
+      resetReview(row)
       row.updatedAt = new Date()
       return { entity: row, actingRole: authorized.actingRole, before, image: null }
     })

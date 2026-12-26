@@ -135,6 +135,9 @@ export const roleCatalogue: Readonly<Record<VereinoRole, RoleDefinition>> = {
       // it (season plan and inspection pack spec, AF-3; #2027).
       'training.plan.view',
       'training.plan.write',
+      // Approve or return the submitted outlines of the own sections (season plan and inspection pack spec, AF-3;
+      // #2028).
+      'training.outlines.review',
       // Applications to the coordinator's sections: see and decide (sign-up form spec BR-J5, #799).
       'enrolment.applications.view',
       'enrolment.applications.decide',

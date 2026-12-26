@@ -120,6 +120,17 @@ export function findPersons(
   return container.resolve<PersonDirectory>(PEOPLE_PERSON_DIRECTORY).findPersons(scope, ids, em)
 }
 
+/** The `auth` user id of every person among `ids` with an account, by person id (the returned-outline notice, #2028). */
+export function userIdsOf(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  ids: readonly string[],
+  em?: EntityManager,
+): Promise<Map<string, string>> {
+  assertRegistered(container, PEOPLE_PERSON_DIRECTORY)
+  return container.resolve<PersonDirectory>(PEOPLE_PERSON_DIRECTORY).findUserIds(scope, ids, em)
+}
+
 /**
  * The club's display name for the print header: the short name from the club settings, else the organization's. The
  * club settings reads here take the caller's `em` inside a write transaction, so they read on its connection (#836).

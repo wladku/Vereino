@@ -26,6 +26,9 @@ export const OUTLINE_KINDS: readonly GrantKind[] = ['self', 'coach', 'coordinato
 /** Who may attach an outline to a session or an activity: a coach of the group, a coordinator, the administrator. */
 export const SESSION_KINDS: readonly GrantKind[] = ['coach', 'coordinator', 'club_admin']
 
+/** Who may review an outline (season plan spec phase 3; #2028): a coordinator of its section, the administrator. */
+export const REVIEW_KINDS: readonly GrantKind[] = ['coordinator', 'club_admin']
+
 export type TrainingCommandResult<TSnapshot> = {
   entity: Outline
   actingRole: ActingRole
@@ -235,6 +238,15 @@ export function restoreOutline(row: Outline, before: OutlineSnapshot): void {
   row.activityId = before.activityId
   row.occurrenceId = before.occurrenceId
   row.sourceOutlineId = before.sourceOutlineId
+}
+
+/**
+ * A content change of an outline (season plan and inspection pack spec, *Editing a session outline*, design choice 2;
+ * #2028): its review status goes back to `draft`, whatever it was. The last reviewer, time and note stay as history
+ * until the next review. Called by every command that changes the content of an existing outline.
+ */
+export function resetReview(row: Pick<Outline, 'reviewStatus'>): void {
+  row.reviewStatus = 'draft'
 }
 
 /** The content of a stored outline, with its parts read defensively. */

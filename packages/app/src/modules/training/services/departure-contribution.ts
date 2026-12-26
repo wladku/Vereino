@@ -23,7 +23,8 @@ export function createDepartureContribution(container: AwilixContainer): Departu
     undo: () => Promise.resolve([]),
     afterCommit: () => Promise.resolve(),
     // A mistaken person wrote no outline and saved no exercise, ever (*Mistaken person*; exercise library Q-EX09,
-    // #1690: a departure ends nothing, the exercises stay with the club) and wrote no season plan week (#2027).
+    // #1690: a departure ends nothing, the exercises stay with the club), wrote no season plan week (#2027) and reviewed
+    // no outline (#2028).
     async hasHistory(em, subject) {
       const where = {
         tenantId: subject.tenantId,
@@ -33,6 +34,11 @@ export function createDepartureContribution(container: AwilixContainer): Departu
       return (
         (await em.count(Outline, where)) > 0 ||
         (await em.count(Exercise, where)) > 0 ||
+        (await em.count(Outline, {
+          tenantId: subject.tenantId,
+          organizationId: subject.organizationId,
+          reviewedByPersonId: subject.personId,
+        })) > 0 ||
         (await em.count(PlanWeek, {
           tenantId: subject.tenantId,
           organizationId: subject.organizationId,

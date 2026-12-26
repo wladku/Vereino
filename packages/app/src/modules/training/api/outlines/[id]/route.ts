@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import { OUTLINE_LANGUAGES, outlinePartsSchema } from '../../../lib/outline'
+import { OUTLINE_REVIEW_STATUSES } from '../../../lib/review'
 import { readOutline } from '../../../services/outline-view'
 import { errorSchema } from '../../shared'
 
@@ -100,6 +101,14 @@ const viewSchema = z.object({
       termsAccepted: z.boolean(),
     })
     .describe('Whether the library is on, the club’s widest level and whether the caller accepted the terms'),
+  review: z
+    .object({
+      status: z.enum(OUTLINE_REVIEW_STATUSES),
+      note: z.string().nullable(),
+      reviewedAt: z.string().nullable(),
+      reviewerName: z.string().nullable(),
+    })
+    .describe('The coordinator’s review, informational only; the last note stays as history after an edit (#2028)'),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

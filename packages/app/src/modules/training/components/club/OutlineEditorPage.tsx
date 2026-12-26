@@ -43,6 +43,7 @@ import {
 import { FromFileSheet } from './FromFileSheet'
 import { OutlineFiles } from './OutlineFiles'
 import { OutlineReadView } from './OutlineReadView'
+import { OutlineReviewPanel } from './OutlineReviewPanel'
 import { PublishPanel } from './PublishPanel'
 import { TrainingClubFrame } from './TrainingClubFrame'
 import { useExerciseLibrary } from '../use-exercise-library'
@@ -842,6 +843,7 @@ function ExistingOutline({ id }: { id: string }) {
       ) : (
         <Editor key={outline.updatedAt} outline={outline} target={{}} />
       )}
+      <OutlineReviewPanel outline={outline} />
       <PublishPanel outline={outline} />
     </>
   )
