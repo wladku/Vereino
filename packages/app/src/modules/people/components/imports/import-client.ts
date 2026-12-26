@@ -102,10 +102,8 @@ export function valuesName(values: ImportPersonValuesRow | undefined): string {
   return [values?.firstName, values?.lastName].filter(Boolean).join(' ')
 }
 
-/** A date-time in the reader's locale. */
-export function instantLabel(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : ''
-}
+/** A date-time in the UI language (#1984); callers pass `useLocale()`. */
+export { instantLabel } from '../../lib/import-display'
 
 /**
  * The membership state of a row's group (#65): before the commit what the commit would do, after it the stored outcome
