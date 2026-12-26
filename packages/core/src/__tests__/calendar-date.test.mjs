@@ -27,3 +27,17 @@ test('calendarDateInZone gives the calendar date of an instant in a time zone', 
   assert.equal(calendarDateInZone(lateEvening, 'Europe/Warsaw'), '2026-10-28')
   assert.equal(calendarDateInZone(lateEvening, 'UTC'), '2026-10-27')
 })
+
+test('calendarDateInZone reuses one formatter per zone and keeps the zones apart (#2018)', () => {
+  const instant = new Date('2026-03-29T22:30:00Z')
+  // The same zone twice (the cached formatter), then another zone, then the first again.
+  assert.equal(calendarDateInZone(instant, 'Europe/Warsaw'), '2026-03-30')
+  assert.equal(calendarDateInZone(new Date('2026-03-29T21:30:00Z'), 'Europe/Warsaw'), '2026-03-29')
+  assert.equal(calendarDateInZone(instant, 'America/New_York'), '2026-03-29')
+  assert.equal(calendarDateInZone(instant, 'Europe/Warsaw'), '2026-03-30')
+})
+
+test('calendarDateInZone throws for an unknown zone every time (nothing cached)', () => {
+  assert.throws(() => calendarDateInZone(new Date(), 'Not/AZone'), RangeError)
+  assert.throws(() => calendarDateInZone(new Date(), 'Not/AZone'), RangeError)
+})
