@@ -11,6 +11,35 @@ export function grantsFeature(granted: readonly string[], feature: string): bool
   )
 }
 
+/** The parts of an `apiCall` answer to `POST /api/auth/feature-check` that `grantedFromFeatureCheck` reads. */
+export type FeatureCheckAnswer = { ok: boolean; status: number; result?: { granted?: unknown } | null }
+
+/** Thrown by `grantedFromFeatureCheck` when the check failed (5xx, no answer), so a query retries it (#2015). */
+export class FeatureCheckFailedError extends Error {
+  readonly status: number
+
+  constructor(status: number) {
+    super(`feature_check_failed_${String(status)}`)
+    this.status = status
+    this.name = 'FeatureCheckFailedError'
+  }
+}
+
+/**
+ * The granted features of a feature-check answer. A refusal (a 4xx, such as a signed-out caller) grants nothing; a
+ * failure (a 5xx or a status below 400 that is not ok) throws `FeatureCheckFailedError`, so a widget that reads the check
+ * through react-query retries it instead of hiding itself for good on one dropped request (#2015). A network error
+ * already rejects the `apiCall` itself.
+ */
+export function grantedFromFeatureCheck(answer: FeatureCheckAnswer): string[] {
+  if (answer.ok) return Array.isArray(answer.result?.granted) ? answer.result.granted.map(String) : []
+  if (answer.status >= 400 && answer.status < 500) return []
+  throw new FeatureCheckFailedError(answer.status)
+}
+
+/** How often a widget's feature-check query retries a failed check before it shows its error state (#2015). */
+export const FEATURE_CHECK_RETRIES = 2
+
 export type FeatureGrants<F extends string> = { readonly [K in F]: boolean } & { readonly loaded: boolean }
 
 /** One flag per asked feature; all false (and `loaded` false) until the check has answered. */
