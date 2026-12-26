@@ -2,8 +2,25 @@
 // `undici` 8 loaded in the process, so the header is left to `fetch`.
 import { createECDH, randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it, jest } from '@jest/globals'
-import { generateVAPIDKeys } from 'web-push'
 import { sendPush, type SendTarget } from '../sender'
+
+// `web-push` is ESM only, which Jest does not load here: the stand-in answers what `generateRequestDetails` returns.
+jest.mock('web-push', () => ({
+  generateRequestDetails: (subscription: { endpoint: string }, payload: string, options: Record<string, unknown>) => ({
+    method: 'POST',
+    endpoint: subscription.endpoint,
+    headers: {
+      TTL: options.TTL,
+      'Content-Length': payload.length,
+      'Content-Type': 'application/octet-stream',
+      'Content-Encoding': 'aes128gcm',
+      Authorization: 'vapid t=token, k=key',
+      Urgency: options.urgency,
+      Topic: options.topic,
+    },
+    body: Buffer.from(payload),
+  }),
+}))
 
 const realFetch = globalThis.fetch
 
@@ -18,6 +35,7 @@ function device(): SendTarget {
 }
 
 const env = { APP_URL: 'https://app.example.org' }
+const keys = { publicKey: 'public', privateKey: 'private' }
 const options = { ttlSeconds: 60, urgent: false, topic: 'topic-1' }
 
 afterEach(() => {
@@ -29,7 +47,7 @@ describe('sendPush', () => {
     const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 201 }))
     globalThis.fetch = fetchMock
 
-    const result = await sendPush(device(), '{"title":"x"}', options, generateVAPIDKeys(), env)
+    const result = await sendPush(device(), '{"title":"x"}', options, keys, env)
 
     expect(result).toEqual({ status: 201 })
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -41,12 +59,12 @@ describe('sendPush', () => {
     expect(headers.get('topic')).toBe('topic-1')
     expect(headers.get('content-encoding')).toBe('aes128gcm')
     expect(headers.get('authorization')).toMatch(/^vapid /)
-    expect((init?.body as Uint8Array).byteLength).toBeGreaterThan(0)
+    expect(Buffer.from(init?.body as Uint8Array).toString()).toBe('{"title":"x"}')
   })
 
   it('answers null when the push service cannot be reached', async () => {
     globalThis.fetch = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed'))
 
-    expect(await sendPush(device(), '{}', options, generateVAPIDKeys(), env)).toEqual({ status: null })
+    expect(await sendPush(device(), '{}', options, keys, env)).toEqual({ status: null })
   })
 })
