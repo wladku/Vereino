@@ -425,3 +425,7 @@ These were decided here by recommendation, not asked at the gate; say if any is 
 6. **Who sees which outlines.** The pack shows every outline of the group's sessions, drafts included, to the group's
    coaches and the section's coordinator; the review list shows the coordinator only submitted, approved and returned.
 7. **Plans only for `team` groups,** and a week may link only to an outline of that group or of one of its activities.
+
+## Changelog
+
+Each change is its own file in `.ai/specs/changelog/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines/` (`YYYY-MM-DD-<slug>.md`, one `| date | change |` row). Never add rows to this section; the first entry is `2026-12-26-initial-draft.md`.
