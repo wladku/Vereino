@@ -30,6 +30,7 @@ import {
   listGroups,
   type OccurrenceFact,
   type TrainingScope,
+  sectionExists,
 } from './directory'
 import type { GroupDirectoryEntry } from '../../groups/services/group-directory'
 
@@ -242,6 +243,11 @@ export async function readPlanOverview(
   if (filter === undefined) {
     if (query.sectionId) await trainingErrors.throw('group_not_in_scope')
     return { weeks: mondays, groups: [] }
+  }
+  // An administrator's `sectionId` names any section of the club; an unknown or another club's id answers like a
+  // section out of reach, 404 (D-034).
+  if (query.sectionId && !(await sectionExists(container, scope, query.sectionId, em))) {
+    await trainingErrors.throw('group_not_in_scope')
   }
   const teams = (await listGroups(container, scope, filter, em)).filter(isTeam)
   const window = { from: mondays[0], to: addDays(mondays[mondays.length - 1], 6) }

@@ -224,6 +224,18 @@ export async function ageCategoryLabel(
 /** `club_core`'s directory token (`CLUB_CORE_DIRECTORY` in `club_core/di.ts`). */
 const CLUB_CORE_DIRECTORY = 'clubCoreDirectory'
 
+/** Whether the section exists in the club (an unknown or another club's id answers false; #2027). */
+export async function sectionExists(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  sectionId: string,
+  em?: EntityManager,
+): Promise<boolean> {
+  assertRegistered(container, CLUB_CORE_DIRECTORY)
+  const sections = await container.resolve<ClubCoreDirectory>(CLUB_CORE_DIRECTORY).findSections(scope, [sectionId], em)
+  return sections.has(sectionId)
+}
+
 /**
  * The discipline of a section of the club (any-discipline spec REQ-AD04), or null for no section or an unknown one: a
  * saved exercise takes its outline's section's discipline (exercise library spec *Domain Vocabulary*; #1690).

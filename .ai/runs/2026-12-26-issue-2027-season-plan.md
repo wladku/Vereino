@@ -51,7 +51,10 @@ issue and on #2021. Migrations were generated offline and never applied to any r
 - First `yarn test`: `club-tables.test.ts` expected the old list; added `training_plan_weeks`.
 - `yarn db:generate` (offline, unreachable `DATABASE_URL`) rewrote the training snapshot's array style; restored the
   original style so the snapshot diff is additive only.
-- Integration (local, one id per run): see the PR body.
+- Integration (local, one id per run): TEST-SP04, SP05, SP06, SP07, SP08, SP14 passed. First ISSUE-628 run failed:
+  `GET /api/training/plan/overview #2 (foreign-ref) as admin (...?sectionId=<club B section>): club B's record answered
+  200 {"weeks":[...],"groups":[]}` — an administrator's `sectionId` was used as a filter without checking the section
+  exists in the club. Fixed: `sectionExists` (club_core directory) and 404 `group_not_in_scope`; ISSUE-628 and SP07 rerun.
 
 ## Open problems / next steps
 
