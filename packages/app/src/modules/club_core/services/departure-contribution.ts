@@ -5,6 +5,9 @@
 // `club_core.contracts.delete` does). The undo restores each contract only where the departure's value is still in
 // place and no other contract of the same party and kind starts after the last day (no overlap comes back). After the
 // commit `club_core.contract.updated|deleted` (undo: `updated|created`) run as the contract commands emit them.
+// The erasure (`people.persons.anonymize`, S9.6; #1955) clears the administrator's free-text `notes` of every contract
+// of the person, ended or removed ones too; the rest of the row (kind, period, the rates or rental terms in `terms`,
+// which are numbers and flags only, and the signed PDF) is a staff contract kept under retention schedule R14.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { emitCrudSideEffects, emitCrudUndoSideEffects } from '@open-mercato/shared/lib/commands/helpers'
 import type { DataEngine } from '@open-mercato/shared/lib/data/engine'
@@ -21,6 +24,15 @@ import { Contract } from '../data/entities'
 export const CLUB_CORE_DEPARTURE_CONTRIBUTOR = 'people.departure.club_core'
 
 const contractEvents = structureEvents<Contract>('contract')
+
+/** The staff contracts an anonymisation keeps (retention schedule R14); their free-text notes are cleared. */
+export const CLUB_CORE_KEPT_ON_ERASURE = {
+  category: 'staff_contracts',
+  basis:
+    'GDPR art. 6(1)(b), 6(1)(c); Accounting Act (ustawa o rachunkowości) art. 74 where the contract is the basis of payments',
+  retention: 'R14',
+  tables: ['club_core_contracts'],
+}
 
 type ContractUndo = { id: string; validTo: string | null; removed: boolean }
 
@@ -137,5 +149,21 @@ export const departureContribution: DepartureContributor = {
       partyId: subject.personId,
     })
     return count > 0
+  },
+
+  async erase(em, subject) {
+    // Every contract of the person, soft-deleted ones too: a removed contract's notes are still stored.
+    const rows = await em.nativeUpdate(
+      Contract,
+      {
+        tenantId: subject.tenantId,
+        organizationId: subject.organizationId,
+        partyType: 'person',
+        partyId: subject.personId,
+        notes: { $ne: null },
+      },
+      { notes: null, updatedAt: new Date() },
+    )
+    return { touched: [{ table: 'club_core_contracts', rows }], kept: [CLUB_CORE_KEPT_ON_ERASURE] }
   },
 }
