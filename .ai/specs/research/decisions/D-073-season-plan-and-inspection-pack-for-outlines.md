@@ -3,7 +3,7 @@ number: D-073
 date: 2026-12-26
 owner: Władek Kuć
 source: the owner's conversation with Claude Code on 2026-12-26 (the owner asked for outlines in the season plan and for the PZPN inspection, with coordinator approval, taking account of the pilot club's coaches; Claude asked nine scope questions and the owner answered each), recorded with the spec `2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`
-status: confirmed (direction, scope, core, the nine gate answers) / open (every Ask First item, settled on the spec PR) — the number is confirmed when the PR is opened (D-072 is taken in the private repository)
+status: confirmed (direction, scope, core, the nine gate answers; Ask First items AF-1…AF-4 and the seven design choices approved by the owner on #2021, 2026-12-26) — number confirmed free on `main` on 2026-12-26 (D-072 is taken in the private repository)
 supersedes: N01 in part (season plans, inspection pack, outline review); the "monthly or season training plans" line of D-069 *Not in scope* for season plans
 ---
 # D-073 Season plan, inspection pack and review for training outlines

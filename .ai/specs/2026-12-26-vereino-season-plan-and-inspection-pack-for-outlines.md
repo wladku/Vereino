@@ -1,7 +1,7 @@
 # Training outlines in the season plan and for the PZPN inspection
 
 **Date**: 2026-12-26
-**Status**: Draft — design complete, waits for the owner's yes on the Ask First items AF-1…AF-4 (migrations, ACL features, a club setting, events) and for the seven "Design choices to confirm" at the end. The nine scope questions of the gate are answered (table *Resolved at the gate*).
+**Status**: Ready for implementation — approved by the owner on #2021, 2026-12-26 (Ask First items AF-1…AF-4 approved, the seven "Design choices to confirm" accepted).
 
 > Use `om-spec-writing` for every change to this file. This spec is design-only: nothing is built in its PR.
 
@@ -11,7 +11,7 @@ Extends: .ai/specs/implemented/2026-12-17-vereino-training-outline-attachments.m
 
 Sources: the pilot-club meeting of 2026-12-16 (the club is named only in the owner's notes; this repository says "a pilot
 club"), issues #1693 and #1694 (both closed, built), D-038, D-069, D-016 and the product brief row N01, and the new
-decision D-073 recorded with this spec (the number is confirmed when the PR is opened: D-072 is taken in the private
+decision D-073 recorded with this spec (number confirmed free on `main` on 2026-12-26; D-072 is taken in the private
 repository). Code read for this spec: `training` (`Outline`, `acl.ts`, the print page, `outline-order.ts`), `activities`
 (`Occurrence`), `groups` (`Season`, `Group.seasonId`), `club_core` (`ClubSettings.outlineLibraryMaxVisibility`,
 `pzpnCertificationLevel`).
@@ -391,12 +391,14 @@ Acceptance: the three pack requirements only. It needs nothing from phases 2 and
 
 ## 📝 Ask First items
 
-| ID | Item | Recommendation |
-|---|---|---|
-| AF-1 | Migrations: new table `training_plan_weeks`; four columns on `training_outlines`; one column on `club_core_club_settings` | yes, additive |
-| AF-2 | New club setting `trainingPlanAuthor` and its field on the settings API | yes |
-| AF-3 | New ACL feature ids (`training.inspection.view`, `training.plan.view`, `training.plan.write`, `training.outlines.review`) seeded in `roles.ts` | yes |
-| AF-4 | New events `training.outline.submitted`, `training.outline.reviewed` and one in-app notice type | yes |
+All four items were approved by the owner on #2021, 2026-12-26 (comment "Owner decision (2026-12-26)").
+
+| ID | Item | Recommendation | Decision |
+|---|---|---|---|
+| AF-1 | Migrations: new table `training_plan_weeks`; four columns on `training_outlines`; one column on `club_core_club_settings` | yes, additive | approved (owner, #2021, 2026-12-26) |
+| AF-2 | New club setting `trainingPlanAuthor` and its field on the settings API | yes | approved (owner, #2021, 2026-12-26) |
+| AF-3 | New ACL feature ids (`training.inspection.view`, `training.plan.view`, `training.plan.write`, `training.outlines.review`) seeded in `roles.ts` | yes | approved (owner, #2021, 2026-12-26) |
+| AF-4 | New events `training.outline.submitted`, `training.outline.reviewed` and one in-app notice type | yes | approved (owner, #2021, 2026-12-26) |
 
 Dependencies added: none.
 
@@ -410,7 +412,8 @@ Dependencies added: none.
 
 ## 📝 Design choices to confirm
 
-These were decided here by recommendation, not asked at the gate; say if any is wrong:
+These were decided here by recommendation, not asked at the gate. The owner accepted all seven as written on #2021,
+2026-12-26 (comment "Owner decision (2026-12-26)"):
 
 1. **Who writes under each setting.** `coach`: the group's coach and the club administrator write, the coordinator reads;
    `coordinator`: the section's coordinator and the administrator write, the coach reads.
