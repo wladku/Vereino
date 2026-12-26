@@ -124,6 +124,8 @@ test('ISSUE-1744 tenant prefix deny and feature deny with fixture entries', asyn
       { op: 'api', path: '/api/people/persons', token: allowed.adminToken, guard: true },
       { op: 'api', path: '/api/people/persons', token: denied.adminToken, guard: true },
       { op: 'api', path: '/api/club_core/settings', token: denied.adminToken },
+      { op: 'api', path: '/api/People/Persons', token: allowed.adminToken },
+      { op: 'api', path: '/api/People/Persons', token: denied.adminToken },
     ])
     expect(api[0]).toEqual({ registered: ['qa_fixture.closed', 'qa_fixture.module'] })
     // A refused caller gets 404, an allowed one the route's own answer.
@@ -136,6 +138,9 @@ test('ISSUE-1744 tenant prefix deny and feature deny with fixture entries', asyn
     expect(api[5]).toEqual({ status: 404 })
     // A path outside every prefix is untouched.
     expect(api[6].status).not.toBe(404)
+    // #1957: the platform reaches a route whatever the letter case of its path, and so does the deny.
+    expect(api[7]).toEqual({ status: 200 })
+    expect(api[8]).toEqual({ status: 404 })
 
     // Feature deny: role ACL (`people.*` covers the denied feature) and a user ACL holding it, in both clubs.
     expect(await roleFeatures(denied.tenant.tenantId)).toContain('people.*')
