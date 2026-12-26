@@ -64,6 +64,9 @@ export const errorCodes = [
   { code: 'rating_requires_use', status: 409, messageKey: 'training.errors.rating_requires_use' },
   // REQ-O15: one report per coach (or client address) and entry.
   { code: 'library_report_exists', status: 409, messageKey: 'training.errors.library_report_exists' },
+  // The inspection pack (season plan and inspection pack spec, phase 1; #2026): a group the caller does not coach or
+  // coordinate (or of another club) answers like an unknown one.
+  { code: 'group_not_in_scope', status: 404, messageKey: 'training.errors.group_not_in_scope' },
 ] as const satisfies ErrorCodeTable
 
 export type TrainingErrorCode = (typeof errorCodes)[number]['code']

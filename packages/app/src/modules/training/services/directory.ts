@@ -73,6 +73,33 @@ export async function upcomingSessions(
   return facts.upcomingSessions(scope, activityId, from, em)
 }
 
+/** The sessions of a group from `window.from` to `window.to` (club-calendar days, every status), by start (#2026). */
+export async function groupSessionsBetween(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  groupId: string,
+  window: { from: string; to: string },
+  em?: EntityManager,
+): Promise<OccurrenceFact[]> {
+  const facts = occurrenceFacts(container)
+  if (!facts) return []
+  return facts.sessionsOfGroupBetween(scope, groupId, window, em)
+}
+
+/**
+ * The live active groups of the club among `filter` (all of them for null), by name: the groups a caller's grants
+ * reach — a coach's groups, a coordinator's sections' groups, every group for the administrator (#2026).
+ */
+export function listGroups(
+  container: AwilixContainer,
+  scope: TrainingScope,
+  filter: { sectionIds?: readonly string[]; groupIds?: readonly string[] } | null,
+  em?: EntityManager,
+): Promise<GroupDirectoryEntry[]> {
+  assertRegistered(container, GROUPS_DIRECTORY)
+  return container.resolve<GroupDirectory>(GROUPS_DIRECTORY).listGroups(scope, filter, em)
+}
+
 export function findGroups(
   container: AwilixContainer,
   scope: TrainingScope,

@@ -78,6 +78,17 @@ export type OccurrenceFactsContract = {
     em?: EntityManager,
   ): Promise<OccurrenceFact[]>
   /**
+   * The live sessions of a group whose club-calendar day (`occurrenceDate`) lies from `from` to `to` (inclusive,
+   * `YYYY-MM-DD`), every status (cancelled included), by start, at most `SESSIONS_IN_RANGE_MAX` (the inspection pack of
+   * `training`, season plan and inspection pack spec phase 1; #2026). A group of another club returns nothing.
+   */
+  sessionsOfGroupBetween(
+    scope: ActivitiesScope,
+    groupId: string,
+    window: { from: string; to: string },
+    em?: EntityManager,
+  ): Promise<OccurrenceFact[]>
+  /**
    * Who counts as present on each session among the given participants (parent lifts spec REQ-LF14, Q-LF12; #923): the
    * coach's mark when there is one, else the expectation of the club's declaration kind for the activity type (under
    * `absence_only` everyone without a final "no", under `confirm` a final "yes"; `countsAsPresent`). A session of
@@ -124,6 +135,9 @@ export type AttendanceAnswers = { present: Set<string>; unanswered: Set<string> 
 
 /** The most sessions `upcomingSessionsOfGroup` returns. */
 export const UPCOMING_SESSIONS_MAX = 50
+
+/** The most sessions `sessionsOfGroupBetween` returns (a month of a group holds far fewer). */
+export const SESSIONS_IN_RANGE_MAX = 200
 
 async function toFacts(
   container: AwilixContainer,
@@ -207,6 +221,15 @@ export function createOccurrenceFacts(container: AwilixContainer): OccurrenceFac
           orderBy: { startAt: 'asc', id: 'asc' },
           limit: Math.min(Math.max(Math.trunc(limit), 1), UPCOMING_SESSIONS_MAX),
         },
+      )
+      return toFacts(container, scope, reader, rows)
+    },
+    async sessionsOfGroupBetween(scope, groupId, window, em) {
+      const reader = emOf(em)
+      const rows = await reader.find(
+        Occurrence,
+        { ...scope, groupId, occurrenceDate: { $gte: window.from, $lte: window.to }, deletedAt: null },
+        { orderBy: { startAt: 'asc', id: 'asc' }, limit: SESSIONS_IN_RANGE_MAX },
       )
       return toFacts(container, scope, reader, rows)
     },

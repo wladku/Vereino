@@ -34,6 +34,7 @@ describe('training error codes', () => {
       'outline_not_published',
       'rating_requires_use',
       'library_report_exists',
+      'group_not_in_scope',
     ])
     for (const entry of errorCodes) {
       expect(entry.messageKey).toBe(`training.errors.${entry.code}`)

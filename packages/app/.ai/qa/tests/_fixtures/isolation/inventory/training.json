@@ -759,6 +759,13 @@
           }
         }
       ]
+    },
+    "/api/training/inspection": {
+      "GET": [
+        { "probe": "read" },
+        { "probe": "read", "query": { "month": "2026-12" } },
+        { "probe": "foreign-ref", "query": { "groupId": "$B:group" } }
+      ]
     }
   }
 }
