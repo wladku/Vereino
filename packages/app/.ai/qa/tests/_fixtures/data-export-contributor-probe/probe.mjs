@@ -11,6 +11,7 @@
 //   actor count; the throwing one throws.
 //   the last stdout line is the JSON result `{ steps: [{ calls, status, body }] }`: `calls` is how often the contributor
 //   ran, `body` the document of a 200, else null (an error body is never echoed).
+import '../app-boot-hooks.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asValue } from 'awilix'

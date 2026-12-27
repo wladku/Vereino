@@ -57,6 +57,10 @@ const planSchema = z.object({
   canWrite: z.boolean(),
   from: z.string().nullable(),
   to: z.string().nullable(),
+  currentWeekStart: z
+    .string()
+    .nullable()
+    .describe('The Monday of the current week in the club’s time zone; null when the caller reaches no team'),
   weeks: z.array(
     z.object({
       weekStart: z.string().describe('The Monday of the week'),

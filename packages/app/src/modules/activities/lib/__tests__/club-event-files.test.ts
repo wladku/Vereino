@@ -11,12 +11,12 @@ import {
   fundersLimitReached,
   isPictureKind,
   nextFilePosition,
+  clubEventFileContentUrl,
   pictureContentUrl,
   pictureDescriptionOf,
   picturesLimitReached,
   reorderedPositions,
   sortClubEventFiles,
-  staffImageUrl,
 } from '../club-event-files'
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
@@ -78,7 +78,7 @@ describe('club event files (DD-T10, REQ-T08)', () => {
   })
 
   it('builds the staff image URL', () => {
-    expect(staffImageUrl('a b')).toBe('/api/attachments/image/a%20b')
+    expect(clubEventFileContentUrl('e 1', 'f/1')).toBe('/api/activities/club-events/e%201/files/f%2F1/content')
   })
 
   it('sorts the poster first, then the logos by position, creation and id', () => {

@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<ClubTodayDutiesContext, Record<string, unkno
     id: 'duties.injection.club-today',
     title: 'Today: duties',
     description: 'The next volunteer duty and the slots looking for volunteers.',
-    features: ['duties.use'],
     priority: 85,
     enabled: true,
   },

@@ -89,7 +89,9 @@ test('TEST-PW01 the password check on the admin create and edit, profile and res
 
     // Every refusal code on the user's own change: 422 with its code, and the current password still signs in. A
     // password below the policy never reaches the Vereino check here: the platform's profile schema refuses it first
-    // (400 with an issue on `password`), so it is asserted as that refusal.
+    // (400 with an issue on `password`), so it is asserted as that refusal. Since Open Mercato 0.11.0 the same schema
+    // also refuses a password over 72 bytes (`PASSWORD_MAX_BYTES`), so a too long one over that many bytes is that refusal
+    // too (#1930); a shorter too long one still gets Vereino's 422.
     for (const { candidate, code } of REFUSED) {
       const refused = await call<{ code?: string; issues?: Array<{ path?: unknown[] }> }>(
         request,
@@ -98,7 +100,7 @@ test('TEST-PW01 the password check on the admin create and edit, profile and res
         token,
         { data: { currentPassword: current, password: candidate } },
       )
-      if (code === 'password_policy') {
+      if (code === 'password_policy' || Buffer.byteLength(candidate, 'utf8') > 72) {
         expect(refused.status, `profile ${code} ${JSON.stringify(refused.body)}`).toBe(400)
         expect(refused.body?.issues?.some((issue) => issue.path?.[0] === 'password')).toBe(true)
         continue

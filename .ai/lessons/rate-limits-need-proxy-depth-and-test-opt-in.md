@@ -34,6 +34,11 @@ counters and logs nothing.
   the command runs; keep the address limit in the metadata looser so the per-user answer (its own error code) shows
   first. Several test cases of one route share the `global` address counter: keep the counted requests of all attempts,
   retry included, under the address limit.
+- Since Open Mercato 0.11.0 a production build (`next start`, which the runner uses) ignores `OM_INTEGRATION_TEST` and
+  `OM_TEST_RATE_LIMIT_MODE` and reads only `RATE_LIMIT_ENABLED`, which the runner sets to `false` (#1930). A test that
+  needs the platform limiter of the request container itself (a route using `enforceFailClosedLimit`) starts its own
+  process with `RATE_LIMIT_ENABLED: 'true'` (`startClubDomainApp`); `OM_TEST_RATE_LIMIT_MODE: 'enabled'` alone leaves
+  it off (ISSUE-1969, #1937).
 
 **Applies to**: `packages/app/src/modules/*/api/**` sessionless routes, `src/app/api/[...slug]/route.ts`,
 `src/app/api/auth/**`, `scripts/vereino-boot-env.mjs`, `packages/app/.ai/qa/tests/**`.

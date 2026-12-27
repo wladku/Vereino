@@ -164,6 +164,10 @@ to one outline of the club.
 - WHEN a group has a season and the plan is read without dates
 - THEN the system returns the weeks from the season's first to its last day; a season change of the group keeps existing rows
 
+##### Scenario: Plan opens at the current week (#2035)
+- WHEN a coach opens the plan of a group whose window holds the current week below its first week (club calendar, club time zone, `currentWeekStart` of the read)
+- THEN the page shows that week's card, marked "This week", with the earlier weeks above it; a save, a removal or a refetch does not move the page, the focus is not moved, and a window that does not hold the current week opens at the top
+
 #### ADDED Requirement: Plan coverage *(phase 2)*
 The system SHALL show, for each plan week, how many of the group's non-cancelled sessions of that week have an outline
 (own copy or series outline) and SHALL offer a "New outline for this week" action that opens the outline form with the

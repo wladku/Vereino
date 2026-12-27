@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<GroupSignUpCodeContext, Record<string, unkno
     id: 'enrolment.injection.group-sign-up-code',
     title: 'Group: sign-up QR code',
     description: "The QR code of the section's sign-up form with this group chosen, to show or print.",
-    features: ['groups.view'],
     priority: 100,
     enabled: true,
   },

@@ -40,3 +40,7 @@ and its error code, and update DD-K12, `docs/ops/key-store.md` and the lesson.
 ## Text to file
 
 Nothing to file: fixed upstream by #11616 (and the KMS-unavailable series above).
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0: `OM_ENCRYPTION_UNAVAILABLE_POLICY` defaults to `reject` (`shared/src/lib/encryption/toggles.ts:54-65`). Vereino's `foundation/services/encryption-guard.ts` stays until `TEST-K05` is rewritten against the platform's 503 (#1930).

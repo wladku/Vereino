@@ -9,6 +9,8 @@
 //            → { hidden, id, chargeId, created, confirmed }: entered and confirmed with the service hidden
 //          { tenantId, organizationId, op: 'replay', chargeId } → { confirmedIds }: `confirm_paid` once more
 //   the last stdout line is the JSON result.
+import '../app-boot-hooks.mjs'
+
 const input = JSON.parse(process.argv[2] ?? '{}')
 if (!process.env.QUEUE_BASE_DIR) throw new Error('[internal] the probe needs a private QUEUE_BASE_DIR')
 

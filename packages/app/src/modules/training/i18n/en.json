@@ -578,6 +578,7 @@
   "training.plan.coverage": "{covered} of {sessions} outlines",
   "training.plan.noSessions": "No sessions",
   "training.plan.noPlan": "No plan for this week yet.",
+  "training.plan.currentWeek": "This week",
   "training.plan.saved": "Week saved.",
   "training.plan.removed": "Week removed.",
   "training.plan.remove.title": "Remove this week?",

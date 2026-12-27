@@ -92,8 +92,8 @@ test('TEST-040 club and section logos: effective logo, 422 for SVG and 3 MB, 403
     expect(clubLogo.status, JSON.stringify(clubLogo.body)).toBe(200)
     settings = await getSettings(request, token)
     expect(settings.logoAttachmentId).toEqual(clubLogo.body?.logoAttachmentId)
-    expect(settings.logoUrl).toContain(`/api/attachments/image/${String(settings.logoAttachmentId)}`)
-    // Staff read it through the platform's authenticated image route; a guest cannot.
+    expect(settings.logoUrl).toContain(`/api/club_core/files/${String(settings.logoAttachmentId)}`)
+    // Staff read it through club_core's authenticated file route (#1930); a guest cannot.
     const staffImage = await request.fetch(settings.logoUrl ?? '', { headers: { Authorization: `Bearer ${token}` } })
     expect(staffImage.status()).toBe(200)
     expect((await publicGet(request, settings.logoUrl ?? '')).status).not.toBe(200)

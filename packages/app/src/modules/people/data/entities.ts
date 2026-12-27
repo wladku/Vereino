@@ -566,7 +566,7 @@ export class PersonDataExportLog extends AppendOnlyEntityBase {
   properties: ['organizationId', 'subjectPersonId', 'kind', 'createdAt'],
 })
 @Index({ name: 'people_consent_events_tenant_org_idx', properties: ['tenantId', 'organizationId'] })
-export class ConsentEvent extends AppendOnlyEntityBase {
+export class PersonConsentEvent extends AppendOnlyEntityBase {
   [OptionalProps]?: AppendOnlyEntityOptionalProps | 'guardianshipId' | 'byPersonId' | 'note' | 'wordingChangedAt'
 
   @Property({ name: 'subject_person_id', type: 'uuid' })

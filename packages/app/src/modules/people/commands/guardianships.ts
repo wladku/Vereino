@@ -23,7 +23,7 @@ import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { endsBefore, isInvertedPeriod, type ActingRole, type GrantKind, type Scope } from '@vereino/core'
 import { authorizeScoped, foundationErrors, type AuthorizeScopedSpec } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
-import { Guardianship, Person, type ConsentEvent } from '../data/entities'
+import { Guardianship, Person, type PersonConsentEvent } from '../data/entities'
 import {
   guardianshipConsentsSchema,
   guardianshipCreateSchema,
@@ -75,7 +75,7 @@ export type GuardianshipCommandResult = {
   /** The ward whose medical certificate date a `medical` withdrawal cleared (BR-O1, #682). */
   medicalClearedWard?: Person | null
   /** The consent decisions appended by the command (DD-I07, #871); emitted after the commit. */
-  consentEvents?: ConsentEvent[]
+  consentEvents?: PersonConsentEvent[]
 }
 
 /** Clears the ward's medical certificate date under its row lock; the ward when a date was cleared, else null. */
@@ -246,7 +246,7 @@ function recordGuardianshipDecisions(
   decisions: readonly ConsentDecision[],
   actor: string | null,
   note?: string | null,
-): Promise<ConsentEvent[]> {
+): Promise<PersonConsentEvent[]> {
   return recordConsentEvents(em, ctx.container, {
     scope: { tenantId: row.tenantId, organizationId: row.organizationId },
     subjectPersonId: row.wardPersonId,

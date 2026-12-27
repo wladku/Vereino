@@ -4,20 +4,25 @@ import { findRouteManifestMatch, getBackendRouteManifests, registerBackendRouteM
 import { backendRouteFacades } from '@/.mercato/generated/backend-route-shards.generated'
 import { bootstrap } from '@/bootstrap'
 import { applyBackendPageOverrides } from '@/backend-page-overrides'
-import { getAuthFromCookies } from '@open-mercato/shared/lib/auth/server'
+import { getStaffAuthForServerRender } from '@open-mercato/shared/lib/auth/server-render'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import { ApplyBreadcrumb } from '@open-mercato/ui/backend/AppShell'
 import { AccessDeniedMessage } from '@open-mercato/ui/backend/detail'
 import { AccessDeniedActions } from '@/components/AccessDeniedActions'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { runInOwnedRequestScope } from '@open-mercato/shared/lib/di/request-scope'
 import { resolveFeatureCheckContext } from '@open-mercato/core/modules/directory/utils/organizationScope'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { resolveSupportedLocalesForServerRender } from '@open-mercato/shared/lib/i18n/server-render'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import { ComponentReplacementHandles, resolveRegisteredComponent } from '@open-mercato/shared/modules/widgets/component-registry'
 import type { Metadata } from 'next'
 import type { AwilixContainer } from 'awilix'
 import { resolveLocalizedTitleMetadata } from '@/lib/metadata'
 import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middleware/page-executor'
+import { getCrudFormSectionManifest } from '@open-mercato/shared/lib/crud/form-sections/manifest'
+import { CrudFormSectionLedgerProvider } from '@open-mercato/ui/backend/injection/crud-form-section-ledger'
+import { PageAccessProvider, type PageAccessContextValue } from '@open-mercato/ui/backend/access/PageAccessContext'
 import { backendMiddlewareEntries } from '@/.mercato/generated/backend-middleware.generated'
 import { backendPageGate, tenantPrefixDenied } from '@/modules/foundation'
 
@@ -30,7 +35,8 @@ type Awaitable<T> = T | Promise<T>
 type BackendParams = { params: Awaitable<{ slug?: string[] }> }
 
 async function renderAccessDenied() {
-  const { translate } = await resolveTranslations()
+  const supportedLocales = await resolveSupportedLocalesForServerRender()
+  const { translate } = await resolveTranslations({ supportedLocales })
   return (
     <AccessDeniedMessage
       label={translate('auth.accessDenied.title', 'Access Denied')}
@@ -61,11 +67,17 @@ export async function generateMetadata(props: BackendParams): Promise<Metadata> 
 }
 
 export default async function BackendCatchAll(props: BackendParams) {
+  return runInOwnedRequestScope(() => renderBackendCatchAll(props))
+}
+
+async function renderBackendCatchAll(props: BackendParams) {
   const params = await props.params
   const pathname = '/backend/' + (params.slug?.join('/') ?? '')
   const match = findRouteManifestMatch(getBackendRouteManifests(), pathname)
   if (!match) return notFound()
   let auth: AuthContext = null
+  let publishedEffectiveOrganizationId: string | null = null
+  let organizationAdjusted = false
   let container: Awaited<ReturnType<typeof createRequestContainer>> | null = null
   const ensureContainer = async () => {
     if (!container) {
@@ -85,7 +97,8 @@ export default async function BackendCatchAll(props: BackendParams) {
       if (!ok) return false
     }
     const features = match.route.requireFeatures
-    if (features && features.length) {
+    const anyFeatures = match.route.requireAnyFeatures
+    if ((features && features.length) || (anyFeatures && anyFeatures.length)) {
       const scopeContainer = await ensureContainer()
       const rbac = scopeContainer.resolve('rbacService') as RbacService
       let organizationIdForCheck: string | null = signedIn.orgId ?? null
@@ -93,28 +106,46 @@ export default async function BackendCatchAll(props: BackendParams) {
       const cookieSelected = cookieStore.get('om_selected_org')?.value ?? null
       let tenantIdForCheck: string | null = signedIn.tenantId ?? null
       try {
-        const { organizationId, allowedOrganizationIds, scope } = await resolveFeatureCheckContext({ container: scopeContainer, auth: signedIn, selectedId: cookieSelected })
+        const { organizationId, allowedOrganizationIds, scope, outsideScope, adjusted } = await resolveFeatureCheckContext({ container: scopeContainer, auth: signedIn, selectedId: cookieSelected, requiredFeatures: features })
         organizationIdForCheck = organizationId
+        if (typeof (rbac as { resolveEffectiveOrganization?: unknown }).resolveEffectiveOrganization === 'function') {
+          publishedEffectiveOrganizationId = organizationId
+          organizationAdjusted = adjusted === true
+        }
         tenantIdForCheck = scope.tenantId ?? signedIn.tenantId ?? null
-        if (Array.isArray(allowedOrganizationIds) && allowedOrganizationIds.length === 0) {
+        if (outsideScope || (Array.isArray(allowedOrganizationIds) && allowedOrganizationIds.length === 0)) {
           return false
         }
       } catch {
         organizationIdForCheck = signedIn.orgId ?? null
         tenantIdForCheck = signedIn.tenantId ?? null
       }
-      return rbac.userHasAllFeatures(signedIn.sub, features, { tenantId: tenantIdForCheck, organizationId: organizationIdForCheck })
+      const featureScope = { tenantId: tenantIdForCheck, organizationId: organizationIdForCheck }
+      if (features && features.length) {
+        const ok = await rbac.userHasAllFeatures(signedIn.sub, features, featureScope)
+        if (!ok) return false
+      }
+      if (anyFeatures && anyFeatures.length) {
+        let matchedAny = false
+        for (const feature of anyFeatures) {
+          if (await rbac.userHasAllFeatures(signedIn.sub, [feature], featureScope)) {
+            matchedAny = true
+            break
+          }
+        }
+        if (!matchedAny) return false
+      }
     }
     return true
   }
   const outcome = await backendPageGate({
     requireAuth: Boolean(match.route.requireAuth),
-    signIn: async () => (auth = await getAuthFromCookies()),
+    signIn: async () => (auth = await getStaffAuthForServerRender()),
     prefixDenied: () =>
       tenantPrefixDenied(
         'page',
         pathname,
-        async () => auth ?? (await getAuthFromCookies()),
+        async () => auth ?? (await getStaffAuthForServerRender()),
         async () => (await ensureContainer()) as unknown as AwilixContainer,
       ),
     accessAllowed,
@@ -131,6 +162,7 @@ export default async function BackendCatchAll(props: BackendParams) {
         requireAuth: match.route.requireAuth,
         requireRoles: match.route.requireRoles,
         requireFeatures: match.route.requireFeatures,
+        requireAnyFeatures: match.route.requireAnyFeatures,
       },
       auth,
       ensureContainer,
@@ -140,14 +172,23 @@ export default async function BackendCatchAll(props: BackendParams) {
   const pageHandle = ComponentReplacementHandles.page(pathname)
   const LoadedComponent = await match.route.load()
   const Component = resolveRegisteredComponent(pageHandle, LoadedComponent)
+  const pageAccess: PageAccessContextValue = {
+    effectiveOrganizationId: publishedEffectiveOrganizationId,
+    requiredFeatures: match.route.requireFeatures ?? [],
+    ...(organizationAdjusted ? { adjusted: true } : {}),
+    ...(match.route.title ? { pageTitle: match.route.title } : {}),
+    ...(match.route.titleKey ? { pageTitleKey: match.route.titleKey } : {}),
+  }
 
   return (
-    <>
+    <CrudFormSectionLedgerProvider value={getCrudFormSectionManifest().ledger}>
       <ApplyBreadcrumb breadcrumb={match.route.breadcrumb} title={match.route.title} titleKey={match.route.titleKey} />
-      <div data-component-handle={pageHandle}>
-        <Component params={match.params} />
-      </div>
-    </>
+      <PageAccessProvider value={pageAccess}>
+        <div data-component-handle={pageHandle}>
+          <Component params={match.params} />
+        </div>
+      </PageAccessProvider>
+    </CrudFormSectionLedgerProvider>
   )
 }
 

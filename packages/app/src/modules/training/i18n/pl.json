@@ -578,6 +578,7 @@
   "training.plan.coverage": "{covered} z {sessions} konspektów",
   "training.plan.noSessions": "Brak terminów",
   "training.plan.noPlan": "Ten tydzień nie ma jeszcze planu.",
+  "training.plan.currentWeek": "Ten tydzień",
   "training.plan.saved": "Tydzień zapisany.",
   "training.plan.removed": "Tydzień usunięty.",
   "training.plan.remove.title": "Usunąć ten tydzień?",

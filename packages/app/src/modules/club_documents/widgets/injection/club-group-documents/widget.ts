@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<ClubGroupDocumentsContext, Record<string, un
     id: 'club_documents.injection.club-group-documents',
     title: 'Group: documents',
     description: 'The link to who in the group has confirmed the club documents.',
-    features: ['club_documents.status'],
     priority: 110,
     enabled: true,
   },
