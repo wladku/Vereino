@@ -48,3 +48,12 @@ check no longer hides them until a reload.
 - `yarn lessons:check`: valid (lesson `club-spot-widgets-hide-themselves-when-refused` updated).
 - `yarn verify`: all 28 steps passed.
 - `yarn guard`: no blocking findings.
+
+## Follow-up run: merge of `main` (2026-12-27)
+
+- Trigger: label `merge-train-conflict` after `main` advanced to `87fed0002` (Open Mercato 0.11.0, #1937).
+- Merged `origin/main` into the PR head (no rewrite, no force-push). Only conflict: the lesson
+  `club-spot-widgets-hide-themselves-when-refused.md`; kept main's new #1937 paragraph and this PR's #2015/#2037 paragraph.
+- `yarn generate` + `yarn typecheck`: clean. `yarn lessons:check`: valid. `yarn guard`: no blocking findings.
+- `yarn test:integration:vereino --filter TEST-VD10`: 1 passed (3.1m); `--filter TEST-FI04`: 2 passed (3.6m);
+  `--filter ISSUE-1774`: 1 passed (4.1m).
