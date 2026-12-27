@@ -39,7 +39,8 @@ test('TEST-SP11 a returned outline blocks neither the session nor attendance, an
 
     // --- The session starts: it reads as before and attendance is saved ---
     const sessionVersion = await startNow(request, club, session.id)
-    const read = await getOccurrence(request, coach, session.id)
+    // The session itself is unchanged (the coach's session page reads it through the attendance list below).
+    const read = await getOccurrence(request, club.adminToken, session.id)
     expect(read.status, JSON.stringify(read.body)).toBe(200)
     const list = await readAttendanceList(request, coach, session.id)
     expect(list.status, JSON.stringify(list.body)).toBe(200)

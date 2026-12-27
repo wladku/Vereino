@@ -56,8 +56,14 @@ and AF-4 are approved on #2021. The migration was generated offline and never ap
   type registry, which only a module's own `registerNotificationTypes` in `di.ts` fills there (lesson
   `notification-type-registry-in-worker-runtime`, which this run should have read first). Fixed in `training/di.ts`.
 - `yarn lint`: two errors in `commands/review.ts` (`consistent-type-imports`, `no-misused-spread` on the entity), fixed.
-- Integration runs after the fix: see the PR body (one id per run: TEST-SP09, SP10, SP11, SP12, SP13, SP15, TEST-O05,
-  ISSUE-1270, ISSUE-628).
+- `yarn glossary:check`: three Polish texts used the retired word "zajęcia" and one named the coach without vocabulary
+  variants; reworded ("termin", "autor").
+- `yarn test` (4325 passed), `yarn test:scripts`, the static `yarn verify` steps and `yarn guard` (no blocking
+  findings): pass.
+- Integration, one id per run, after the fix: TEST-SP09, SP10, SP12, SP13, SP15, TEST-O05, ISSUE-1270 and ISSUE-628
+  passed. TEST-SP11 first failed with `{"error":"Forbidden","requiredFeatures":["activities.view"]}`: the test read the
+  occurrence through the staff route as the coach; it now reads it as the administrator (the coach's own session read
+  is the attendance list it already checks) and passed.
 
 ## Open problems / next steps
 
