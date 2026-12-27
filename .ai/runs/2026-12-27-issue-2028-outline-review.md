@@ -84,3 +84,7 @@ and AF-4 are approved on #2021. The migration was generated offline and never ap
   `ReviewPage.tsx` and `yarn guard` (no blocking findings) pass. The local fallback font is narrower than CI's, so the
   local run is evidence that the layout works, not a reproduction of the CI overflow; the wrapping track removes the
   dependence on the font width.
+- CI run 52049012830 on 8ed0d095f: `integration (shard 2/12)` failed in `TEST-SP01` (from #2032, older than this PR):
+  the pack row's outline now carries `reviewStatus: "draft"` (an intended addition of phase 3, listed in the spec and
+  `BACKWARD_COMPATIBILITY.md`), and its `toEqual` did not expect it. The test now expects `reviewStatus: 'draft'` (no
+  seeded outline is submitted); `yarn test:integration:vereino --filter TEST-SP01` passed locally (1 passed).
