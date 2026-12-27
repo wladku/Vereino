@@ -9,6 +9,7 @@
 //   the last stdout line is the JSON result `{ preview: { status, body }, depart: { status, body }, calls }`: `calls`
 //   lists the probe contributor's calls in order (`preview`, `apply`, `afterCommit:<changes>`), each with the persons
 //   and last day it was given; an error body is reduced to its code, never a message or a stack.
+import '../app-boot-hooks.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asValue } from 'awilix'

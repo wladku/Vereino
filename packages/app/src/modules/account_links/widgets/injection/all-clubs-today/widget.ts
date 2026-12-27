@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'account_links.injection.all-clubs-today',
     title: 'Today: other clubs',
     description: 'What needs action in the other clubs linked to the own account.',
-    features: ['account_links.use'],
     priority: 95,
     enabled: true,
   },

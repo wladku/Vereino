@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'enrolment.injection.club-today',
     title: 'Today: applications',
     description: 'The new applications to the sections the user decides and how many are past the answer time.',
-    features: ['enrolment.applications.view'],
     priority: 95,
     enabled: true,
   },

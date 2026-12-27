@@ -8,7 +8,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { loadDictionary, resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import type { Locale } from '@open-mercato/shared/lib/i18n/config'
-import { ConsentEvent } from '../data/entities'
+import { PersonConsentEvent } from '../data/entities'
 import { emitPeopleEvent } from '../events'
 import { builtInWordingKey, type ConsentDecisionRole } from '../lib/image-consent'
 import type { ConsentKind } from '../lib/people-rules'
@@ -47,14 +47,14 @@ export async function recordConsentEvents(
   em: EntityManager,
   container: AwilixContainer,
   input: RecordConsentEventsInput,
-): Promise<ConsentEvent[]> {
+): Promise<PersonConsentEvent[]> {
   if (input.decisions.length === 0) return []
   const [texts, { locale, dict }] = await Promise.all([clubConsentTexts(container, input.scope), resolveTranslations()])
   const now = new Date()
   return input.decisions.map((decision) => {
     const own = texts[decision.kind]
     const staffWithdrawal = input.byRole === 'club_admin' && !decision.granted
-    const row = em.create(ConsentEvent, {
+    const row = em.create(PersonConsentEvent, {
       id: randomUUID(),
       ...input.scope,
       subjectPersonId: input.subjectPersonId,
@@ -96,7 +96,7 @@ export async function currentWordingHashes(
 /**
  * After the commit: `people.consent.image_withdrawn` for every image withdrawal among `events` (REQ-I09), ids only.
  */
-export async function emitImageWithdrawals(events: readonly ConsentEvent[]): Promise<void> {
+export async function emitImageWithdrawals(events: readonly PersonConsentEvent[]): Promise<void> {
   for (const event of events) {
     if (event.kind !== 'image' || event.granted) continue
     const scope = { tenantId: event.tenantId, organizationId: event.organizationId }

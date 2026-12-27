@@ -17,7 +17,14 @@ import { createLogger } from '@open-mercato/shared/lib/logger'
 import { clubAccent, type ClubAccent, type VocabularyId } from '@vereino/core'
 import { ClubSettings, Place, PlaceFile, Section, SectionMaterial } from '../data/entities'
 import { lookupClubByPublicSlug } from '../data/queries'
-import { effectiveLogo, nameInitial, type LogoSource } from '../lib/files'
+import {
+  CLUB_LOGO_FILE,
+  effectiveLogo,
+  nameInitial,
+  SECTION_LOGO_FILE,
+  SECTION_MATERIAL_FILE,
+  type LogoSource,
+} from '../lib/files'
 import { sectionVocabularyOf } from '../lib/vocabulary'
 import {
   clubContact,
@@ -314,9 +321,9 @@ export type ClubCorePublicSite = {
 }
 
 /** The attachment owners and assignments the logo and material commands write (`commands/logos.ts`, `materials.ts`). */
-const CLUB_LOGO = { entityId: 'club_core:club_settings', assignment: 'club_core:club_logo' }
-const SECTION_LOGO = { entityId: 'club_core:section', assignment: 'club_core:section_logo' }
-const MATERIAL = { entityId: 'club_core:section', assignment: 'club_core:section_material' }
+const CLUB_LOGO = CLUB_LOGO_FILE
+const SECTION_LOGO = SECTION_LOGO_FILE
+const MATERIAL = SECTION_MATERIAL_FILE
 
 /** The columns a public place read needs: never the encrypted contacts or the internal description. */
 const PUBLIC_PLACE_FIELDS = [

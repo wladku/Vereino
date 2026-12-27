@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'activities.injection.profile-calendar-feed',
     title: 'Member pages: calendar on your phone',
     description: 'The member’s own calendar subscription feed: turn on, add to a calendar, reissue and turn off.',
-    features: ['people.self'],
     priority: 95,
     enabled: true,
   },

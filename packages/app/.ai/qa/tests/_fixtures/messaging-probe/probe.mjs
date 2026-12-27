@@ -8,6 +8,7 @@
 // Usage (cwd = packages/app): node .ai/qa/tests/_fixtures/messaging-probe/probe.mjs '<json>'
 //   input: { tenantId, organizationId, steps: [{ op, ... }] } — the last stdout line is the JSON result.
 // It prints ids, statuses, codes and subjects only; never an address, a body or a secret.
+import '../app-boot-hooks.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'

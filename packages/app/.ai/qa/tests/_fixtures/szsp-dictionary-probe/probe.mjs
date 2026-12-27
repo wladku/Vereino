@@ -6,6 +6,7 @@
 // Usage (cwd = packages/app): node .ai/qa/tests/_fixtures/szsp-dictionary-probe/probe.mjs '<json>'
 //   input: { tenantId, organizationId, entries: [{ code, label, parentCode, billable, kind, topic, isActive, position }] }
 //   the last stdout line is the JSON result `{ inserted }`.
+import '../app-boot-hooks.mjs'
 import { randomUUID } from 'node:crypto'
 
 const input = JSON.parse(process.argv[2] ?? '{}')

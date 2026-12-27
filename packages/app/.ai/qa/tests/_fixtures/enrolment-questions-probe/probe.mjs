@@ -13,6 +13,7 @@
 //   The last stdout line is the JSON result `{ form, otherForm, submits, detail, daily, calls, store }`: `calls` lists
 //   the contributors' calls in order, each with its scope and (for `store`) whether it ran inside a transaction; an
 //   error body is reduced to its code and field names, never a message or a stack.
+import '../app-boot-hooks.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'

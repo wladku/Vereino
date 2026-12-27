@@ -1,11 +1,12 @@
 // The own login e-mail change of `PUT /api/foundation/profile/email` (S8.5, ENG-Q-12 answered 2026-11-26; #737): the
 // current password is checked, then `auth.users.update` runs with the auth context marked as confirmed for the new
 // e-mail (`markEmailChangeConfirmed`), the only way past the command interceptor `foundation.email-change-confirmation`.
-// Returns the JWT signed again with the new e-mail for the same session, as the platform's profile route does.
+// A new password given with it goes into the same command (Vereino's password check intercepts it there). Since Open
+// Mercato 0.11.0 `auth.users.update` ends every session of the user when the e-mail or the password changes, as the
+// platform's profile route does, so the user signs in again and no token is signed here (#1930).
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { User } from '@open-mercato/core/modules/auth/data/entities'
 import type { AuthService } from '@open-mercato/core/modules/auth/services/authService'
-import { signJwt } from '@open-mercato/shared/lib/auth/jwt'
 import type { AuthContext } from '@open-mercato/shared/lib/auth/server'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -15,10 +16,10 @@ import { foundationErrors } from '../api/errors'
 import { markEmailChangeConfirmed } from '../lib/email-change'
 import { updateAccount } from './accounts'
 
-export type OwnEmailChange = { email: string; currentPassword: string }
+export type OwnEmailChange = { email: string; currentPassword: string; password?: string }
 
-/** The outcome: the e-mail now stored and, when it changed, the new session JWT. Null when the user is gone. */
-export type OwnEmailChangeResult = { email: string; token: string | null } | null
+/** The outcome: the e-mail now stored and whether the account changed (its sessions then ended). Null when the user is gone. */
+export type OwnEmailChangeResult = { email: string; changed: boolean } | null
 
 export async function changeOwnEmail(
   request: Request,
@@ -34,7 +35,8 @@ export async function changeOwnEmail(
   if (!(await authService.verifyPassword(user, input.currentPassword))) {
     return await foundationErrors.throw('current_password_invalid')
   }
-  if (normalizeLoginEmail(input.email) === normalizeLoginEmail(user.email)) return { email: user.email, token: null }
+  const emailChanged = normalizeLoginEmail(input.email) !== normalizeLoginEmail(user.email)
+  if (!emailChanged && input.password === undefined) return { email: user.email, changed: false }
   const ctx: CommandRuntimeContext = {
     container,
     auth: markEmailChangeConfirmed(auth, input.email),
@@ -43,15 +45,9 @@ export async function changeOwnEmail(
     organizationIds: auth.orgId ? [auth.orgId] : null,
     request,
   }
-  await updateAccount(ctx, auth.sub, { email: input.email })
-  const roles = await authService.getUserRoles(user, scope.tenantId)
-  const token = signJwt({
-    sub: auth.sub,
-    sid: typeof auth.sid === 'string' ? auth.sid : undefined,
-    tenantId: scope.tenantId,
-    orgId: scope.organizationId,
-    email: input.email,
-    roles,
+  await updateAccount(ctx, auth.sub, {
+    ...(emailChanged ? { email: input.email } : {}),
+    ...(input.password !== undefined ? { password: input.password } : {}),
   })
-  return { email: input.email, token }
+  return { email: emailChanged ? input.email : user.email, changed: true }
 }

@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'payments.injection.club-coach-payments',
     title: "Today: my groups' payments",
     description: 'Children of my groups with charges to pay and the cash I hold.',
-    features: ['payments.groups.view'],
     priority: 80,
     enabled: true,
   },

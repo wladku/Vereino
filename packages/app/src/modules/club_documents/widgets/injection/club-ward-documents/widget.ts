@@ -7,7 +7,6 @@ const widget: InjectionWidgetModule<ClubWardDocumentsContext, Record<string, unk
     id: 'club_documents.injection.club-ward-documents',
     title: 'Member pages: a ward’s documents',
     description: 'The club documents of a ward: confirmed with a download, or awaiting confirmation.',
-    features: ['club_documents.confirm'],
     priority: 100,
     enabled: true,
   },

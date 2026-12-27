@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<ClubTodayLiftsContext, Record<string, unknow
     id: 'lifts.injection.club-today',
     title: 'Today: lifts',
     description: 'The next agreed lift and the lift decisions waiting for the user.',
-    features: ['lifts.use'],
     priority: 90,
     enabled: true,
   },

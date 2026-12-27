@@ -9,6 +9,7 @@
 //   input: { token, importId, lockToken, mode: 'stopped' | 'breaks' }
 //   the last stdout line is the JSON result `{ status, code, calls }`: `code` is the response's error code (null when
 //   it has none, never a message or a stack) and `calls` counts the swapped service's calls by method.
+import '../app-boot-hooks.mjs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { asFunction } from 'awilix'

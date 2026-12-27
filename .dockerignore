@@ -28,3 +28,6 @@ packages/app/.mercato/enterprise-ci-trust.json
 # The private package's checkout in `.github/workflows/enterprise-staging-image.yml` (#1520): it reaches the build only as
 # the named context `enterprise-source`, never through `COPY . .`.
 .enterprise-build
+
+# Agent tooling workspaces (0.11.0 scaffold): never needed by the image build
+.claude
