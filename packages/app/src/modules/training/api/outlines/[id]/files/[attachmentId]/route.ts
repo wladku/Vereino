@@ -37,7 +37,7 @@ export async function GET(request: Request, context: Params): Promise<Response> 
     const found = await readOutline(ctx.container, scope, await scopeContract.resolve(ctx), params.data.id)
     const ref = found ? findFile(readFiles(found.row.files), params.data.attachmentId) : null
     if (!ref) return notFound()
-    const file = await readOutlineImage(ctx.container, ctx.auth, ref)
+    const file = await readOutlineImage(ctx.container, scope, ref)
     if (!file) return notFound()
     // The same sandbox is set for this path in `next.config.ts`, which overrides a route's own header (DD-OA09).
     const headers: Record<string, string> = {

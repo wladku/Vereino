@@ -94,7 +94,10 @@ test('TEST-T08 a club event keeps one poster and up to 12 named funder logos, ch
       funderName: null,
       replacedId: null,
     })
-    expect(String(first.body?.url)).toMatch(/^\/api\/attachments\/image\//)
+    // The event's own content route (the platform attachment routes refuse Vereino's files since 0.11.0, #1930).
+    expect(String(first.body?.url)).toMatch(/^\/api\/activities\/club-events\/[^/]+\/files\/[^/]+\/content$/)
+    const posterBytes = await request.fetch(String(first.body?.url), { headers: { Authorization: `Bearer ${admin}` } })
+    expect(posterBytes.status()).toBe(200)
     const second = await upload(request, admin, path, png([200, 40, 40], 32), { kind: 'poster' })
     expect(second.status, JSON.stringify(second.body)).toBe(201)
     expect(second.body?.replacedId).toBe(first.body?.id)

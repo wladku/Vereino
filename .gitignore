@@ -156,3 +156,6 @@ packages/enterprise/
 
 # Android club origins are a private release input, never committed (DD-GP04, M-17, #1241)
 android/trusted-origins*
+# Public corporate roots are local operator configuration, never template source.
+/docker/certs/*
+!/docker/certs/README.md

@@ -7,6 +7,8 @@
 //
 // Usage (cwd = packages/app): node .ai/qa/tests/_fixtures/identity-probe/probe.mjs '<json>'
 //   input: { steps: [{ op, ... }] } — the last stdout line is the JSON result `{ failure, outputs }`.
+import '../app-boot-hooks.mjs'
+
 const input = JSON.parse(process.argv[2] ?? '{}')
 
 const { bootstrapFromAppRoot } = await import('@open-mercato/shared/lib/bootstrap/dynamicLoader')

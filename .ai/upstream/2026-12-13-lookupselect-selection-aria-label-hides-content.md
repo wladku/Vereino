@@ -1,6 +1,6 @@
 ---
 title: "fix(ui): name the LookupSelect selection button by its content, not \"Change\""
-status: filed
+status: fixed-upstream
 channel: pull-request
 upstream: "https://github.com/open-mercato/open-mercato/pull/12495"
 found: 2026-12-13
@@ -47,3 +47,7 @@ After a pick, `LookupSelect` shows the selection as a button whose visible text 
 ## Linked issues
 
 Follows #6527.
+
+## Upgrade check
+
+Released in Open Mercato 0.11.0 (landed through #12793): `LookupSelect.tsx:541-558` names the selection button by its content with an sr-only "Change". The Vereino repair `nameSelectionByContent` was removed in #1930.

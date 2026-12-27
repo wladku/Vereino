@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<Record<string, never>, Record<string, unknow
     id: 'account_links.injection.profile-accounts',
     title: 'Member profile: accounts in other clubs',
     description: 'The clubs linked to the own account: unlink one, or merge an account of another club.',
-    features: ['account_links.use'],
     priority: 90,
     enabled: true,
   },

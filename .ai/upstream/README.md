@@ -15,7 +15,7 @@ All of these were filed as `wladku` in open-mercato/open-mercato.
 | Upstream | Kind | Title | Filed |
 |---|---|---|---|
 | #10118 | issue (closed) | CrudForm field labels are not associated with their controls; select triggers have no accessible name | 2026-11-20 |
-| #10119 | issue (closed) | AppShell breadcrumb puts aria-label on a role-less current-page span | 2026-11-20 |
+| #10119 | issue (closed; fixed in 0.11.0, Vereino repair removed in #1930) | AppShell breadcrumb puts aria-label on a role-less current-page span | 2026-11-20 |
 | #10120 | issue | AppShell brand link and section back link have an aria-label that leaves out their visible text | 2026-11-20 |
 | #10121 | issue | DataTable error state has no retry action and invites raw server messages | 2026-11-20 |
 | #10122 | issue | The sign-in page's session probe answers 401 on every visit to /login | 2026-11-20 |

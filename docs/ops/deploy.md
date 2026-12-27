@@ -789,7 +789,8 @@ With `VEREINO_CLUB_DOMAIN` set (many clubs spec phase 3, DD-M02; #631), every cl
 - **What changes:** `/` on a club's address opens that club (its public page while published, else its sign-in page);
   its sign-in page signs in to that club only; `/p/<slug>` pages opened anywhere else move to the club's address, so
   printed links and QR codes keep working; links in Vereino e-mails point at the recipient's club address and the
-  sender's display name is "<club> via Vereino" in front of `NOTIFICATIONS_EMAIL_FROM`'s address. The bare domain and
+  sender's display name is "<club> via Vereino" in front of `NOTIFICATIONS_EMAIL_FROM`'s address (not shown since Open
+  Mercato 0.11.0 while the instance Resend key sends, [`email.md`](email.md) step 3; #1930, #1932). The bare domain and
   `APP_URL`'s host show a neutral landing page and the maintainers' sign-in; any other host answers 404. A session of
   one club opened on another club's address is sent back to its own club's address.
 - **Still on `APP_URL` (owner's decision of 2026-11-23 on #631, option (c)):** the platform's password reset (`/reset`

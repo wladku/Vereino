@@ -76,7 +76,9 @@ async function expectNeutralSignIn(page: Page) {
   await expect(page.locator('form[data-auth-ready="1"]')).toBeVisible()
   await expect(page.getByTestId('sign-in-club-loading')).toHaveCount(0)
   await expect(page.getByTestId('sign-in-club')).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: uiText('auth.login.brandName', { exact: true }) })).toBeVisible()
+  // Open Mercato 0.11.0: the brand is plain text in the page's top bar and the one heading is "Sign in".
+  await expect(page.getByRole('heading', { name: uiText('auth.signIn', { exact: true }) })).toBeVisible()
+  await expect(page.getByText(uiText('auth.login.brandName', { exact: true })).first()).toBeVisible()
 }
 
 test('TEST-N09 public header on every public page and the club on the sign-in page', async ({

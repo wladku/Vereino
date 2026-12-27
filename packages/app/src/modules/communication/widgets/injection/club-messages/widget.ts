@@ -10,7 +10,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'communication.injection.club-messages',
     title: 'Today: messages',
     description: 'The number of conversations with unread messages and the way to the inbox.',
-    features: ['communication.view'],
     priority: 90,
     enabled: true,
   },

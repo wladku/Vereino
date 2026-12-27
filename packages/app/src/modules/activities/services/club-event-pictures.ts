@@ -384,19 +384,6 @@ export async function clubEventPictureView(
   return (await clubEventPictureViews(container, scope, event)).find((picture) => picture.id === fileId) ?? null
 }
 
-/** A live picture of a live club event (the manager's content route), or null. */
-export function findLivePicture(
-  container: AwilixContainer,
-  scope: Scope,
-  clubEventId: string,
-  fileId: string,
-): Promise<ClubEventFile | null> {
-  return container
-    .resolve<EntityManager>('em')
-    .fork()
-    .findOne(ClubEventFile, { ...scope, id: fileId, clubEventId, kind: { $in: PICTURE_KINDS }, deletedAt: null })
-}
-
 /** The persons with an attendance row on a session of the event's parts (the picker lists them first). */
 export async function eventParticipantIds(
   container: AwilixContainer,

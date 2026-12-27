@@ -13,7 +13,7 @@ import { uiText } from '../_fixtures/ui-text'
 // message under it through `aria-describedby`) and focuses the first one; a filled field loses its mark at once, and
 // the general refusal above the submit bar stays away. No console errors; axe finds nothing blocking with the marks
 // shown. The same pass checks that the platform `CrudForm` (here "New external team" in the panel) shows its star, its
-// Polish field error and the focus on the field at 375 px, so the panel forms keep it as it is.
+// Polish field error and its own focus (the error banner since 0.11.0) at 375 px, so the panel forms keep it as it is.
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -80,7 +80,9 @@ test('ISSUE-1331 coach phone forms and the panel CrudForm: required marks, field
         .first()
         .click()
       await expect(nameField).toContainText(uiText('ui.forms.errors.required'))
-      await expect(nameField.locator('input')).toBeFocused()
+      // Open Mercato 0.11.0 moves the focus to the form's error banner after a refused save (`useRevealError`), not to
+      // the field (#1930).
+      await expect(adminPage.locator('[data-crud-form-error]')).toBeFocused()
     } finally {
       await adminContext.close()
     }

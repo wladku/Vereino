@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import type { AttachmentService } from '@open-mercato/core/modules/attachments'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { errorResponse } from '@/modules/foundation'
+import { errorResponse, readOwnedFile } from '@/modules/foundation'
 import { CLUB_CORE_PUBLIC_SITE } from '../di'
 import type { ClubCorePublicSite, PublicFileRef, PublicSiteResult } from '../services/public-site'
 import { clubCoreErrors } from './errors'
@@ -69,9 +69,9 @@ export function jsonResponse(body: unknown): Response {
 }
 
 /**
- * The bytes of a published file. The platform reads attachments only for a principal of their organization, so the
- * read names the organization the slug lookup found (never one from the request) and the exact owner, assignment and
- * private partition of the file; anything else answers the public 404.
+ * The bytes of a published file. The public site decided from its own records that the file is published; the read
+ * is pinned to the organization the slug lookup found (never one from the request) and the exact owner, assignment and
+ * private partition of the file (`readScopedForOwner`, #1930); anything else answers the public 404.
  */
 export async function fileResponse(
   container: Awaited<ReturnType<typeof createRequestContainer>>,
@@ -80,13 +80,11 @@ export async function fileResponse(
   if (!container.hasRegistration('attachmentService')) return notOkResponse({ status: 'not_found' })
   const service = container.resolve<AttachmentService>('attachmentService')
   try {
-    const file = await service.readScoped({
+    const file = await readOwnedFile(service, ref, {
       attachmentId: ref.attachmentId,
-      auth: { sub: 'club_core:public-page', tenantId: ref.tenantId, orgId: ref.organizationId, roles: [] },
       expectedOwner: ref.owner,
       expectedAssignment: ref.assignment,
       expectedPartitionCode: CLUB_CORE_PARTITION,
-      requirePrivatePartition: true,
     })
     return new Response(new Uint8Array(file.buffer), {
       headers: {

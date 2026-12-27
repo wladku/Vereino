@@ -11,7 +11,6 @@ const widget: InjectionWidgetModule<Record<string, unknown>, Record<string, unkn
     id: 'open_events.injection.club-today',
     title: 'Today: open event entries',
     description: 'The new and waiting entries of the club events the user organises.',
-    features: ['open_events.entries.manage'],
     priority: 90,
     enabled: true,
   },
