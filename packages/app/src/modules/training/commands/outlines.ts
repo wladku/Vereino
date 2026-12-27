@@ -670,7 +670,10 @@ const syncSessionsCommand: CommandHandler<Record<string, unknown>, SessionSyncRe
             row.deletedAt = now
             counts.removed += 1
           } else {
+            // Kept as its author's own outline, attached to nothing: no longer up for review (#2042). A submit also
+            // moves `updatedAt`, so even an unchanged copy that was submitted lands here.
             row.occurrenceId = null
+            resetReview(row)
             counts.detached += 1
           }
           row.updatedAt = now

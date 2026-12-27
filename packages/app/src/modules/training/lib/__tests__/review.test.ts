@@ -93,7 +93,8 @@ describe('sameInstant (#2028)', () => {
 })
 
 describe('reviewMove (#2028)', () => {
-  const submitted = { reviewStatus: 'submitted' as const, updatedAt: STORED }
+  const SESSION = '22222222-2222-4222-8222-222222222222'
+  const submitted = { occurrenceId: SESSION, reviewStatus: 'submitted' as const, updatedAt: STORED }
 
   it('answers outline_changed first when the outline moved since it was read', () => {
     expect(
@@ -109,11 +110,34 @@ describe('reviewMove (#2028)', () => {
 
   it('refuses an outline that is not submitted', () => {
     for (const reviewStatus of ['draft', 'approved', 'returned'] as const) {
-      expect(reviewMove({ reviewStatus, updatedAt: STORED }, { decision: 'approve', updatedAt: READ })).toEqual({
+      expect(
+        reviewMove(
+          { occurrenceId: SESSION, reviewStatus, updatedAt: STORED },
+          { decision: 'approve', updatedAt: READ },
+        ),
+      ).toEqual({
         kind: 'refuse',
         code: 'outline_not_submitted',
       })
     }
+  })
+
+  it('refuses an outline attached to neither a session nor a recurring activity (#2042)', () => {
+    for (const detached of [
+      { reviewStatus: 'submitted' as const, updatedAt: STORED },
+      { occurrenceId: null, activityId: null, reviewStatus: 'submitted' as const, updatedAt: STORED },
+    ]) {
+      expect(reviewMove(detached, { decision: 'approve', updatedAt: READ })).toEqual({
+        kind: 'refuse',
+        code: 'outline_not_attached',
+      })
+    }
+    expect(
+      reviewMove(
+        { activityId: SESSION, reviewStatus: 'submitted', updatedAt: STORED },
+        { decision: 'approve', updatedAt: READ },
+      ).kind,
+    ).toBe('move')
   })
 
   it('approves with an optional note', () => {

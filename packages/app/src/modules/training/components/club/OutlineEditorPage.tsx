@@ -384,10 +384,13 @@ function Editor({
   outline,
   target,
   prefill,
+  onDirtyChange,
 }: {
   outline: Outline | null
   target: OutlineTarget
   prefill?: OutlinePrefill
+  /** Told whether the form holds unsaved changes (the review panel submits only the saved version; #2042). */
+  onDirtyChange?: (dirty: boolean) => void
 }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
@@ -403,6 +406,11 @@ function Editor({
   const [announcement, setAnnouncement] = React.useState('')
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const dirty = JSON.stringify(form) !== JSON.stringify(initial)
+  React.useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+  // A remount (new version) or a lock starts clean: an unmounted editor holds no unsaved changes.
+  React.useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
   const library = useExerciseLibrary({
     outline: outline
       ? {
@@ -794,6 +802,7 @@ function SessionLine({ outline }: { outline: Outline }) {
 function ExistingOutline({ id }: { id: string }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const query = useOutline(id)
+  const [dirty, setDirty] = React.useState(false)
   if (!query.data && query.isFetching) return <MemberSkeleton shape="fields" label={t('training.editor.loading')} />
   if (!query.data) {
     return (
@@ -841,9 +850,9 @@ function ExistingOutline({ id }: { id: string }) {
           </div>
         </>
       ) : (
-        <Editor key={outline.updatedAt} outline={outline} target={{}} />
+        <Editor key={outline.updatedAt} outline={outline} target={{}} onDirtyChange={setDirty} />
       )}
-      <OutlineReviewPanel outline={outline} />
+      <OutlineReviewPanel outline={outline} dirty={!outline.locked && dirty} />
       <PublishPanel outline={outline} />
     </>
   )

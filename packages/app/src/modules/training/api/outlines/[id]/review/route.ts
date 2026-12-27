@@ -56,7 +56,7 @@ export const openApi: OpenApiRouteDoc = {
     POST: {
       summary: 'Approve a submitted outline or return it with a note',
       description:
-        'For a coordinator of the outline’s section and the club administrator. Only a submitted outline unchanged since the reviewer read it. The status is informational and never blocks a session, attendance or the 72-hour lock.',
+        'For a coordinator of the outline’s section and the club administrator. Only a submitted outline, attached to a session or a recurring activity, unchanged since the reviewer read it. The status is informational and never blocks a session, attendance or the 72-hour lock.',
       requestBody: { contentType: 'application/json', schema: bodySchema },
       responses: [{ status: 200, description: 'The outline’s review status', schema: reviewResponseSchema }],
       errors: [
@@ -68,7 +68,11 @@ export const openApi: OpenApiRouteDoc = {
           description: '`outline_not_in_scope`: unknown outline or outside the caller’s grants',
           schema: errorSchema,
         },
-        { status: 409, description: '`outline_changed`, `outline_not_submitted`', schema: errorSchema },
+        {
+          status: 409,
+          description: '`outline_changed`, `outline_not_attached`, `outline_not_submitted`',
+          schema: errorSchema,
+        },
         { status: 422, description: '`note_required`, `note_too_long`', schema: errorSchema },
       ],
     },
