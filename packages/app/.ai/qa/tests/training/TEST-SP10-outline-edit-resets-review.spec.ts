@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { undoByToken } from '@open-mercato/core/helpers/integration/undoHarness'
 import { call, createClub } from '../_fixtures/club'
 import { attachOutlineFile } from '../_fixtures/outline-files'
+import { actionLogEntries } from '../_fixtures/people'
 import { png } from '../_fixtures/publication'
 import {
   OPTIMISTIC_LOCK,
@@ -16,7 +18,7 @@ import {
 // history until the next review. The coach's outline is approved with a note; changing its goal makes it a draft with
 // the note still shown. A save that changes nothing keeps the status. Each other content path resets it too: an image
 // on an exercise, a file of the whole outline and their removal; a submitted outline edited before the review is a
-// draft again.
+// draft again; the undo of an edit made before an approval puts the old content back and makes it a draft too.
 test.describe.configure({ timeout: 300_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -57,6 +59,22 @@ test('TEST-SP10 a content change sets an approved or submitted outline back to d
     await submitted(request, coach, outlineId)
     await editOutline(request, coach, outlineId, { topic: 'Rondo 5×2 – nowa wersja' })
     expect((await readOutline(request, coach, outlineId)).review.status).toBe('draft')
+
+    // --- The undo of an edit: the approval never covers the restored content ---
+    // Only the administrator's platform role holds `audit_logs.undo_self` in a test club (`createClub`).
+    const admin = club.adminToken
+    const edited = await editOutline(request, admin, outlineId, { goal: 'Prowadzenie piłki slalomem' })
+    expect(edited.status).toBe(200)
+    await approve()
+    const editLog = (await actionLogEntries(request, admin, outlineId)).find(
+      (item) => item.commandId === 'training.outlines.update',
+    )
+    expect(editLog?.undoToken, 'undo token of the edit').toBeTruthy()
+    const undone = await undoByToken(request, admin, String(editLog?.undoToken))
+    expect(undone.status(), await undone.text()).toBe(200)
+    const restored = await readOutline(request, coach, outlineId)
+    expect(restored.goal).toBe('Odbiór piłki w pojedynku')
+    expect(restored.review.status).toBe('draft')
 
     // --- An image on an exercise and its removal ---
     await approve()

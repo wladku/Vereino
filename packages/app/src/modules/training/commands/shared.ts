@@ -231,8 +231,15 @@ export function outlineSnapshot(row: Outline): OutlineSnapshot {
   }
 }
 
+/**
+ * Puts an outline back as `before` (the undo of a command). When that changes its content, the review status goes back
+ * to `draft` like any other content change (design choice 2; #2028): an approval never covers a version the reviewer
+ * did not see.
+ */
 export function restoreOutline(row: Outline, before: OutlineSnapshot): void {
-  Object.assign(row, outlineContent(before))
+  const restored = outlineContent(before)
+  if (JSON.stringify(contentOf(row)) !== JSON.stringify(restored)) resetReview(row)
+  Object.assign(row, restored)
   row.sectionId = before.sectionId
   row.groupId = before.groupId
   row.activityId = before.activityId
