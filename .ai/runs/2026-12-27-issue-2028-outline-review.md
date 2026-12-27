@@ -68,3 +68,19 @@ and AF-4 are approved on #2021. The migration was generated offline and never ap
 ## Open problems / next steps
 
 - None known for this phase; the epic #2025 is complete with this PR.
+
+## Follow-up run: red `integration (shard 11/12)` on PR #2038 (2026-12-27)
+
+- Trigger: cezar `vereino-pr` run (om-auto-fix-pr) for the failing required check on run 52043501227 (head 7149597).
+- Worked on a detached HEAD at `origin/feat/issue-2028-outline-review-by-coordinator`; `main` was already contained.
+- Failure (both attempts): `TEST-SP09` at its 320 px check — `page wider than 320 px by 50 px:
+  button[data-testid="training-review-status-returned"][data-slot="segmented-control-item"] right=370 "Zwrócony"`.
+  The three Polish status labels ("Przekazany", "Zatwierdzony", "Zwrócony") with `px-4` do not fit one row of a 320 px
+  phone on the CI runner's font (DejaVu Sans, lesson `button-label-nowrap-overflows-on-ci-fonts`).
+- Fix: in `ReviewPage.tsx` the status track is full width and `flex-wrap` below `sm` (items `flex-auto px-3`), so a row
+  that does not fit wraps and each row fills the track; from `sm` up it keeps the inline `w-fit` row with `px-4`. The fix
+  does not depend on the font, so it holds whatever the fallback width is.
+- Checks: `yarn test:integration:vereino --filter TEST-SP09` passed (1 passed, 3.3 min); `yarn typecheck`, eslint on
+  `ReviewPage.tsx` and `yarn guard` (no blocking findings) pass. The local fallback font is narrower than CI's, so the
+  local run is evidence that the layout works, not a reproduction of the CI overflow; the wrapping track removes the
+  dependence on the font width.

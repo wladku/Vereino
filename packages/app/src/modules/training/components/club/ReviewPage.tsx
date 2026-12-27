@@ -213,14 +213,15 @@ function Review() {
           if (next) setStatus(next)
         }}
         aria-label={t('training.review.statusFilter')}
-        className="h-auto max-w-full"
+        // #2038: the Polish labels do not fit one row of a 320 px phone; the track wraps there and each row fills it.
+        className="flex h-auto w-full max-w-full flex-wrap sm:inline-flex sm:w-fit"
         data-testid="training-review-statuses"
       >
         {REVIEW_LIST_STATUSES.map((entry) => (
           <SegmentedControlItem
             key={entry}
             value={entry}
-            className="h-11 px-4"
+            className="h-11 flex-auto px-3 sm:flex-none sm:px-4"
             data-testid={`training-review-status-${entry}`}
           >
             {t(`training.review.status.${entry}`)}
