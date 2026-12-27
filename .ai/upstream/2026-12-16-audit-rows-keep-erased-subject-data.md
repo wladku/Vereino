@@ -24,3 +24,7 @@ Nothing to file: #12304 covers it. Keep this record until Vereino installs the r
 ## Upgrade check
 
 Released in Open Mercato 0.11.0: `ActionLogService.stripForResources(scope, refs)` (`audit_logs/services/actionLogService.ts:1553`). Adopting it in the person erasure is #1664 (#1930).
+
+## Adopted
+
+2026-12-27 (#1664): `people.persons.anonymize` calls `stripForResources` for the person after its commit, and the shell-only `people audit-strip --anonymized [--apply]` covers the people anonymised before. The strip has no way to keep one row, so it also nulls the context of the subject's own erasure entry when run after it; Vereino skips people whose erasure already stripped their rows. Nothing to file.
