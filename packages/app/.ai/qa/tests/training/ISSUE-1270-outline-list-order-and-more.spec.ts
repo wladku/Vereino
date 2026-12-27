@@ -10,7 +10,9 @@ import { uiText } from '../_fixtures/ui-text'
 // five sessions each); a series outline on each gives ten session copies whose `updated_at` is shared per series, so
 // the old last-change order grouped them by series in an arbitrary order. `sortField=sessionDate` lists the ten copies
 // in date order on every page and on every load, then the outlines attached to no session. With 41 own outlines the
-// "All" view holds more than one page (50): the phone list shows the count and "Show more" loads the rest.
+// "All" view holds more than one page (50): the phone list shows the count and "Show more" loads the rest. Season plan
+// and inspection pack spec phase 3 (*Outline list* → "Filter by returned"; #2028): three copies returned by the
+// coordinator are all the list shows filtered by "Returned", still in session-date order, each with its status.
 test.describe.configure({ timeout: 300_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -98,6 +100,29 @@ test('ISSUE-1270 the outline list orders sessions by date and reaches every page
     const byChange = (await list(request, coach, 'sortField=updatedAt&sortDir=desc&pageSize=100')).items ?? []
     expect((await list(request, coach, 'sortField=updatedAt&sortDir=desc&pageSize=100')).items).toEqual(byChange)
 
+    // --- Filter by returned (#2028): the coordinator returns three copies; the filter keeps the session-date order ---
+    const toReturn = [pages[1], pages[4], pages[7]]
+    for (const item of toReturn) {
+      const sent = await call<{ updatedAt?: string }>(
+        request,
+        'POST',
+        `/api/training/outlines/${item.id}/submit`,
+        coach,
+        {
+          data: {},
+        },
+      )
+      expect(sent.status, JSON.stringify(sent.body)).toBe(200)
+      const back = await call(request, 'POST', `/api/training/outlines/${item.id}/review`, coordinator, {
+        data: { decision: 'return', note: 'Dodaj część końcową', updatedAt: sent.body?.updatedAt },
+      })
+      expect(back.status, JSON.stringify(back.body)).toBe(200)
+    }
+    const returnedIds = toReturn.map((item) => item.id)
+    const filtered = await list(request, coach, 'reviewStatus=returned&sortField=sessionDate&pageSize=100')
+    expect(filtered.items?.map((item) => item.id)).toEqual(returnedIds)
+    expect(filtered.total).toBe(3)
+
     // --- The phone: "Sessions" starts with the next session; "All" shows 50, then "Show more" loads the rest ---
     page.setDefaultTimeout(30_000)
     await page.setViewportSize({ width: 375, height: 812 })
@@ -119,6 +144,18 @@ test('ISSUE-1270 the outline list orders sessions by date and reaches every page
     await expect(cards.first()).toHaveAttribute('href', `/club/training/outlines/${pages[0].id}`)
     await expect(cards.last()).toHaveAttribute('href', `/club/training/outlines/${pages[9].id}`)
     await expect(page.getByTestId('training-outlines-more')).toHaveCount(0)
+    // "Returned" keeps only the returned copies, in session-date order, each tagged.
+    await page.getByTestId('training-outlines-review-status').selectOption('returned')
+    await expect(cards).toHaveCount(3)
+    for (const [index, id] of returnedIds.entries()) {
+      await expect(cards.nth(index)).toHaveAttribute('href', `/club/training/outlines/${id}`)
+      await expect(cards.nth(index).getByTestId('training-review-status')).toHaveAttribute(
+        'data-review-status',
+        'returned',
+      )
+    }
+    await page.getByTestId('training-outlines-review-status').selectOption('')
+    await expect(cards).toHaveCount(10)
 
     await page.getByTestId('training-view-all').click()
     await expect(cards).toHaveCount(50)

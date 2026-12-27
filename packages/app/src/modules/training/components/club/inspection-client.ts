@@ -5,6 +5,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { OWN_FORBIDDEN_HEADERS } from '@vereino/ui'
+import type { OutlineReviewStatus } from '../../lib/review'
 import type { PrintableOutline } from './OutlinePrintPage'
 
 export const INSPECTION_HREF = '/club/training/inspection'
@@ -33,7 +34,8 @@ export type InspectionSession = {
 
 export type InspectionRow = {
   session: InspectionSession
-  outline: { id: string; topic: string; source: 'session' | 'series' } | null
+  /** `reviewStatus`: the coordinator's review, the card's badge (#2028). */
+  outline: { id: string; topic: string; source: 'session' | 'series'; reviewStatus?: OutlineReviewStatus } | null
 }
 
 export type InspectionSheet = PrintableOutline & { source: 'session' | 'series'; session: InspectionSession }

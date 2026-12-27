@@ -11,6 +11,7 @@ import { Outline, OutlineAuthor } from '../data/entities'
 import { outlineIdsWithPart } from '../data/queries'
 import { LIBRARY_TERMS_VERSION, readLevel, readOrigin, type CreditOrigin, type LibraryLevel } from '../lib/library'
 import { outlineFileViews, readFiles, type OutlineFileView } from '../lib/files'
+import { readReviewStatus, type OutlineReviewStatus } from '../lib/review'
 import { TRAINING_LIBRARY, type TrainingLibrary } from './library'
 import {
   isOutlineLocked,
@@ -73,8 +74,20 @@ export type OutlineView = {
   publication: { entryId: string; visibility: string } | null
   /** The first author a copy from the library keeps the credit of, or null for an outline written in the club. */
   origin: CreditOrigin | null
+  /**
+   * The coordinator's review (season plan and inspection pack spec phase 3; #2028): the status and the last review
+   * (who, when, the note), which stays visible as history after a content change set the status back to `draft`.
+   */
+  review: OutlineReviewView
   createdAt: string
   updatedAt: string
+}
+
+export type OutlineReviewView = {
+  status: OutlineReviewStatus
+  note: string | null
+  reviewedAt: string | null
+  reviewerName: string | null
 }
 
 /** What the outline page needs to offer sharing (B-O1, BR-O4): the club's level and the caller's accepted terms. */
@@ -119,6 +132,7 @@ export async function outlineViews(
   )
   const personIds = [
     ...rows.map((row) => row.authorPersonId),
+    ...rows.flatMap((row) => (row.reviewedByPersonId ? [row.reviewedByPersonId] : [])),
     ...[...sessions.values()].flatMap((fact) => (fact.coachPersonId ? [fact.coachPersonId] : [])),
   ]
   const [groups, persons] = await Promise.all([
@@ -156,6 +170,12 @@ export async function outlineViews(
         ? { entryId: row.publishedEntryId, visibility: row.publishedVisibility ?? 'clubs' }
         : null,
       origin: readOrigin(row.originCredit),
+      review: {
+        status: readReviewStatus(row.reviewStatus),
+        note: row.reviewNote ?? null,
+        reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+        reviewerName: row.reviewedByPersonId ? fullName(persons.get(row.reviewedByPersonId)) : null,
+      },
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }

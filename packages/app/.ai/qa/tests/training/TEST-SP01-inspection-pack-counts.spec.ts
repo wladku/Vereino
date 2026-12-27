@@ -39,8 +39,19 @@ test('TEST-SP01 the inspection pack counts own, series and missing outlines and 
       [seeded.extra.id, null],
     ])
     expect(pack.rows[0]?.outline?.id).toBe(seeded.firstCopyId)
-    expect(pack.rows[1]?.outline).toEqual({ id: seeded.seriesOutlineId, topic: seeded.seriesTopic, source: 'series' })
-    expect(pack.rows[2]?.outline).toEqual({ id: seeded.lastCopy.id, topic: seeded.lastCopy.topic, source: 'session' })
+    // Every row carries the outline's review status (#2028); no seeded outline was submitted.
+    expect(pack.rows[1]?.outline).toEqual({
+      id: seeded.seriesOutlineId,
+      topic: seeded.seriesTopic,
+      source: 'series',
+      reviewStatus: 'draft',
+    })
+    expect(pack.rows[2]?.outline).toEqual({
+      id: seeded.lastCopy.id,
+      topic: seeded.lastCopy.topic,
+      source: 'session',
+      reviewStatus: 'draft',
+    })
     expect(pack.cancelled.map((session) => [session.id, session.status])).toEqual([[s3.id, 'cancelled']])
     // No created or edited times anywhere in the pack (gate answer Q6), and no print sheets unless asked for.
     for (const key of ['"createdAt"', '"updatedAt"']) expect(JSON.stringify(pack)).not.toContain(key)

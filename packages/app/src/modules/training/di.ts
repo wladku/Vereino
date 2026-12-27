@@ -1,10 +1,14 @@
 import { asFunction } from 'awilix'
+import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import {
   registerClubDataContributor,
   registerClubDeleteBeyondTenant,
+  registerEmailTemplate,
   registerPilotSeedContributor,
 } from '@/modules/foundation'
+import { outlineReturnedTemplate } from './emails/templates'
+import notificationTypes from './notifications'
 import { TRAINING_CLUB_TABLES } from './lib/club-tables'
 import { TRAINING_DATA_EXPORT_CONTRIBUTOR, createDataExportContribution } from './services/data-export-contribution'
 import { TRAINING_DEPARTURE_CONTRIBUTOR, createDepartureContribution } from './services/departure-contribution'
@@ -29,6 +33,10 @@ export function register(container: AppContainer) {
   registerClubDataContributor(container, 'training', TRAINING_CLUB_TABLES)
   // `club_core.pilotSeed.training` (pilot club seed spec PL-D04, #968): the two outlines and the series copies.
   registerPilotSeedContributor(container, trainingPilotSeedContributor)
+  // The returned-outline notice (season plan and inspection pack spec phase 3, AF-4; #2028), delivered in-app only.
+  // The worker resolves the in-app type from the registry, which only the module's own registration fills there.
+  registerNotificationTypes(notificationTypes)
+  registerEmailTemplate(container, outlineReturnedTemplate)
   container.register({
     [TRAINING_OUTLINE_TOPICS]: asFunction(() => createOutlineTopics(container)).scoped(),
     [TRAINING_OUTLINE_PRESENCE]: asFunction(() => createOutlinePresence(container)).scoped(),
