@@ -13,7 +13,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import {
   CAPACITY_MAX,
@@ -54,7 +54,7 @@ function Templates() {
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_COORDINATE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_COORDINATE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],

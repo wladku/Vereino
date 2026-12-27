@@ -69,9 +69,22 @@ test('TEST-FI04 the coordinator imports fixtures on the phone with the keyboard;
     }
 
     // --- The team record's link opens the page with the team chosen ---
+    // #2037: a failed `activities.manage` check is retried, so the link still appears without a reload.
+    let dropped = 0
+    await page.route('**/api/auth/feature-check', async (route) => {
+      const body = route.request().postData() ?? ''
+      if (dropped === 0 && body.includes('"activities.manage"') && !body.includes(',')) {
+        dropped += 1
+        await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' })
+        return
+      }
+      await route.fallback()
+    })
     await page.goto(`/backend/groups/groups/${seniors}`)
     const link = page.getByTestId('group-import-fixtures-link')
     await expect(link).toBeVisible()
+    expect(dropped).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
     await link.focus()
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(new RegExp(`/club/fixtures\\?groupId=${seniors}`))

@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, StatusTag } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, MemberSkeleton, StatusTag } from '@vereino/ui'
 import {
   DUTIES_COORDINATE_FEATURE,
   DUTIES_FAIRNESS_QUERY_KEY,
@@ -48,7 +48,7 @@ function Fairness() {
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_COORDINATE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_COORDINATE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],
