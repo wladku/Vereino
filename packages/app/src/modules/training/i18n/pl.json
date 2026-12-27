@@ -664,6 +664,7 @@
   "training.review.unattached": "Przypisz konspekt do terminu lub cyklu, aby przekazać go do oceny.",
   "training.review.submit": "Przekaż do oceny",
   "training.review.savedVersion": "Przekazywana jest zapisana wersja. Najpierw zapisz zmiany.",
+  "training.review.unsaved": "Najpierw zapisz zmiany: przekazywana jest zapisana wersja.",
   "training.review.submitted": "Przekazano do oceny.",
   "training.review.submitError": "Nie udało się przekazać konspektu.",
   "training.review.listTitle": "Konspekty do oceny",

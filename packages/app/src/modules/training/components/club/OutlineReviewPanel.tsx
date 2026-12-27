@@ -2,7 +2,9 @@
 // The review of one outline on its page (season plan and inspection pack spec phase 3, *Outline review*, *UI/UX* →
 // *Review*; #2028): the status, the last review (who, when, the note — kept as history after an edit set the status
 // back to draft) and "Submit for review" for an outline of a session or a recurring activity that is a draft or was
-// returned. The saved version is what is submitted. Informational only: nothing here blocks the session.
+// returned. The saved version is what is submitted: the button waits while the editor holds unsaved changes, since the
+// submit reloads the outline and the editor starts again from the saved state (#2042). Informational only: nothing here
+// blocks the session.
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -12,7 +14,7 @@ import { OUTLINE_QUERY_KEY, OUTLINES_QUERY_KEY, errorText, type Outline } from '
 import { ReviewStatusTag } from './ReviewStatusTag'
 import { submitOutline } from './review-client'
 
-export function OutlineReviewPanel({ outline }: { outline: Outline }) {
+export function OutlineReviewPanel({ outline, dirty = false }: { outline: Outline; dirty?: boolean }) {
   const t = useT()
   const locale = useLocale()
   const id = React.useId()
@@ -72,14 +74,21 @@ export function OutlineReviewPanel({ outline }: { outline: Outline }) {
           <Button
             type="button"
             className="min-h-11 w-full sm:w-auto"
-            disabled={busy}
+            disabled={busy || dirty}
             aria-busy={busy}
+            aria-describedby={`${id}-hint`}
             onClick={submit}
             data-testid="training-review-submit"
           >
             {t('training.review.submit')}
           </Button>
-          <p className="text-muted-foreground text-xs">{t('training.review.savedVersion')}</p>
+          <p
+            id={`${id}-hint`}
+            className="text-muted-foreground text-xs"
+            data-testid={dirty ? 'training-review-unsaved' : undefined}
+          >
+            {t(dirty ? 'training.review.unsaved' : 'training.review.savedVersion')}
+          </p>
         </div>
       ) : null}
     </section>

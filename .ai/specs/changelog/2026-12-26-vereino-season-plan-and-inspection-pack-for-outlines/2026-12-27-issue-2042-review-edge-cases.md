@@ -1,0 +1,1 @@
+| 2026-12-27 | #2042: scenario *Outline detached from a removed session* under *Outline review* (the sync sets a detached outline back to `draft`, the review list shows only attached outlines, a review of a detached one answers 409 `outline_not_attached`); edge case "Submit for review" disabled while the editor has unsaved changes |

@@ -79,15 +79,22 @@ export function sameInstant(read: string, stored: Date): boolean {
 
 /**
  * Reviewing: 409 `outline_changed` when the outline moved since the reviewer read it (a content change has reset it to
- * `draft` then), 409 `outline_not_submitted` unless it waits for a review, 422 `note_too_long` for a note over 1000
+ * `draft` then), 409 `outline_not_attached` for an outline attached to neither a session nor a recurring activity (one
+ * detached from its removed session, #2042), 409 `outline_not_submitted` unless it waits for a review, 422 `note_too_long` for a note over 1000
  * characters, 422 `note_required` for a return without a note; else `approved` (with an optional note) or `returned`
  * with its note.
  */
 export function reviewMove(
-  outline: { reviewStatus: OutlineReviewStatus; updatedAt: Date },
+  outline: {
+    occurrenceId?: string | null
+    activityId?: string | null
+    reviewStatus: OutlineReviewStatus
+    updatedAt: Date
+  },
   input: Pick<OutlineReviewInput, 'decision' | 'note' | 'updatedAt'>,
 ): ReviewMove {
   if (!sameInstant(input.updatedAt, outline.updatedAt)) return { kind: 'refuse', code: 'outline_changed' }
+  if (!outline.occurrenceId && !outline.activityId) return { kind: 'refuse', code: 'outline_not_attached' }
   if (outline.reviewStatus !== 'submitted') return { kind: 'refuse', code: 'outline_not_submitted' }
   const note = cleanNote(input.note)
   if (note && note.length > REVIEW_NOTE_MAX) return { kind: 'refuse', code: 'note_too_long' }

@@ -8,7 +8,8 @@
 // lists the session outlines from today on first (the next one first), then the past ones (the most recent first), then
 // the others (the last changed first); every order ends with the id, so two loads agree (#1270). `reviewStatus` keeps
 // the outlines of one review status, in the same order; `view=review` is the coordinator's review list: the submitted,
-// approved and returned outlines the caller may review (season plan and inspection pack spec phase 3; #2028).
+// approved and returned outlines the caller may review, attached to a session or a recurring activity (season plan and
+// inspection pack spec phase 3; #2028, #2042).
 import { z } from 'zod'
 import { escapeLikePattern } from '@open-mercato/shared/lib/db/escapeLikePattern'
 import { makeCrudRoute, type CrudCtx } from '@open-mercato/shared/lib/crud/factory'
@@ -73,6 +74,9 @@ async function outlineListFilters(query: OutlineListQuery, ctx: CrudCtx): Promis
     business.push({ occurrence_id: { $ne: null } })
   } else if (query.view === 'series') {
     business.push({ activity_id: { $ne: null } })
+  } else if (query.view === 'review') {
+    // Only what may still be reviewed: an outline detached from its session is not (#2042).
+    business.push({ $or: [{ occurrence_id: { $ne: null } }, { activity_id: { $ne: null } }] } as Where)
   }
   if (query.occurrenceId) business.push({ occurrence_id: query.occurrenceId })
   if (query.activityId) business.push({ activity_id: query.activityId })
