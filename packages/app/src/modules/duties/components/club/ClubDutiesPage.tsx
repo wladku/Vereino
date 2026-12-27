@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton, StatusTag, formatDayHeading, formatTimeRange } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, MemberSkeleton, StatusTag, formatDayHeading, formatTimeRange } from '@vereino/ui'
 import {
   DUTIES_COORDINATE_FEATURE,
   DUTIES_FAIRNESS_HREF,
@@ -71,17 +71,17 @@ function Duties({ timeZone }: { timeZone: string }) {
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_USE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_USE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const coordinates = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_COORDINATE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_COORDINATE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const manages = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_MANAGE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_MANAGE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],

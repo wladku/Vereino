@@ -105,6 +105,21 @@ test('ISSUE-1774 order campaigns widget: "Cash with coaches: X — settle" for t
       await widget.screenshot({ path: testInfo.outputPath(`b01-cash-line-1280-${locale}.png`) })
     }
 
+    // #2037: a dropped `payments.cash.settle` check is retried, so the line still appears without a reload.
+    let dropped = 0
+    await page.route('**/api/auth/feature-check', async (route) => {
+      if (dropped === 0 && (route.request().postData() ?? '').includes('payments.cash.settle')) {
+        dropped += 1
+        await route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"unavailable"}' })
+        return
+      }
+      await route.fallback()
+    })
+    await page.goto('/backend')
+    await expect(widget.getByTestId('payments-widget-orderCampaigns-cash-total')).toHaveText('335 zł')
+    expect(dropped).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
+
     // 375 px: the line wraps inside the widget.
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/backend')

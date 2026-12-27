@@ -7,7 +7,7 @@
 // toast (lesson `query-error-with-403-status-raises-platform-toast`). Every write answers `{ ok, status, code, message }`
 // so the caller shows the coded refusal next to the slot or the field it concerns.
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { OWN_FORBIDDEN_HEADERS, grantsFeature, nullWhenForbidden } from '@vereino/ui'
+import { OWN_FORBIDDEN_HEADERS, grantedFromFeatureCheck, grantsFeature, nullWhenForbidden } from '@vereino/ui'
 import type { SlotAudience } from '../lib/rules'
 import type { TemplateItem } from '../lib/templates'
 
@@ -132,15 +132,17 @@ async function readOrNull<T>(path: string): Promise<T | null> {
   }
 }
 
-/** Whether the caller holds `feature`; a refused or failed check grants nothing. Runs before any duties read. */
+/**
+ * Whether the caller holds `feature`; a refused check grants nothing. Runs before any duties read. A failed check (5xx,
+ * no answer) throws, so the query retries it (`FEATURE_CHECK_RETRIES`) instead of hiding the tile for good (#2037).
+ */
 export async function holdsFeature(feature: string): Promise<boolean> {
   const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...OWN_FORBIDDEN_HEADERS },
     body: JSON.stringify({ features: [feature] }),
   })
-  const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
-  return grantsFeature(granted, feature)
+  return grantsFeature(grantedFromFeatureCheck(check), feature)
 }
 
 /** The club switch (`GET /api/duties/status`, never 404 for a holder of `duties.use`); false when it cannot be read. */
