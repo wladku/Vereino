@@ -12,7 +12,7 @@ const mockSend = jest.fn<(payload: { from?: string }) => Promise<unknown>>()
 jest.mock('resend', () => ({ Resend: jest.fn().mockImplementation(() => ({ emails: { send: mockSend } })) }))
 
 const OPERATOR_KEY = 're_operator_key'
-const OPERATOR_ADDRESS = 'noreply@mail.vereino.org'
+const OPERATOR_ADDRESS = 'noreply@mail.example.org'
 
 async function sentFrom(input: { from?: string; apiKey?: string; fromAddress?: string }) {
   mockSend.mockClear()
@@ -60,8 +60,8 @@ describe('Resend adapter: operator sender keeps a display name (#1932)', () => {
   })
 
   it('fails without sending when the operator address is invalid', async () => {
-    process.env.NOTIFICATIONS_EMAIL_FROM = 'Vereino <noreply-at-mail.vereino.org>'
-    const sent = await sentFrom({ from: '"Club" <noreply@mail.vereino.org>' })
+    process.env.NOTIFICATIONS_EMAIL_FROM = 'Vereino <noreply-at-mail.example.org>'
+    const sent = await sentFrom({ from: '"Club" <noreply@mail.example.org>' })
     expect(sent.result.status).toBe('failed')
     expect(mockSend).not.toHaveBeenCalled()
   })

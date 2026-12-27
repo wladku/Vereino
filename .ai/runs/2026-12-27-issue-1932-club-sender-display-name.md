@@ -33,7 +33,7 @@
    club e-mail (built with `senderWithDisplayName`), `"Vereino" <noreply@…>` for a send without a name, the operator
    address against a foreign caller address, a failure without sending on an invalid operator address, a tenant key
    untouched, and the credential schema.
-7. Docs and records: `docs/ops/email.md` step 3 (value `Vereino <noreply@mail.vereino.org>` again),
+7. Docs and records: `docs/ops/email.md` step 3 (the display name `Vereino` in front of the service address again),
    `docs/ops/deploy.md` (*Club addresses*), `CONTRIBUTING.md` local patch row, engineering standards changelog file
    (new patch outside the S3.1 list), `.ai/upstream/2026-12-23-operator-sender-drops-display-name.md` (workaround
    section; stays `draft`, filing needs the owner), lesson `patch-a-platform-package-with-yarn-patch`.
@@ -66,6 +66,6 @@
 - `yarn guard` blocks on the new `resolutions` entry until the owner adds `guard-approved`.
 
 - Filing the upstream issue waits for the owner's approval (draft stays `draft`).
-- Production: set `NOTIFICATIONS_EMAIL_FROM=Vereino <noreply@mail.vereino.org>` after this is deployed (owner action,
+- Production: set `NOTIFICATIONS_EMAIL_FROM` to the value in `docs/ops/email.md` step 3 (display name `Vereino`) after this is deployed (owner action,
   `docs/ops/email.md` step 3); with the bare address, club e-mails already show the club name and operator e-mails
   show the bare address.
