@@ -131,6 +131,20 @@ export function planWindow(input: {
   return { from: mondays[0], to: addDays(mondays[mondays.length - 1], 6) }
 }
 
+/**
+ * The week a plan page opens at (#2035): the current week (its Monday, club calendar) when the window holds it below
+ * the first card, else null and the page stays at the top (before or after the season, or a window that starts with
+ * the current week, as without a season).
+ */
+export function openingWeek(
+  weeks: readonly { weekStart: string }[],
+  currentWeekStart: string | null | undefined,
+): string | null {
+  if (!currentWeekStart) return null
+  const index = weeks.findIndex((week) => week.weekStart === currentWeekStart)
+  return index > 0 ? currentWeekStart : null
+}
+
 /** The Mondays of the coordinator overview: the week of `today` and the next four. */
 export function overviewMondays(today: string): string[] {
   const first = weekStartOf(today)

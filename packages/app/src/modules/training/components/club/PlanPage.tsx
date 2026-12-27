@@ -34,7 +34,7 @@ import {
   useClubVocabularyT,
   type FieldProblem,
 } from '@vereino/ui'
-import { PLAN_LIMITS } from '../../lib/plan'
+import { PLAN_LIMITS, openingWeek } from '../../lib/plan'
 import { OUTLINES_HREF, errorText, outlineHref } from './club-client'
 import {
   PLAN_OVERVIEW_HREF,
@@ -203,9 +203,11 @@ function WeekForm({ week, groupId, onDone }: { week: PlanWeekRow; groupId: strin
 function WeekCard({
   week,
   plan,
+  current,
 }: {
   week: PlanWeekRow
   plan: SeasonPlan & { group: NonNullable<SeasonPlan['group']> }
+  current: boolean
 }) {
   const t = useT()
   const locale = useLocale()
@@ -240,13 +242,21 @@ function WeekCard({
 
   return (
     <li
-      className="bg-card flex flex-col gap-2 rounded-lg border p-4"
+      className={`bg-card flex scroll-mt-28 flex-col gap-2 rounded-lg border p-4 ${current ? 'border-primary' : ''}`}
       data-testid="training-plan-week"
       data-week-start={week.weekStart}
+      data-current={current ? 'yes' : 'no'}
       data-planned={week.plan ? 'yes' : 'no'}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{label}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold">{label}</h2>
+          {current ? (
+            <StatusTag status="info" data-testid="training-plan-current-week">
+              {t('training.plan.currentWeek')}
+            </StatusTag>
+          ) : null}
+        </div>
         {counts.sessions > 0 ? (
           <StatusTag
             status={counts.covered === counts.sessions ? 'success' : 'warning'}
@@ -347,6 +357,19 @@ function Plan() {
   const params = useSearchParams()
   const query = useSeasonPlan(params.get('groupId'))
   const plan = query.data?.status === 'ok' ? query.data.data : null
+  const listRef = React.useRef<HTMLUListElement>(null)
+  // The page opens at the current week once per team (#2035): a save, a removal or a refetch of the same team keeps
+  // the scroll position; the focus stays where it is and the jump is instant.
+  const openedFor = React.useRef<string | null>(null)
+  const groupKey = plan?.group?.id ?? null
+  const target = plan ? openingWeek(plan.weeks, plan.currentWeekStart) : null
+  React.useEffect(() => {
+    if (!groupKey || openedFor.current === groupKey) return
+    openedFor.current = groupKey
+    if (!target) return
+    const card = listRef.current?.querySelector<HTMLElement>(`[data-week-start="${target}"]`)
+    card?.scrollIntoView?.({ block: 'start', behavior: 'instant' })
+  }, [groupKey, target])
 
   let body: React.ReactNode
   if (!query.data && query.isFetching) {
@@ -385,9 +408,14 @@ function Plan() {
             {t(plan.author === 'coordinator' ? 'training.plan.readOnly.coordinator' : 'training.plan.readOnly.coach')}
           </Notice>
         ) : null}
-        <ul className="flex flex-col gap-3" data-testid="training-plan-weeks">
+        <ul ref={listRef} className="flex flex-col gap-3" data-testid="training-plan-weeks">
           {plan.weeks.map((week) => (
-            <WeekCard key={week.weekStart} week={week} plan={{ ...plan, group }} />
+            <WeekCard
+              key={week.weekStart}
+              week={week}
+              plan={{ ...plan, group }}
+              current={week.weekStart === plan.currentWeekStart}
+            />
           ))}
         </ul>
       </>

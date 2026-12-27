@@ -20,6 +20,7 @@ export type PlanBody = {
   canWrite: boolean
   from: string | null
   to: string | null
+  currentWeekStart: string | null
   weeks: {
     weekStart: string
     weekEnd: string

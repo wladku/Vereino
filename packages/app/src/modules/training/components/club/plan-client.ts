@@ -40,6 +40,8 @@ export type SeasonPlan = {
   canWrite: boolean
   from: string | null
   to: string | null
+  /** The Monday of the current week in the club’s time zone (#2035). */
+  currentWeekStart: string | null
   weeks: PlanWeekRow[]
 }
 
