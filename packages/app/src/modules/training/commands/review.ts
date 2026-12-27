@@ -6,7 +6,8 @@
 //   left as it is.
 // - `training.outlines.review` — a coordinator of the outline's section or the club administrator approves it or
 //   returns it with a note (422 `note_required`), against the `updatedAt` they read (409 `outline_changed`); only a
-//   submitted outline (409 `outline_not_submitted`). A coordinator may approve an outline of their own.
+//   submitted outline (409 `outline_not_submitted`) still attached to a session or activity (409 `outline_not_attached`,
+//   #2042). A coordinator may approve an outline of their own.
 // An outline the caller does not reach answers 404 `outline_not_in_scope`, like an unknown one. Informational only:
 // neither command reads or writes a session, attendance or the 72-hour lock, so a locked outline is still reviewed.
 // Neither is undoable; the review's stored input holds a free-text note, so the log is not replayable. After the
@@ -151,7 +152,15 @@ const reviewCommand: CommandHandler<Record<string, unknown>, ReviewCommandResult
       const row = authorized.entity as Outline
       const parsed = authorized.parsed as ReturnType<typeof outlineReviewSchema.parse>
       const before = reviewSnapshot(row)
-      const move = reviewMove({ reviewStatus: readReviewStatus(row.reviewStatus), updatedAt: row.updatedAt }, parsed)
+      const move = reviewMove(
+        {
+          occurrenceId: row.occurrenceId,
+          activityId: row.activityId,
+          reviewStatus: readReviewStatus(row.reviewStatus),
+          updatedAt: row.updatedAt,
+        },
+        parsed,
+      )
       if (move.kind === 'refuse') return trainingErrors.throw(move.code)
       const now = new Date()
       row.reviewStatus = move.status

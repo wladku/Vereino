@@ -664,6 +664,7 @@
   "training.review.unattached": "Attach the outline to a session or a recurring activity to submit it for review.",
   "training.review.submit": "Submit for review",
   "training.review.savedVersion": "The saved version is submitted. Save your changes first.",
+  "training.review.unsaved": "Save your changes first: the saved version is submitted.",
   "training.review.submitted": "Submitted for review.",
   "training.review.submitError": "The outline could not be submitted.",
   "training.review.listTitle": "Outlines to review",

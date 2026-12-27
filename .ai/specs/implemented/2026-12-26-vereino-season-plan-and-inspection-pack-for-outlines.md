@@ -198,6 +198,11 @@ status SHALL NOT block any session, attendance or lock behaviour.
 - WHEN an outline is attached to no session and no activity and the author tries to submit it
 - THEN the system answers 409 `outline_not_attached`
 
+##### Scenario: Outline detached from a removed session *(#2042)*
+- WHEN a submitted outline's session is removed and the outline is kept detached (it was changed since it was copied;
+  a submit counts as a change)
+- THEN its status goes back to `draft`, it leaves the review list, and a review of it answers 409 `outline_not_attached`
+
 ##### Scenario: Status never blocks
 - WHEN an outline is `returned` and the session starts
 - THEN attendance and the session page work as before
@@ -327,6 +332,8 @@ Phone first (375 px), both locales, WCAG 2.1 AA; only what is new:
 - Returned note longer than 1000: 422. Concurrent edit and review: the review request carries the outline's `updatedAt` it read; if the
   outline changed meanwhile the answer is 409 `outline_changed` (and a content change has already reset it to `draft`).
 - A month with many sessions (at most 31 days): the phone view lists them in one page; the print page starts each outline on a new page.
+- "Submit for review" with unsaved edits in the editor: the button is disabled with the hint "Save your changes first"
+  until the form is saved, because the submit reloads the outline and the editor starts again from the saved state (#2042).
 - Notice delivery fails: the status change stays; the notice comes from a persistent subscriber, so the platform's retry applies, and it never rolls the review back.
 
 ## 📝 Risks & Impact Review
