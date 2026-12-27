@@ -28,6 +28,7 @@ import { findOccurrence } from '../services/directory'
 import { releaseUnusedFiles } from '../services/images'
 import { attachmentServiceOf } from './images'
 import {
+  resetReview,
   OUTLINE_KINDS,
   OUTLINE_RESOURCE_KIND,
   assertNotLocked,
@@ -140,6 +141,7 @@ const addFileCommand: CommandHandler<Record<string, unknown>, FileCommandResult>
           addedAt: new Date().toISOString(),
         }
         row.files = withFile(files, ref)
+        resetReview(row)
         row.updatedAt = new Date()
         await tx.flush()
         box.result = { entity: row, actingRole: authorized.actingRole, before, file: ref }
@@ -179,6 +181,7 @@ const removeFileCommand: CommandHandler<Record<string, unknown>, FileCommandResu
       const before = outlineSnapshot(row)
       box.removed = found
       row.files = withoutFile(files, attachmentId)
+      resetReview(row)
       row.updatedAt = new Date()
       return { entity: row, actingRole: authorized.actingRole, before, file: found }
     })

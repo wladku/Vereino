@@ -1,8 +1,8 @@
 'use client'
 // `/backend/training/outlines` — the administrator's view of the club's training outlines (training outlines spec
 // *UI architecture*: "the back office gets the same data in `DataTable`/`CrudForm`", M-O5; #847): topic, kind, age
-// category, duration, group, author, session day and the last change, with the views of the member list (all, own,
-// sessions, series), the age category and the part filter, and a topic search. A row opens the back-office form; the
+// category, duration, group, author, session day, the review status (#2028) and the last change, with the views of the
+// member list (all, own, sessions, series), the age category, the part and the review status filter, and a topic search. A row opens the back-office form; the
 // row actions open the member editor (exercises and images), the printout, and delete with the version (409 shows the
 // conflict). Writing a new outline stays on the member editor, which knows the author's person.
 import * as React from 'react'
@@ -25,6 +25,8 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { StatusTag, TableLoadError } from '@vereino/ui'
 import { OUTLINE_PARTS } from '../../lib/outline'
+import { OUTLINE_REVIEW_STATUSES } from '../../lib/review'
+import { ReviewStatusTag } from '../club/ReviewStatusTag'
 import { newOutlineHref, outlineHref, outlinePrintHref, type OutlineListItem } from '../club/club-client'
 import {
   BACKEND_OUTLINES_API,
@@ -115,6 +117,13 @@ function buildColumns(t: Translate, locale: string): OutlineTableColumns {
       cell: ({ row }) => <span className="whitespace-nowrap">{day(row.original.sessionDate)}</span>,
     },
     {
+      accessorKey: 'reviewStatus',
+      header: t('training.review.column'),
+      enableSorting: false,
+      meta: { priority: 3 },
+      cell: ({ row }) => <ReviewStatusTag status={row.original.reviewStatus ?? 'draft'} />,
+    },
+    {
       accessorKey: 'updatedAt',
       header: t('training.backend.columns.updatedAt'),
       meta: { priority: 5 },
@@ -164,6 +173,15 @@ export function OutlinesTable() {
         label: t('training.library.part'),
         type: 'select',
         options: OUTLINE_PARTS.map((part) => ({ value: part, label: t(`training.outline.parts.${part}`) })),
+      },
+      {
+        id: 'reviewStatus',
+        label: t('training.review.filter'),
+        type: 'select',
+        options: OUTLINE_REVIEW_STATUSES.map((status) => ({
+          value: status,
+          label: t(`training.review.status.${status}`),
+        })),
       },
     ],
     [t],

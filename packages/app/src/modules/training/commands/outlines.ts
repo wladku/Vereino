@@ -77,6 +77,7 @@ import {
   trainingLog,
   contentOf,
   outlineSnapshot,
+  resetReview,
   restoreOutline,
   type OutlineSnapshot,
   type TrainingCommandResult,
@@ -412,6 +413,8 @@ const updateOutlineCommand: CommandHandler<Record<string, unknown>, OutlineComma
         box.dropped = droppedImages(current, next)
         row.parts = next
       }
+      // A content change sets the review back to `draft` (design choice 2, #2028); a save that changes nothing keeps it.
+      if (JSON.stringify(contentOf(row)) !== JSON.stringify(outlineContent(before))) resetReview(row)
       row.updatedAt = new Date()
       return { entity: row, actingRole: authorized.actingRole, before, copyIds: [] }
     })

@@ -62,6 +62,7 @@ import { TRAINING_LIBRARY, type TrainingLibrary } from '../services/library'
 import { readOutline } from '../services/outline-view'
 import { attachmentServiceOf, type CheckedImage } from './images'
 import {
+  resetReview,
   OUTLINE_KINDS,
   OUTLINE_RESOURCE_KIND,
   assertNotLocked,
@@ -728,6 +729,7 @@ const loadExerciseCommand: CommandHandler<Record<string, unknown>, LoadExerciseR
       const loaded = appendExercise(parts, part, loadable.content, loadable.origin)
       if (!loaded.ok) return throwFieldError('part_full', 'part')
       row.parts = loaded.parts
+      resetReview(row)
       row.updatedAt = new Date()
       await em.flush()
       const imageSkipped = loadable.hasImage && !imageFits(loaded.parts, false)

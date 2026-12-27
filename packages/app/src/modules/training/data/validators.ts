@@ -3,6 +3,7 @@
 import { z } from 'zod'
 import { OUTLINE_LANGUAGES, OUTLINE_LIMITS, OUTLINE_PARTS, outlinePartsSchema } from '../lib/outline'
 import { PUBLISH_VISIBILITIES, REPORT_NOTE_MAX, REPORT_REASONS, STARS } from '../lib/library'
+import { OUTLINE_REVIEW_STATUSES } from '../lib/review'
 
 const text = (max: number) => z.string().trim().max(max)
 
@@ -154,7 +155,16 @@ export const outlineListQuerySchema = z.object({
     ),
   sortDir: z.enum(['asc', 'desc']).optional(),
   ids: z.string().optional(),
-  view: z.enum(['all', 'mine', 'sessions', 'series']).optional(),
+  view: z
+    .enum(['all', 'mine', 'sessions', 'series', 'review'])
+    .optional()
+    .describe(
+      '`review`: the coordinator’s review list — the submitted, approved and returned outlines of the sections the caller coordinates (every section for the club administrator; #2028)',
+    ),
+  reviewStatus: z
+    .enum(OUTLINE_REVIEW_STATUSES)
+    .optional()
+    .describe('Only outlines with this review status (#2028); the order is unchanged'),
   search: z.string().trim().max(200).optional(),
   ageCategory: z.string().trim().max(OUTLINE_LIMITS.ageCategory).optional(),
   part: z.enum(OUTLINE_PARTS).optional().describe('Only outlines with at least one exercise in this part (#847)'),

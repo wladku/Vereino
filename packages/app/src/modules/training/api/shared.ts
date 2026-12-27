@@ -5,6 +5,7 @@ import { isIdsParamProvided, mergeIdFilter, parseIdsParam } from '@open-mercato/
 import { SortDir, type QueryEngine, type Where } from '@open-mercato/shared/lib/query/types'
 import { OUTLINE_LANGUAGES } from '../lib/outline'
 import { fileCountOf } from '../lib/files'
+import { OUTLINE_REVIEW_STATUSES, readReviewStatus } from '../lib/review'
 import { pageOfIds, sessionOrderedIds } from '../lib/outline-order'
 import { clubToday, findGroups, findOccurrences, findPersons, type TrainingScope } from '../services/directory'
 import { outlinesWithPart as clubOutlinesWithPart } from '../services/outline-view'
@@ -56,6 +57,7 @@ export function outlineListItem(row: Row) {
     sessionDate: null as string | null,
     sourceOutlineId: text(row.source_outline_id),
     fileCount: fileCountOf(row.files),
+    reviewStatus: readReviewStatus(row.review_status),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   }
@@ -76,6 +78,7 @@ export const outlineListItemSchema = z.object({
   sessionDate: z.string().nullable().describe('The session’s day (club calendar) of a session outline'),
   sourceOutlineId: z.string().nullable(),
   fileCount: z.number().int().describe('How many files the outline carries (#1732)'),
+  reviewStatus: z.enum(OUTLINE_REVIEW_STATUSES).describe('The coordinator’s review, informational only (#2028)'),
   createdAt: z.string().nullable(),
   updatedAt: z.string().nullable(),
 })

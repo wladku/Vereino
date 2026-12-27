@@ -3,6 +3,7 @@ import { Entity, Index, PrimaryKey, Property } from '@mikro-orm/decorators/legac
 import { ScopedEntityBase, decorateScopedEntityBase, type ScopedEntityOptionalProps } from '@vereino/db'
 import type { ExerciseOrigin, OutlineLanguage, OutlineParts } from '../lib/outline'
 import type { OutlineFileRef } from '../lib/files'
+import type { OutlineReviewStatus } from '../lib/review'
 
 decorateScopedEntityBase({ PrimaryKey, Property })
 
@@ -45,6 +46,10 @@ export class Outline extends ScopedEntityBase {
     | 'publishedEntryId'
     | 'publishedVisibility'
     | 'files'
+    | 'reviewStatus'
+    | 'reviewedByPersonId'
+    | 'reviewedAt'
+    | 'reviewNote'
 
   @Property({ name: 'author_person_id', type: 'uuid' })
   authorPersonId!: string
@@ -109,6 +114,24 @@ export class Outline extends ScopedEntityBase {
 
   @Property({ name: 'published_visibility', type: 'text', nullable: true })
   publishedVisibility?: string | null
+
+  /**
+   * The coordinator's review (season plan and inspection pack spec phase 3, *Outline review*, AF-1; #2028):
+   * `draft|submitted|approved|returned`, informational only — it never blocks a session, attendance or the lock. A
+   * content change sets it back to `draft` and keeps the last reviewer, time and note as history until the next review.
+   * The library snapshot carries none of these.
+   */
+  @Property({ name: 'review_status', type: 'text', default: 'draft' })
+  reviewStatus: OutlineReviewStatus = 'draft'
+
+  @Property({ name: 'reviewed_by_person_id', type: 'uuid', nullable: true })
+  reviewedByPersonId?: string | null
+
+  @Property({ name: 'reviewed_at', type: Date, nullable: true })
+  reviewedAt?: Date | null
+
+  @Property({ name: 'review_note', type: 'text', nullable: true })
+  reviewNote?: string | null
 }
 
 /**

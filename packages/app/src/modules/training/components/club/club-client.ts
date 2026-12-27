@@ -7,6 +7,7 @@ import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-merc
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import type { OutlineFileView } from '../../lib/files'
 import type { OutlineLanguage, OutlinePart, OutlineParts } from '../../lib/outline'
+import type { OutlineReviewStatus } from '../../lib/review'
 
 export const OUTLINES_HREF = '/club/training/outlines'
 
@@ -86,11 +87,13 @@ export type OutlineListItem = {
   sourceOutlineId: string | null
   /** How many files the outline carries (#1732). */
   fileCount?: number
+  /** The coordinator's review, informational only (#2028). */
+  reviewStatus?: OutlineReviewStatus
   createdAt: string | null
   updatedAt: string | null
 }
 
-export type OutlineListView = 'all' | 'mine' | 'sessions' | 'series'
+export type OutlineListView = 'all' | 'mine' | 'sessions' | 'series' | 'review'
 
 export type OutlineListFilters = {
   view: OutlineListView
@@ -98,6 +101,8 @@ export type OutlineListFilters = {
   ageCategory: string
   /** Only outlines with at least one exercise in this part (M-O5's part filter; #847). */
   part?: OutlinePart | ''
+  /** Only outlines of this review status (#2028); the order is unchanged. */
+  reviewStatus?: OutlineReviewStatus | ''
 }
 
 export const OUTLINES_QUERY_KEY = 'training-outlines'
@@ -111,9 +116,11 @@ export function outlinesSortField(view: OutlineListView | undefined): 'sessionDa
 export function outlinesUrl(
   filters: Partial<OutlineListFilters> & { occurrenceId?: string; pageSize?: number; page?: number },
 ): string {
+  // The review list shows the longest-waiting outline first (#2028).
+  const review = filters.view === 'review'
   const params = new URLSearchParams({
-    sortField: outlinesSortField(filters.view),
-    sortDir: 'desc',
+    sortField: review ? 'updatedAt' : outlinesSortField(filters.view),
+    sortDir: review ? 'asc' : 'desc',
     pageSize: String(filters.pageSize ?? 50),
   })
   if (filters.page && filters.page > 1) params.set('page', String(filters.page))
@@ -121,6 +128,7 @@ export function outlinesUrl(
   if (filters.search) params.set('search', filters.search)
   if (filters.ageCategory) params.set('ageCategory', filters.ageCategory)
   if (filters.part) params.set('part', filters.part)
+  if (filters.reviewStatus) params.set('reviewStatus', filters.reviewStatus)
   if (filters.occurrenceId) params.set('occurrenceId', filters.occurrenceId)
   return `/api/training/outlines?${params.toString()}`
 }
@@ -219,6 +227,8 @@ export type Outline = {
   /** The first author of an outline copied from the library. */
   origin: { entryId: string | null; clubName: string; authorName: string | null } | null
   library: { enabled: boolean; maxVisibility: 'club' | 'clubs' | 'public'; termsAccepted: boolean }
+  /** The coordinator's review (#2028): the status and the last review, kept as history after an edit. */
+  review: { status: OutlineReviewStatus; note: string | null; reviewedAt: string | null; reviewerName: string | null }
   createdAt: string
   updatedAt: string
 }

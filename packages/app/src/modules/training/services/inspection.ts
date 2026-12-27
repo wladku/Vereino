@@ -21,6 +21,7 @@ import {
   type OccurrenceFact,
   type TrainingScope,
 } from './directory'
+import { readReviewStatus, type OutlineReviewStatus } from '../lib/review'
 import { outlineViews, type OutlineSessionView, type OutlineView } from './outline-view'
 
 export type InspectionGroup = { id: string; name: string }
@@ -40,13 +41,14 @@ export type InspectionSession = {
 
 export type InspectionRow = {
   session: InspectionSession
-  outline: { id: string; topic: string; source: 'session' | 'series' } | null
+  /** The outline with its review status (the pack card's badge, phase 3; #2028). */
+  outline: { id: string; topic: string; source: 'session' | 'series'; reviewStatus: OutlineReviewStatus } | null
 }
 
 /** One outline as the print page renders it, for one session: no times, no library or lock state. */
 export type InspectionSheet = Omit<
   OutlineView,
-  'createdAt' | 'updatedAt' | 'publication' | 'origin' | 'locked' | 'session'
+  'createdAt' | 'updatedAt' | 'publication' | 'origin' | 'locked' | 'session' | 'review'
 > & { session: OutlineSessionView; source: 'session' | 'series' }
 
 export type InspectionPack = {
@@ -135,9 +137,17 @@ export async function readInspectionPack(
     bySession,
     bySeries,
   )
+  const statusOf = new Map([...copies, ...series].map((row) => [row.id, readReviewStatus(row.reviewStatus)]))
   const rows: InspectionRow[] = coverage.rows.map((row) => ({
     session: row.session,
-    outline: row.outline ? { id: row.outline.id, topic: row.outline.topic, source: row.outline.source } : null,
+    outline: row.outline
+      ? {
+          id: row.outline.id,
+          topic: row.outline.topic,
+          source: row.outline.source,
+          reviewStatus: statusOf.get(row.outline.id) ?? 'draft',
+        }
+      : null,
   }))
   const pack: InspectionPack = {
     groups: list,

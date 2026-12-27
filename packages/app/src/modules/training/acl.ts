@@ -52,6 +52,14 @@ export const features = [
     module: 'training',
     dependsOn: ['training.plan.view'],
   },
+  {
+    // Season plan and inspection pack spec, phase 3 (AF-3; #2028): approve or return the submitted outlines of the
+    // sections the caller coordinates (every outline for the club administrator). Informational only.
+    id: 'training.outlines.review',
+    title: 'Review training outlines: approve them or return them with a note',
+    module: 'training',
+    dependsOn: ['training.outlines.write'],
+  },
 ]
 
 export default features

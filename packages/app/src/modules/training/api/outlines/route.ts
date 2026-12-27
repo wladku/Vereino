@@ -6,7 +6,9 @@
 // session's end (409 `outline_locked`); a session or an activity has at most one outline (409 `outline_exists`).
 // `part` keeps the outlines with at least one exercise in that part (M-O5's part filter; #847). `sortField=sessionDate`
 // lists the session outlines from today on first (the next one first), then the past ones (the most recent first), then
-// the others (the last changed first); every order ends with the id, so two loads agree (#1270).
+// the others (the last changed first); every order ends with the id, so two loads agree (#1270). `reviewStatus` keeps
+// the outlines of one review status, in the same order; `view=review` is the coordinator's review list: the submitted,
+// approved and returned outlines the caller may review (season plan and inspection pack spec phase 3; #2028).
 import { z } from 'zod'
 import { escapeLikePattern } from '@open-mercato/shared/lib/db/escapeLikePattern'
 import { makeCrudRoute, type CrudCtx } from '@open-mercato/shared/lib/crud/factory'
@@ -15,9 +17,10 @@ import type { Where } from '@open-mercato/shared/lib/query/types'
 import { scopeWhere } from '@vereino/core'
 import { scopeContract } from '@/modules/foundation'
 import type { OutlineCommandResult } from '../../commands/outlines'
-import { OUTLINE_KINDS, selfPersonId } from '../../commands/shared'
+import { OUTLINE_KINDS, REVIEW_KINDS, selfPersonId } from '../../commands/shared'
 import { Outline } from '../../data/entities'
 import { outlineCreateSchema, outlineListQuerySchema, outlineUpdateSchema } from '../../data/validators'
+import { listStatuses } from '../../lib/review'
 import {
   OUTLINE_COLUMNS,
   OUTLINE_ENTITY_ID,
@@ -49,6 +52,7 @@ const LIST_FIELDS = [
   'occurrence_id',
   'source_outline_id',
   'files',
+  'review_status',
   'tenant_id',
   'organization_id',
   'created_at',
@@ -58,6 +62,10 @@ const LIST_FIELDS = [
 async function outlineListFilters(query: OutlineListQuery, ctx: CrudCtx): Promise<Where> {
   const scope = await scopeContract.resolve(ctx)
   const business: Where[] = []
+  // The review list (#2028): only the outlines the caller may review, in the review statuses.
+  const kinds = query.view === 'review' ? REVIEW_KINDS : OUTLINE_KINDS
+  const statuses = listStatuses(query.view, query.reviewStatus)
+  if (statuses) business.push(statuses.length > 0 ? ({ review_status: { $in: [...statuses] } } as Where) : NO_ROW)
   if (query.view === 'mine') {
     business.push({ author_person_id: selfPersonId(scope) ?? '00000000-0000-0000-0000-000000000000' })
     business.push({ occurrence_id: null }, { activity_id: null })
@@ -74,7 +82,7 @@ async function outlineListFilters(query: OutlineListQuery, ctx: CrudCtx): Promis
     const ids = await outlinesWithPart(ctx, query.part)
     business.push(ids.length > 0 ? ({ id: { $in: ids } } as Where) : NO_ROW)
   }
-  return { $and: [scopeWhere(scope, OUTLINE_KINDS, OUTLINE_COLUMNS), ...business] } as Where
+  return { $and: [scopeWhere(scope, kinds, OUTLINE_COLUMNS), ...business] } as Where
 }
 
 export const { metadata, GET, POST, PUT, DELETE } = makeCrudRoute({

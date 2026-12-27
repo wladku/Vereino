@@ -11,6 +11,7 @@ import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { commandContextForRequest, errorResponse, scopeContract, trustedScopeOf } from '@/modules/foundation'
 import { isCalendarMonth } from '../../lib/coverage'
 import { OUTLINE_LANGUAGES, outlinePartsSchema } from '../../lib/outline'
+import { OUTLINE_REVIEW_STATUSES } from '../../lib/review'
 import { readInspectionPack } from '../../services/inspection'
 import { errorSchema } from '../shared'
 
@@ -117,7 +118,14 @@ const packSchema = z.object({
   rows: z.array(
     z.object({
       session: sessionSchema,
-      outline: z.object({ id: z.uuid(), topic: z.string(), source: sourceSchema }).nullable(),
+      outline: z
+        .object({
+          id: z.uuid(),
+          topic: z.string(),
+          source: sourceSchema,
+          reviewStatus: z.enum(OUTLINE_REVIEW_STATUSES).describe('The coordinator’s review, informational (#2028)'),
+        })
+        .nullable(),
     }),
   ),
   cancelled: z.array(sessionSchema),

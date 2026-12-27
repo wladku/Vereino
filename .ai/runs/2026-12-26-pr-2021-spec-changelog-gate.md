@@ -2,13 +2,13 @@
 
 - **Goal and trigger:** cezar `vereino-pr` run (task 40b553db): the required check `gate` of PR #2021 (`docs(specs): training outlines in the season plan and for the inspection (D-073)`) failed; drive it green without merging.
 - **Branch:** `spec/outlines-season-plan-pzpn-inspection` (worked on a detached HEAD, pushed with `git push origin HEAD:spec/outlines-season-plan-pzpn-inspection`).
-- **Spec:** `.ai/specs/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`.
+- **Spec:** `.ai/specs/implemented/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`.
 
 ## Steps
 
 1. Duplicate guard: no earlier queued or running run for PR 2021.
 2. CI log of run 51912410534: `yarn verify` failed at `spec-changelogs:check` with
-   `- .ai/specs/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md: missing the "## Changelog" section`.
+   `- .ai/specs/implemented/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md: missing the "## Changelog" section`.
 3. Merged `origin/main` into the PR head (no conflicts).
 4. Added the `## Changelog` section (pointer text as in the other specs) and the first entry
    `.ai/specs/changelog/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines/2026-12-26-initial-draft.md`.

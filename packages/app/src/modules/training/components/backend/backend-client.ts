@@ -6,6 +6,7 @@ import type { FilterValues } from '@open-mercato/ui/backend/FilterOverlay'
 import { errorCodeOf } from '@vereino/core'
 import { errorCodes } from '../../lib/error-codes'
 import { OUTLINE_PARTS } from '../../lib/outline'
+import { OUTLINE_REVIEW_STATUSES } from '../../lib/review'
 import type { OutlineListItem } from '../club/club-client'
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string
@@ -23,6 +24,7 @@ export function backendOutlineHref(id: string): string {
 
 const VIEWS = new Set(['mine', 'sessions', 'series'])
 const PARTS = new Set<string>(OUTLINE_PARTS)
+const REVIEW_STATUSES = new Set<string>(OUTLINE_REVIEW_STATUSES)
 
 /** The list route's filters from the table's filter values and search; an empty object when nothing narrows it. */
 export function outlineListParams(values: FilterValues, search: string): Record<string, string> {
@@ -33,6 +35,8 @@ export function outlineListParams(values: FilterValues, search: string): Record<
   if (typeof ageCategory === 'string' && ageCategory.trim()) params.ageCategory = ageCategory.trim()
   const part: unknown = values.part
   if (typeof part === 'string' && PARTS.has(part)) params.part = part
+  const reviewStatus: unknown = values.reviewStatus
+  if (typeof reviewStatus === 'string' && REVIEW_STATUSES.has(reviewStatus)) params.reviewStatus = reviewStatus
   if (search.trim()) params.search = search.trim()
   return params
 }

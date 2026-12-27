@@ -1,5 +1,5 @@
 {
-  "$comment": "Cross-club isolation probes of the training routes (#628; training outlines spec phases 2 and 4, #683, #685). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check. The library routes show club A what club B published on purpose: their `library` probes check that nothing else of club B comes back. The exercise library routes (#1690) are club-tenant only: a club B exercise id answers 404. The season plan routes (#2027) answer a club B group, section or week like an unknown one (404).",
+  "$comment": "Cross-club isolation probes of the training routes (#628; training outlines spec phases 2 and 4, #683, #685). Format and probe kinds: _fixtures/isolation/probe.ts; completeness: yarn route-isolation:check. The library routes show club A what club B published on purpose: their `library` probes check that nothing else of club B comes back. The exercise library routes (#1690) are club-tenant only: a club B exercise id answers 404. The season plan routes (#2027) answer a club B group, section or week like an unknown one (404). The outline review routes (#2028) answer a club B outline like an unknown one (404 `outline_not_in_scope`).",
   "routes": {
     "/api/training/outlines": {
       "GET": [
@@ -278,6 +278,26 @@
         "probe": "foreign-id",
         "params": {
           "id": "$B:outline"
+        }
+      }
+    },
+    "/api/training/outlines/[id]/submit": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:outline"
+        }
+      }
+    },
+    "/api/training/outlines/[id]/review": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:outline"
+        },
+        "body": {
+          "decision": "approve",
+          "updatedAt": "2026-12-27T10:00:00.000Z"
         }
       }
     },

@@ -2,7 +2,7 @@
 
 - **Goal and trigger:** cezar `vereino-pr` run (task 1e9e34f5): the owner approved the spec on PR #2021 (comment "Owner decision (2026-12-26)": AF-1 to AF-4 approved, the seven design choices accepted). Record it in the spec only; nothing is built.
 - **Branch:** `spec/outlines-season-plan-pzpn-inspection` (detached HEAD at its origin tip, pushed with `git push origin HEAD:spec/outlines-season-plan-pzpn-inspection`, no force-push, no merge).
-- **Spec:** `.ai/specs/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`.
+- **Spec:** `.ai/specs/implemented/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`.
 
 ## Steps
 
@@ -15,7 +15,7 @@
 
 ## Files changed
 
-- `.ai/specs/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`
+- `.ai/specs/implemented/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines.md`
 - `.ai/specs/research/decisions/D-073-season-plan-and-inspection-pack-for-outlines.md`
 - `.ai/specs/product-brief.md`
 - `.ai/specs/changelog/2026-12-26-vereino-season-plan-and-inspection-pack-for-outlines/2026-12-26-owner-approval.md`
