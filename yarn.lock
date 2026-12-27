@@ -4460,6 +4460,23 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@open-mercato/channel-resend@patch:@open-mercato/channel-resend@npm%3A0.11.0#~/.yarn/patches/@open-mercato-channel-resend-npm-0.11.0-f09b1be474.patch":
+  version: 0.11.0
+  resolution: "@open-mercato/channel-resend@patch:@open-mercato/channel-resend@npm%3A0.11.0#~/.yarn/patches/@open-mercato-channel-resend-npm-0.11.0-f09b1be474.patch::version=0.11.0&hash=2582d0"
+  dependencies:
+    "@open-mercato/core": "npm:0.11.0"
+    resend: "npm:^6.24.0"
+  peerDependencies:
+    "@mikro-orm/postgresql": ^7.0.14
+    "@open-mercato/ai-assistant": 0.11.0
+    "@open-mercato/shared": 0.11.0
+    "@open-mercato/ui": 0.11.0
+    react: ^19.0.0
+    react-dom: ^19.0.0
+  checksum: 10c0/ad45f43e6cf57c374bc1129180ae34dabf3c7b016cbac84fdc94ea2395cfee726d0146f723afc216f26ad2fb319cf029ad9fb1aacdf1d13fcfd5086bf2e8e8d3
+  languageName: node
+  linkType: hard
+
 "@open-mercato/channel-ses@npm:0.11.0":
   version: 0.11.0
   resolution: "@open-mercato/channel-ses@npm:0.11.0"

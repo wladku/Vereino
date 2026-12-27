@@ -241,8 +241,9 @@ export const OPERATOR_SENDER_VARIABLES = ['NOTIFICATIONS_EMAIL_FROM', 'EMAIL_FRO
 
 /**
  * Since Open Mercato 0.11.0 the Resend channel sends every e-mail of the instance key (`RESEND_API_KEY`) from the
- * operator sender and accepts only a bare address there: `Vereino <noreply@…>` makes every send fail (#1930,
- * `docs/ops/email.md` step 3). Names the variable, never its value.
+ * operator sender; Vereino's local patch of the adapter (#1932) accepts it as `address` or `Name <address>` and keeps a
+ * display name, but a value whose address is not an e-mail address makes every send fail (`docs/ops/email.md`
+ * step 3). Names the variable, never its value.
  * @param {Record<string, string | undefined>} env
  * @returns {string | null}
  */
@@ -251,8 +252,21 @@ export function operatorSenderProblem(env) {
   const name = OPERATOR_SENDER_VARIABLES.find((candidate) => isSet(env, candidate))
   if (name === undefined)
     return `${OPERATOR_SENDER_VARIABLES.join(' or ')} is missing while RESEND_API_KEY is set: no e-mail can be sent (docs/ops/email.md)`
-  if (z.string().email().safeParse(String(env[name]).trim()).success) return null
-  return `${name} is not a bare e-mail address while RESEND_API_KEY is set: every e-mail fails since Open Mercato 0.11.0 (docs/ops/email.md, step 3)`
+  if (senderAddress(String(env[name])) !== null) return null
+  return `${name} is not an e-mail address or "Name <address>" while RESEND_API_KEY is set: every e-mail fails (docs/ops/email.md, step 3)`
+}
+
+/**
+ * The address of a sender written as `address` or `Name <address>` (the forms the patched Resend adapter accepts,
+ * #1932), or null when it holds no valid e-mail address.
+ * @param {string} value
+ * @returns {string | null}
+ */
+export function senderAddress(value) {
+  const text = value.trim()
+  const angled = /^(.*)<([^<>]*)>$/.exec(text)
+  const address = (angled ? angled[2] : text).trim()
+  return z.string().email().safeParse(address).success ? address : null
 }
 
 /**

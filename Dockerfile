@@ -33,6 +33,8 @@ RUN apk add --no-cache python3 make g++ ca-certificates openssl
 RUN corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
+# Local patches of platform packages (`patch:` resolutions in package.json, CONTRIBUTING.md "Local patches")
+COPY .yarn/patches .yarn/patches
 # Workspace manifests first, so dependency installation stays cached until they change
 COPY packages/app/package.json packages/app/package.json
 COPY packages/core/package.json packages/core/package.json
@@ -111,6 +113,8 @@ RUN apk add --no-cache python3 make g++ ca-certificates openssl
 RUN corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
+# Local patches of platform packages (`patch:` resolutions in package.json, CONTRIBUTING.md "Local patches")
+COPY .yarn/patches .yarn/patches
 # Workspace manifests first, so dependency installation stays cached until they change
 COPY packages/app/package.json packages/app/package.json
 COPY packages/core/package.json packages/core/package.json
@@ -178,6 +182,8 @@ ENV COREPACK_HOME=/usr/local/share/corepack
 RUN corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
+# Local patches of platform packages (`patch:` resolutions in package.json, CONTRIBUTING.md "Local patches")
+COPY .yarn/patches .yarn/patches
 RUN corepack install \
  && chmod -R a+rX "$COREPACK_HOME"
 ENV COREPACK_ENABLE_NETWORK=0
