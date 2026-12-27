@@ -30,7 +30,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // and an open charge: anonymising without a recorded request and with the open charge answers 409 with the reasons
 // (the charge named), a wrong last name 422; then contact and identity fields are null at once, the name stays with
 // the hold date (31 December six years on, #526) for the administrator only, a coordinator reads "Former member", a name
-// search finds nothing, an undo of an earlier edit and a return are refused (409 `person_anonymized`), a second
+// search finds nothing, the person's earlier audit entries lose their undo tokens (#1664), an undo of an earlier edit
+// and a return are refused (409 `person_anonymized`), a second
 // anonymisation too, and another organization's person is untouched; the daily job run after the hold clears the
 // name. A former person without payments loses the name at once (`erasureHoldUntil` null) — done in the browser
 // through the Leaving tab (typed confirmation, wrong name first).
@@ -274,6 +275,11 @@ test('TEST-L07 anonymising a former person: refusals, the retention hold, Former
       headers: { [OPTIMISTIC_LOCK_HEADER]: String((before.body as { updatedAt?: string }).updatedAt) },
     })
     expect(edited.status, JSON.stringify(edited.body)).toBe(200)
+    // Read now: the anonymisation strips the person's earlier entries, their undo tokens included (#1664).
+    const editToken = (await actionLogEntries(request, admin, kasia)).find(
+      (entry) => entry.commandId === 'people.persons.update',
+    )?.undoToken
+    expect(editToken).toBeTruthy()
 
     // Not former yet, no request, an open charge: 409 with every reason.
     const early = await anonymize(request, admin, kasia, { requestId: kasia, confirmLastName: lastName })
@@ -407,14 +413,16 @@ test('TEST-L07 anonymising a former person: refusals, the retention hold, Former
     expect(found).not.toContain(kasia)
     expect(await listIds(request, admin, '&view=former')).toContain(kasia)
 
-    // Nothing brings the data back: the undo of the earlier edit, a return, a second anonymisation.
+    // Nothing brings the data back: the undo of the earlier edit, a return, a second anonymisation. The edit's entry
+    // stays without its undo token (stripped, #1664); the token read before is refused.
     const update = (await actionLogEntries(request, admin, kasia)).find(
       (entry) => entry.commandId === 'people.persons.update',
     )
-    expect(update?.undoToken).toBeTruthy()
-    const undone = await undoByToken(request, admin, String(update?.undoToken))
-    // Refused either by the platform (a later action superseded the token, 400) or by `person_anonymized` (409).
-    expect([400, 409], await undone.text()).toContain(undone.status())
+    expect(update).toBeTruthy()
+    expect(update?.undoToken ?? null).toBeNull()
+    const undone = await undoByToken(request, admin, String(editToken))
+    // Refused by the platform (the token is gone or superseded, 400/404) or by `person_anonymized` (409).
+    expect([400, 404, 409], await undone.text()).toContain(undone.status())
     expect((await personRow(club, kasia)).phone).toBeNull()
     const returned = await call<{ code?: string }>(request, 'POST', `/api/people/persons/${kasia}/return`, admin)
     expect(returned.status).toBe(409)

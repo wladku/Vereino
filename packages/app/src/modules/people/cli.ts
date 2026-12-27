@@ -7,6 +7,7 @@ import type { CommandBus } from '@open-mercato/shared/lib/commands'
 import { isCrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
+import { auditStripAnonymized } from './services/audit-strip'
 import { registerLifeCycleSchedule, registerRetentionSweepSchedule, setUpClubPeople } from './services/club-setup'
 import { PEOPLE_PAYMENTS_GATE, type PaymentsGate } from './services/payments-gate'
 
@@ -276,6 +277,30 @@ const invitationReminders: ModuleCli = {
   },
 }
 
+/**
+ * `people audit-strip --anonymized [--apply]` (#1664, item 4; owner decision 2026-12-16, option A): strips the earlier
+ * audit rows (redo inputs, snapshots, contexts) of every person anonymised before `people.persons.anonymize` did it
+ * itself, in every live club. Shell only; without `--apply` it only counts. Run once per environment by the operator;
+ * a second run finds nothing left. Prints counts only, as JSON.
+ */
+const auditStrip: ModuleCli = {
+  command: 'audit-strip',
+  async run(argv) {
+    const { values } = parseArgs({
+      args: argv,
+      options: { anonymized: { type: 'boolean' }, apply: { type: 'boolean' } },
+      strict: false,
+      allowPositionals: true,
+    })
+    if (values.anonymized !== true) {
+      process.stderr.write('Usage: mercato people audit-strip --anonymized [--apply]\n')
+      throw new Error('[internal] people audit-strip: invalid options')
+    }
+    const report = await auditStripAnonymized(await createRequestContainer(), values.apply === true)
+    process.stdout.write(`${JSON.stringify(report)}\n`)
+  },
+}
+
 const commands: ModuleCli[] = [
   syncRoleExpiry,
   bootstrapAdmin,
@@ -285,6 +310,7 @@ const commands: ModuleCli[] = [
   retentionSweep,
   medicalReminders,
   invitationReminders,
+  auditStrip,
 ]
 
 export default commands

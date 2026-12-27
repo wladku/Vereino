@@ -340,8 +340,8 @@ const cancelFromCommand: CommandHandler<Record<string, unknown>, RentalSeriesCan
     })
     return result
   },
-  buildLog: ({ result }) =>
-    facilitiesLog({
+  buildLog: async ({ result }) => ({
+    ...(await facilitiesLog({
       result,
       resourceKind: RENTAL_SERIES_RESOURCE_KIND,
       labelKey: 'facilities.audit.rentalSeries.cancelFrom',
@@ -350,7 +350,10 @@ const cancelFromCommand: CommandHandler<Record<string, unknown>, RentalSeriesCan
         result.entity,
         result.rentals.map((row) => row.id),
       ),
-    }),
+    })),
+    // No redo input: the raw input holds the free-text cancellation reason sent to the renter (#1664, #1295).
+    replayable: false,
+  }),
 }
 
 registerCommand(createSeriesCommand)

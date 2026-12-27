@@ -1,7 +1,9 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { setRoleAclFeatures } from '@open-mercato/core/helpers/integration/authFixtures'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
 import { redoByLogId, undoByToken } from '@open-mercato/core/helpers/integration/undoHarness'
 import { decryptedActionLogs, type DecryptedActionLog } from '../_fixtures/action-log-rows'
+import { updateClubSettings } from '../_fixtures/members'
 import {
   OPTIMISTIC_LOCK_HEADER,
   calendarDate,
@@ -9,6 +11,7 @@ import {
   createClub,
   createPerson,
   getPerson,
+  mercato,
   uniqueSuffix,
 } from '../_fixtures/club'
 
@@ -20,10 +23,26 @@ import {
 // decrypted with the tenant's key (`_fixtures/action-log-rows.ts`; no audit route returns the redo input):
 // - `people.persons.create` stores `{}` and `people.persons.update` stores `{ id }` as the redo input;
 // - `people.persons.anonymize` and `people.departure_requests.record` store none (`command_payload` null);
-// - no row of the club holds a personal value in its redo input or its context.
-// Not checked: the before/after snapshots of the create and the edit, which still hold the old values — the residual
-// risk V-L03 of the people life-cycle spec; scrubbing them is the owner's decision on #1664.
+// - the anonymisation strips the person's earlier rows through the platform `stripForResources` (item 4, owner decision
+//   2026-12-16, option A; V-L03): their redo input, snapshots, context and undo token are null, the rows themselves
+//   stay, and the anonymisation's own entry counts them;
+// - no row of the club holds a personal value in its redo input, its snapshots or its context.
+// Then one earlier row is given back a snapshot with the person's names, as a row an anonymisation before #1664 left
+// (written as plain JSON, so finding it is a real text match, not a search over ciphertext). The one-off
+// `people audit-strip --anonymized --apply` skips the person while their anonymisation entry records the strip (it
+// would null that entry's context too). With the entry as an anonymisation before #1664 wrote it, a dry run counts the
+// rows and changes nothing, `--apply` strips them (the entry's context included), and a second `--apply` is harmless.
 test.describe.configure({ timeout: 300_000 })
+
+type StripReport = {
+  mode: string
+  clubs: number
+  people: number
+  skipped: number
+  rows: number
+  stripped: number
+  pending: number
+}
 
 const PESEL = '90010100009'
 
@@ -48,7 +67,7 @@ function rowOf(rows: DecryptedActionLog[], commandId: string): DecryptedActionLo
   return found[0]
 }
 
-test('ISSUE-1664-anonymization-audit-personal-data the audit log keeps no personal data in the redo input', async ({
+test('ISSUE-1664-anonymization-audit-personal-data the audit log keeps no personal data of an anonymised person', async ({
   request,
 }) => {
   const club = await createClub(request, 'issue-1664-audit-personal-data')
@@ -65,6 +84,9 @@ test('ISSUE-1664-anonymization-audit-personal-data the audit log keeps no person
     const notes = `Uwagi ${suffix}`
     const birthDate = '1987-06-15'
     const personal = [firstName, lastName, newLastName, email, newEmail, phone, newPhone, notes, PESEL, birthDate]
+    // The one-off walks the clubs of the club list (`club_core_club_settings` rows); a club's first save creates its row.
+    const saved = await updateClubSettings(request, admin, { defaultLocale: 'pl' })
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200)
 
     const personId = await createPerson(request, admin, {
       firstName,
@@ -126,12 +148,85 @@ test('ISSUE-1664-anonymization-audit-personal-data the audit log keeps no person
     const anonymize = rowOf(rows, 'people.persons.anonymize')
     expect(anonymize).toMatchObject({ resourceId: personId, commandPayload: null, undoToken: null })
     expect(rowOf(rows, 'people.departure_requests.record').commandPayload).toBeNull()
-    for (const row of rows) {
-      const stored = JSON.stringify({ redo: row.commandPayload, context: row.context })
-      for (const value of personal) {
-        expect(stored, `${String(row.commandId)} (${row.id}) keeps ${value}`).not.toContain(value)
+    // The person's earlier rows: kept, with nothing but ids, actor and time left.
+    const earlier = rows.filter((row) => row.resourceId === personId && row.id !== anonymize.id)
+    expect(earlier.map((row) => row.commandId)).toEqual(
+      expect.arrayContaining(['people.persons.create', 'people.persons.update', 'people.persons.depart']),
+    )
+    for (const row of earlier) {
+      expect(row, `${String(row.commandId)} (${row.id})`).toMatchObject({
+        commandPayload: null,
+        snapshotBefore: null,
+        snapshotAfter: null,
+        context: null,
+        undoToken: null,
+      })
+    }
+    const anonymizeContext = anonymize.context as { auditRowsStripped?: number; auditRowsPending?: number }
+    expect(anonymizeContext.auditRowsStripped).toBeGreaterThanOrEqual(earlier.length)
+    expect(anonymizeContext.auditRowsPending).toBe(0)
+    expect(anonymizeContext).not.toHaveProperty('auditStripFailed')
+    const expectNoPersonalData = (all: DecryptedActionLog[]) => {
+      for (const row of all) {
+        const stored = JSON.stringify({
+          redo: row.commandPayload,
+          before: row.snapshotBefore,
+          after: row.snapshotAfter,
+          context: row.context,
+        })
+        for (const value of personal) {
+          expect(stored, `${String(row.commandId)} (${row.id}) keeps ${value}`).not.toContain(value)
+        }
       }
     }
+    expectNoPersonalData(rows)
+
+    // A row an anonymisation before #1664 left: the create's snapshot with the names, back in place.
+    const createRow = rowOf(rows, 'people.persons.create')
+    const legacy = JSON.stringify({ id: personId, firstName, lastName })
+    await withClient((client) =>
+      client.query(`update action_logs set snapshot_after = $2::jsonb where id = $1`, [createRow.id, legacy]),
+    )
+    const legacyText = async () =>
+      withClient(async (client) => {
+        const { rows: found } = await client.query<{ row_text: string }>(
+          `select a::text as row_text from action_logs a where a.id = $1`,
+          [createRow.id],
+        )
+        return found[0]?.row_text ?? ''
+      })
+    expect(await legacyText()).toContain(lastName)
+
+    // This person's anonymisation stripped the rows itself, so the one-off skips them and keeps that entry's context.
+    const skipping = mercato(['people', 'audit-strip', '--anonymized', '--apply']) as StripReport
+    expect(Object.keys(skipping).sort()).toEqual(['clubs', 'mode', 'pending', 'people', 'rows', 'skipped', 'stripped'])
+    expect(skipping.mode).toBe('apply')
+    expect(skipping.skipped, JSON.stringify(skipping)).toBeGreaterThanOrEqual(1)
+    expect(await legacyText()).toContain(lastName)
+
+    // As an anonymisation before #1664 left it: an entry without the strip's counts (plain JSON, ids only).
+    await withClient((client) =>
+      client.query(`update action_logs set context_json = $2::jsonb where id = $1`, [
+        anonymize.id,
+        JSON.stringify({ reason: 'erasure_request', requestId: recorded.body?.id }),
+      ]),
+    )
+    const dryRun = mercato(['people', 'audit-strip', '--anonymized']) as StripReport
+    expect(dryRun).toMatchObject({ mode: 'dry-run', stripped: 0, pending: 0 })
+    expect(dryRun.people, JSON.stringify(dryRun)).toBeGreaterThanOrEqual(1)
+    expect(dryRun.rows).toBeGreaterThanOrEqual(2)
+    expect(await legacyText()).toContain(lastName)
+
+    const applied = mercato(['people', 'audit-strip', '--anonymized', '--apply']) as StripReport
+    expect(applied.mode).toBe('apply')
+    expect(applied.stripped, JSON.stringify(applied)).toBeGreaterThanOrEqual(2)
+    expect(await legacyText()).not.toContain(lastName)
+    const after = await decryptedActionLogs(club.tenant.tenantId, personId)
+    // The anonymisation entry stays, without its context: the documented effect of the one-off on older erasures.
+    expect(rowOf(after, 'people.persons.anonymize')).toMatchObject({ context: null, commandPayload: null })
+    const again = mercato(['people', 'audit-strip', '--anonymized', '--apply']) as StripReport
+    expect(again.mode).toBe('apply')
+    expectNoPersonalData(await decryptedActionLogs(club.tenant.tenantId))
   } finally {
     await club.cleanup()
   }

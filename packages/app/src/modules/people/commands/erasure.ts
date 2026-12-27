@@ -12,7 +12,8 @@
 // the person's deliveries are cleared (S9.6, #528). Not undoable; the audit entry carries ids, dates, every table
 // touched with its row count and the kept categories with their legal basis (S9.6), never the erased values.
 // After the commit: `people.person.anonymized` (the `facilities` subscriber sets the renter's display name), the
-// person reindexed, and the photo files released.
+// person reindexed, the photo files released, and the person's earlier audit rows stripped (redo inputs, snapshots,
+// contexts; #1664).
 //
 // The same command anonymises a former participant for the daily retention sweep (club spec REQ-041, amendment B;
 // #471): the input `{ id, reason: 'retention_sweep' }` is accepted only from a job context (`system_job` grant of the
@@ -54,6 +55,7 @@ import {
   type AnonymizeReason,
   type RetentionFacts,
 } from '../lib/retention-rules'
+import { stripPersonAuditRows } from '../services/audit-strip'
 import { clubToday } from '../services/club-clock'
 import { retentionCutoff, retentionFactsOf } from '../services/retention-sweep'
 import {
@@ -107,8 +109,12 @@ export type AnonymizeCommandResult = {
   counts: ErasureCounts
   audit: ErasureAudit
   photoFiles: { released: number; kept: number }
+  /** The person's earlier action-log rows stripped after the commit (#1664); `failed` when the strip threw. */
+  auditRows: AuditRowsOutcome
   actingRole: ActingRole
 }
+
+type AuditRowsOutcome = { stripped: number; pending: number; failed: boolean }
 
 function dataEngineOf(ctx: CommandRuntimeContext): DataEngine {
   return ctx.container.resolve<DataEngine>('dataEngine')
@@ -243,6 +249,18 @@ const anonymizeCommand: CommandHandler<Record<string, unknown>, AnonymizeCommand
       logger.warn('Releasing the photo files of an anonymised person failed', { ...scope, err: error })
       getTelemetryRuntime()?.reportError(error, { module: 'people', code: 'people.erasure.photo_release_failed' })
     }
+    // The person's earlier audit rows (#1664, V-L03; owner decision 2026-12-16, option A): their redo inputs, snapshots
+    // and contexts are nulled through the platform strip, after the commit like every effect. This command's own entry
+    // is written by the bus afterwards and holds ids and counts only. A failure never undoes the erasure; the entry
+    // says so and `people audit-strip --anonymized --apply` takes the rows later.
+    let auditRows: AuditRowsOutcome = { stripped: 0, pending: 0, failed: false }
+    try {
+      auditRows = { ...(await stripPersonAuditRows(ctx.container, scope, [person.id])), failed: false }
+    } catch (error: unknown) {
+      auditRows = { stripped: 0, pending: 0, failed: true }
+      logger.warn('Stripping the audit rows of an anonymised person failed', { ...scope, err: error })
+      getTelemetryRuntime()?.reportError(error, { module: 'people', code: 'people.erasure.audit_strip_failed' })
+    }
     return {
       personId: person.id,
       ...scope,
@@ -253,6 +271,7 @@ const anonymizeCommand: CommandHandler<Record<string, unknown>, AnonymizeCommand
       counts: result.counts,
       audit: result.audit,
       photoFiles,
+      auditRows,
       actingRole: result.actingRole,
     }
   },
@@ -273,6 +292,9 @@ const anonymizeCommand: CommandHandler<Record<string, unknown>, AnonymizeCommand
         ...result.counts,
         photoFilesReleased: result.photoFiles.released,
         photoFilesKept: result.photoFiles.kept,
+        auditRowsStripped: result.auditRows.stripped,
+        auditRowsPending: result.auditRows.pending,
+        ...(result.auditRows.failed ? { auditStripFailed: true } : {}),
         tablesTouched: result.audit.tablesTouched,
         keptData: result.audit.keptData,
         // The tombstone list of BR-I07 (event photos spec): ids of the records deleted for good, by kind.

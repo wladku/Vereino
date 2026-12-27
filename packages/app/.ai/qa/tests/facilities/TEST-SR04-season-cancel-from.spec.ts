@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { decryptedActionLogs } from '../_fixtures/action-log-rows'
 import { addDays } from '../_fixtures/activities'
 import { createClub } from '../_fixtures/club'
 import { emailsTo } from '../_fixtures/communication'
@@ -21,7 +22,8 @@ import { uiTextIn } from '../_fixtures/ui-text'
 // `cancelled_late` (its charge forfeited); the third, already paid, `cancelled_free` with the warning `charge_paid`;
 // the first is untouched and the series stays active. From the first date: the first is cancelled and the series
 // becomes `cancelled`. Each action sends the renter one e-mail and no per-date cancellation e-mail; a call with
-// nothing left answers 409 `rental_series_nothing_to_cancel`.
+// nothing left answers 409 `rental_series_nothing_to_cancel`. The audit entries of both actions store no redo input:
+// the raw input holds the free-text reason sent to the renter (#1664, #1295).
 test.describe.configure({ timeout: 400_000 })
 
 function pl(key: string): string {
@@ -87,6 +89,12 @@ test('TEST-SR04 cancel from date: free and late per date, paid warning, one e-ma
     const again = await cancelSeriesFrom(request, admin, seriesId, { fromDate: first })
     expect(again.status, JSON.stringify(again.body)).toBe(409)
     expect(again.body?.code).toBe('rental_series_nothing_to_cancel')
+
+    const cancelEntries = (await decryptedActionLogs(club.tenant.tenantId, seriesId)).filter(
+      (row) => row.commandId === 'facilities.rental_series.cancel_from',
+    )
+    expect(cancelEntries).toHaveLength(2)
+    for (const row of cancelEntries) expect(row.commandPayload, row.id).toBeNull()
 
     // One e-mail per action, none per date.
     const subject = pl('facilities.email.rentalSeries.cancelledSubject')
