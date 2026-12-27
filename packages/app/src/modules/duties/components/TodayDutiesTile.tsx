@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton, StatusTag, formatDayHeading, formatTimeRange } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, MemberSkeleton, StatusTag, formatDayHeading, formatTimeRange } from '@vereino/ui'
 import {
   DUTIES_FEATURE_QUERY_KEY,
   DUTIES_HREF,
@@ -30,7 +30,7 @@ export function TodayDutiesTile({ timeZone }: { timeZone: string | null }) {
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_USE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_USE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],

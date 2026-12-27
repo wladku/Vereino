@@ -16,6 +16,7 @@ import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { calendarDateInZone } from '@vereino/core'
 import {
+  FEATURE_CHECK_RETRIES,
   MemberSkeleton,
   StatusTag,
   formatClockTime,
@@ -83,7 +84,7 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_MANAGE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_MANAGE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],

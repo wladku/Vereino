@@ -68,6 +68,21 @@ test('TEST-VD10 the Today tile and /club/duties show the member’s duties and o
     await expect(tile.getByTestId('club-today-duties-next')).toContainText('Bufet')
     await expect(tile.getByTestId('club-today-duties-open')).toHaveAttribute('data-count', '2')
 
+    // #2037: a dropped `duties.use` check is retried, so the tile still appears without a reload.
+    let dropped = 0
+    await page.route('**/api/auth/feature-check', async (route) => {
+      if (dropped === 0 && (route.request().postData() ?? '').includes('duties.use')) {
+        dropped += 1
+        await route.abort('internetdisconnected')
+        return
+      }
+      await route.fallback()
+    })
+    await page.goto('/club')
+    await expect(page.getByTestId('club-today-duties-tile')).toBeVisible()
+    expect(dropped).toBe(1)
+    await page.unrouteAll({ behavior: 'wait' })
+
     // M-D2: from the tile to the page; one tap signs up for the scorer's table.
     await tile.getByTestId('club-today-duties-open').click()
     await expect(page).toHaveURL(/\/club\/duties$/)

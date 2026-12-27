@@ -27,7 +27,14 @@ import { AcceptCashButton } from './AcceptCashButton'
 import { BANK_HREF, CHARGES_HREF, chargeHref, type Translate } from './client-helpers'
 import { ORDERS_HREF, STAGE_VARIANTS, campaignHref, pluralKey } from './orders/orders-client'
 import { CASH_CUSTODY_QUERY_KEY, type CashCustody } from './cash-custody/cash-custody-client'
-import { OWN_FORBIDDEN_HEADERS, StatusTag, grantsFeature, nullWhenForbidden } from '@vereino/ui'
+import {
+  FEATURE_CHECK_RETRIES,
+  OWN_FORBIDDEN_HEADERS,
+  StatusTag,
+  grantedFromFeatureCheck,
+  grantsFeature,
+  nullWhenForbidden,
+} from '@vereino/ui'
 
 /**
  * The dashboard read opts out of the platform's "Access denied" toast: the route also needs the `club_admin` or
@@ -217,21 +224,26 @@ function BankBody({
  * the club grant. Any refusal or failure hides the line.
  */
 function CashWithCoachesLine({ t, refreshToken }: { t: Translate; refreshToken: unknown }) {
-  const query = useQuery({
-    queryKey: [CASH_CUSTODY_QUERY_KEY, 'dashboard', refreshToken],
-    retry: false,
-    queryFn: async (): Promise<CashCustody | null> => {
+  // The feature check retries a failed check (5xx, no answer) instead of hiding the line until a reload (#2037); a
+  // refused check grants nothing. The custody read itself does not retry.
+  const settles = useQuery({
+    queryKey: ['payments-feature', SETTLE_FEATURE],
+    retry: FEATURE_CHECK_RETRIES,
+    queryFn: async (): Promise<boolean> => {
       const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ features: [SETTLE_FEATURE] }),
       })
-      const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
-      if (!grantsFeature(granted, SETTLE_FEATURE)) return null
-      return nullWhenForbidden(() =>
-        readApiResultOrThrow<CashCustody>('/api/payments/cash-custody', OWN_FORBIDDEN_STATE),
-      )
+      return grantsFeature(grantedFromFeatureCheck(check), SETTLE_FEATURE)
     },
+  })
+  const query = useQuery({
+    queryKey: [CASH_CUSTODY_QUERY_KEY, 'dashboard', refreshToken],
+    enabled: settles.data === true,
+    retry: false,
+    queryFn: (): Promise<CashCustody | null> =>
+      nullWhenForbidden(() => readApiResultOrThrow<CashCustody>('/api/payments/cash-custody', OWN_FORBIDDEN_STATE)),
   })
   const total = query.data?.total ?? 0
   if (total <= 0) return null

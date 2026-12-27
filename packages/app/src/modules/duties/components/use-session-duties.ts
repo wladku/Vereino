@@ -6,6 +6,7 @@
 // windows read in the club zone like the session's own time.
 import { useQuery } from '@tanstack/react-query'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { FEATURE_CHECK_RETRIES } from '@vereino/ui'
 import {
   DUTIES_FEATURE_QUERY_KEY,
   DUTIES_QUERY_KEY,
@@ -39,7 +40,7 @@ export function useSessionDuties(occurrenceId: string, feature: string) {
   const granted = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, feature],
     queryFn: () => holdsFeature(feature),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],

@@ -8,7 +8,7 @@ import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { StatusTag } from '@vereino/ui'
+import { FEATURE_CHECK_RETRIES, StatusTag } from '@vereino/ui'
 import {
   DUTIES_COUNTS_QUERY_KEY,
   DUTIES_FEATURE_QUERY_KEY,
@@ -26,7 +26,7 @@ function RowBadge({ occurrenceId, occurrenceIds }: { occurrenceId: string; occur
   const feature = useQuery({
     queryKey: [DUTIES_FEATURE_QUERY_KEY, DUTIES_MANAGE_FEATURE],
     queryFn: () => holdsFeature(DUTIES_MANAGE_FEATURE),
-    retry: false,
+    retry: FEATURE_CHECK_RETRIES,
   })
   const enabled = useQuery({
     queryKey: [DUTIES_STATUS_QUERY_KEY],
