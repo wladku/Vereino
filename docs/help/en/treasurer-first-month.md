@@ -7,8 +7,8 @@ administrator.
 ## Sign in
 
 1. The club administrator gives you the role **Treasurer** and creates your account. Open the invitation e-mail and
-   choose **Set your password**. The link is valid for 48 hours; if it has expired, ask the administrator to choose
-   **Send the invitation again**.
+   choose **Open the invitation**, then **Set your password**. The link is valid for 7 days; if it has expired, ask
+   the administrator to choose **Send the invitation again**.
 2. Your role signs in with a second factor: after the password, **Check your e-mail** asks for the six-digit code
    from the e-mail (valid 10 minutes). Enter it and choose **Sign in**; **Send a new code** if it did not arrive.
 
