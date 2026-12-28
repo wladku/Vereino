@@ -1,14 +1,15 @@
 // P-07 createAccount (V-2): the platform owns users and invitations. An account is written in the platform's invited
-// state (confirmed, no password; the same row, role links and CRUD side effects as `auth.users.create`) and the club's
-// own invitation is sent by `sendAccountInvitation` (#1798): the platform command's `sendInviteEmail` sends a bare
-// "You have been invited" with no club name, sender or locale of the person, and offers no seam to replace it. The pilot
-// club seed's invited user without any e-mail is `sendInviteEmail: false`. The calling `people` command applies
-// `accountAgePolicy` first, throws its own codes and stores the returned `userId` on the person. `accountEmail` reads
-// the login e-mail of such an account for the person record's "Account" tab (#84).
+// state (confirmed, no password; the same row, role links and CRUD side effects as `auth.users.create`) and sends no
+// e-mail: the platform command's `sendInviteEmail` sends a bare "You have been invited" with no club name, sender or
+// locale of the person, and offers no seam to replace it. The calling `people` command applies `accountAgePolicy`
+// first, throws its own codes, stores the returned `userId` on the person and then sends the club's own invitation
+// (`sendMemberInvitation`, #1798) with the person's 7-day personal invitation link (#2049). `accountEmail` reads the
+// login e-mail of such an account for the person record's "Account" tab (#84).
 // People life-cycle spec phase L1 (REQ-L01, REQ-L02, DD-L02; #303): `accountView` reads the account state from the
-// platform user, never storing it; "Send the invitation again" and an invited account's changed login e-mail send the
-// club's own invitation with the caller's 7-day personal invitation link (`sendInvitationAgain`, #1872, #1897; it
-// replaced the V-L01 fallback, the platform's 60-minute reset e-mail), rendered in the person's locale (AC-F11, #584);
+// platform user, never storing it; the first invitation, "Send the invitation again" and an invited account's changed
+// login e-mail send the club's own invitation with the caller's 7-day personal invitation link (`sendMemberInvitation`,
+// #1872, #1897, #2049; it replaced the V-L01 fallback, the platform's 60-minute reset e-mail, and the 48-hour platform
+// link of the first invitation), rendered in the person's locale (AC-F11, #584);
 // `updateAccount` and `closeAccount` run the platform commands `auth.users.update` (`email`, `isConfirmed`)
 // and `auth.users.delete`.
 import { UniqueConstraintViolationException } from '@mikro-orm/core'
@@ -35,6 +36,7 @@ import { foundationErrors } from '../api/errors'
 import { originCheckEnv } from '../lib/email-link-origin'
 import {
   clubSenderName,
+  memberInvitationAgainCopy,
   memberInvitationCopy,
   type InvitationCopy,
   type InvitationParams,
@@ -52,19 +54,6 @@ export type CreateAccountInput = {
   /** Display name of the user. */
   name?: string | null
   /**
-   * `false`: the user is created in the invited state (no password) and no invitation is sent; the club hands over the
-   * personal invitation link (#888) instead. Only the pilot club seed (`club_core seed-pilot`, Q-PL05; #968) and the
-   * operator account of `pilot_register init-operator-scope` (which then sends its own invitation in `--locale`, #999)
-   * pass it; no route or command input exposes it. Default `true`.
-   */
-  sendInviteEmail?: boolean
-  /**
-   * The club whose invitation is sent (#1798); required unless `sendInviteEmail` is `false`. The e-mail names the club,
-   * comes from "<club> via Vereino", is rendered in `locale` (the person's, `localeForPerson`) and links to `linkBase`,
-   * the club's own address (`APP_URL` when null).
-   */
-  invitation?: { clubName: string; locale: string | null; linkBase?: string | null }
-  /**
    * The actor of the audit entry the write leaves (#1051), a platform system actor reference `system:<who>` such as the
    * shell command that creates the account. Default: the session user of `ctx`, else
    * `system:foundation.accounts.create_invited`.
@@ -81,11 +70,7 @@ export const INVITED_ACCOUNT_AUDIT = {
 
 type ActionLogWriter = { log(input: Record<string, unknown>, transactionalEm?: EntityManager): Promise<unknown> }
 
-export type CreateAccountResult = {
-  userId: string
-  /** The account exists but the invitation e-mail failed; the UI offers "Resend" (`api/users/resend-invite`). */
-  warning?: 'invite_email_failed'
-}
+export type CreateAccountResult = { userId: string }
 
 /** The platform rejects an e-mail already used in the tenant with a 400 whose detail is `email` / `duplicate`. */
 function isDuplicateEmailError(error: unknown): boolean {
@@ -99,11 +84,10 @@ function isDuplicateEmailError(error: unknown): boolean {
 }
 
 /**
- * Creates the user in the organization of `ctx` (the session's selected organization) in the invited state and sends
- * the club's invitation (#1798): `sendAccountInvitation` with the `member` copy — the club's name in the subject, who
- * invites and why, the 48-hour link to set the password, sent as "<club> via Vereino" in `input.invitation.locale`.
- * The platform's own invitation e-mail is never sent. A duplicate e-mail becomes 409 `email_taken`; a failed e-mail
- * leaves the account and returns `invite_email_failed`.
+ * Creates the user in the organization of `ctx` (the session's selected organization) in the invited state. No e-mail
+ * is sent: the caller sends its own invitation (`people`: `sendMemberInvitation` with the person's 7-day personal
+ * invitation link, #2049; the operator account: `sendAccountInvitation`, #999; the pilot club seed none). A duplicate
+ * e-mail becomes 409 `email_taken`.
  */
 export async function createAccount(
   input: CreateAccountInput,
@@ -111,9 +95,6 @@ export async function createAccount(
 ): Promise<CreateAccountResult> {
   const organizationId = ctx.selectedOrganizationId ?? ctx.auth?.orgId
   if (!organizationId || ctx.organizationScope?.selectionRejected) return foundationErrors.throw('scope_denied')
-  if (input.sendInviteEmail !== false && !input.invitation) {
-    throw new Error('[internal] createAccount: the club invitation is required to send the invitation e-mail')
-  }
   const created = await createInvitedUser(input, organizationId, ctx)
   const scope = { tenantId: created.tenantId, organizationId }
   // The side effects `auth.users.create` emits after its write: the persistent `auth.user.created` and the index.
@@ -125,10 +106,7 @@ export async function createAccount(
     events: AUTH_USER_EVENTS,
     indexer: AUTH_USER_INDEXER,
   })
-  if (!input.invitation || input.sendInviteEmail === false) return { userId: created.user.id }
-  const { clubName, locale, linkBase } = input.invitation
-  const sent = await sendAccountInvitation(ctx.container, scope, created.user.id, clubName, locale, 'member', linkBase)
-  return { userId: created.user.id, ...(sent.warning ? { warning: sent.warning } : {}) }
+  return { userId: created.user.id }
 }
 
 /** The CRUD events of `auth.users.create` (the platform's `userCrudEvents`, whose command file is not imported). */
@@ -446,7 +424,7 @@ export async function accountIdsCreatedBetween(
 /**
  * The platform's request-origin check of a security e-mail, with the origin of `linkBase` (a club's address) allowed
  * as well (#1329); a refused origin is 403 `origin_rejected`, never the platform error's 500. Exported for a caller
- * that makes its own link before `sendInvitationAgain` (#1872): it checks first, so a refused host makes no link.
+ * that makes its own link before `sendMemberInvitation` (#1872): it checks first, so a refused host makes no link.
  */
 export async function assertLinkRequestOrigin(
   request: Request | null | undefined,
@@ -475,7 +453,7 @@ export type AccountInvitationResult = {
   warning?: 'invite_email_failed'
 }
 
-export type AccountInvitationVariant = 'club' | 'member' | 'operator'
+export type AccountInvitationVariant = 'club' | 'operator'
 
 /** The club's member invitation as its recipient reads it, without the link (#1899). */
 export type MemberInvitationPreview = InvitationCopy['copy'] & {
@@ -489,15 +467,16 @@ export type MemberInvitationPreview = InvitationCopy['copy'] & {
 }
 
 /**
- * The club's member invitation of `createAccount` rendered in `locale`, from the same copy and sender as the e-mail
- * (`memberInvitationCopy`, `clubSenderName`), for the preview before a bulk invitation (#1899). Reads and writes
- * nothing: no user, no link, no delivery.
+ * The club's first member invitation (`sendMemberInvitation`, kind `first`) rendered in `locale`, from the same copy
+ * and sender as the e-mail (`memberInvitationCopy`, `clubSenderName`), naming a link that lives `validDays` days, for
+ * the preview before a bulk invitation (#1899, #2049). Reads and writes nothing: no user, no link, no delivery.
  */
 export async function memberInvitationPreview(
   clubName: string,
   locale: string | null,
+  validDays: number,
 ): Promise<MemberInvitationPreview> {
-  const params = { club: clubName }
+  const params = { club: clubName, days: validDays }
   return renderLocalized(locale, (translate, resolved) => {
     const { subject, copy } = memberInvitationCopy(translate, params)
     const senderName = clubSenderName(translate, params)
@@ -533,35 +512,9 @@ function clubInvitationCopy(translate: TranslateWithFallbackFn, params: Invitati
   }
 }
 
-/**
- * The club's invitation sent again by staff (#1872): the member copy's tone, with a personal invitation link that
- * lives `days` days (the club's invitation page, not the password page).
- */
-function memberInvitationAgainCopy(
-  translate: TranslateWithFallbackFn,
-  params: InvitationParams & { days: number },
-): InvitationCopy {
-  return {
-    subject: translate('foundation.account.memberInvitationAgain.subject', '{club} sent your invitation again', params),
-    copy: {
-      preview: translate('foundation.account.memberInvitationAgain.preview', 'Join {club} in Vereino', params),
-      title: translate('foundation.account.memberInvitationAgain.title', 'Invitation from {club}', params),
-      body: translate(
-        'foundation.account.memberInvitationAgain.body',
-        '{club} sent you its invitation to Vereino again: the app in which the club shares training sessions, attendance and news with its members and their families. Open the invitation and set your password to sign in. The link is valid for {days} days.',
-        params,
-      ),
-      cta: translate('foundation.account.memberInvitationAgain.cta', 'Open the invitation', params),
-      hint: translate(
-        'foundation.account.memberInvitationAgain.hint',
-        'If you did not expect this invitation or it reached you by mistake, ignore this e-mail: without a password the account stays inactive.',
-        params,
-      ),
-    },
-  }
-}
-
-export type InvitationAgainInput = {
+export type MemberInvitationInput = {
+  /** `first`: the invitation of a new account (#2049); `again`: sent again, or after a changed login e-mail (#1872). */
+  kind: 'first' | 'again'
   clubName: string
   /** The person's locale (`localeForPerson`), never the administrator's request. */
   locale: string | null
@@ -572,25 +525,25 @@ export type InvitationAgainInput = {
 }
 
 /**
- * Sends the club's invitation again (#1872) to the login e-mail of the invited user `userId`, with the link the
- * caller made (`people`' 7-day personal invitation link, as the E53 reminder, DD-FI10), never the platform's
- * 60-minute reset link. Sent as "<club> via Vereino" in `input.locale`, with the member copy's
- * tone ("sent again"). A user outside `scope` answers `scope_denied`. A failed e-mail is the `invite_email_failed`
- * warning; the link stays valid. The caller checks the account state and the request's origin
- * (`assertLinkRequestOrigin`) before it makes the link.
+ * Sends the club's invitation (#1798) to the login e-mail of the invited user `userId`, with the link the caller made
+ * (`people`' 7-day personal invitation link, as the E53 reminder, DD-FI10), never a platform reset link: the first
+ * invitation of a new account (`kind: 'first'`, #2049) or the one sent again (`'again'`, #1872, #1897). Sent as
+ * "<club> via Vereino" in `input.locale`. A user outside `scope` answers `scope_denied`. A failed e-mail is the
+ * `invite_email_failed` warning; the link stays valid. The caller checks the account state and, for a request, its
+ * origin (`assertLinkRequestOrigin`) before it makes the link.
  */
-export async function sendInvitationAgain(
+export async function sendMemberInvitation(
   container: AwilixContainer,
   scope: AccountScope,
   userId: string,
-  input: InvitationAgainInput,
+  input: MemberInvitationInput,
 ): Promise<ResendInvitationResult> {
   const user = await scopedUser(container, scope, userId)
   if (!user) return foundationErrors.throw('scope_denied')
   const sentAt = new Date().toISOString()
   const params = { club: input.clubName, days: input.validDays }
   const { subject, copy, from } = await renderLocalized(input.locale, (translate) => ({
-    ...memberInvitationAgainCopy(translate, params),
+    ...(input.kind === 'first' ? memberInvitationCopy : memberInvitationAgainCopy)(translate, params),
     from: senderWithDisplayName(clubSenderName(translate, params), resolveDefaultEmailFromAddress()),
   }))
   try {
@@ -604,7 +557,7 @@ export async function sendInvitationAgain(
       organizationId: scope.organizationId,
     })
   } catch (error: unknown) {
-    logger.error('Failed to send the invitation again', { err: error, userId: user.id })
+    logger.error('Failed to send the club invitation', { err: error, userId: user.id, kind: input.kind })
     return { sentAt, warning: 'invite_email_failed' }
   }
   return { sentAt }
@@ -639,9 +592,9 @@ function operatorInvitationCopy(translate: TranslateWithFallbackFn, params: Invi
  * row, not looked up by e-mail, so it reaches this user even when the address has an account in another club; earlier
  * unused links of the user stop working. Rendered in `locale` (the club's language). No password is ever set or shown
  * by the operator. A user outside `scope` answers `scope_denied`. `variant` picks the copy: `club` (default) for a
- * club's administrator, `member` for every other account a club creates (`createAccount`, #1798), `operator` for the
- * operator's own account of the pilot register (`pilot_register
- * init-operator-scope`, #999), which administers no club and whose copy names no club.
+ * club's administrator, `operator` for the operator's own account of the pilot register (`pilot_register
+ * init-operator-scope`, #999), which administers no club and whose copy names no club. Every other account a club
+ * creates gets `sendMemberInvitation` with a 7-day personal link instead (#2049).
  * `linkBase` is the club's own address (many clubs spec REQ-M03; #1376): the CLI has no request, so without it the
  * link falls back to `APP_URL`. A club invitation is sent as "<club> via Vereino" (Q-M03); the operator's keeps the
  * instance's default sender.
@@ -679,7 +632,7 @@ export async function sendAccountInvitation(
     variant === 'operator'
       ? { ...operatorInvitationCopy(translate, params), from: null }
       : {
-          ...(variant === 'member' ? memberInvitationCopy : clubInvitationCopy)(translate, params),
+          ...clubInvitationCopy(translate, params),
           from: senderWithDisplayName(clubSenderName(translate, params), resolveDefaultEmailFromAddress()),
         },
   )
