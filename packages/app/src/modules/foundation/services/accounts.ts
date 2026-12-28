@@ -748,6 +748,33 @@ export async function endPasswordSetupLinks(
   return em.nativeUpdate(PasswordReset, { user: user.id, usedAt: null }, { usedAt: now })
 }
 
+/**
+ * The users among `userIds` of the club's scope that hold an unused, unexpired password-setup link at `now` (the
+ * platform's invitation e-mail, its "Resend invite", or a link started from a personal invitation link), for the
+ * counts-only activation report (`people invitations status`, #2050). Reads ids only: no token, no encrypted column.
+ */
+export async function usersWithLiveSetupLink(
+  em: EntityManager,
+  scope: AccountScope,
+  userIds: readonly string[],
+  now: Date = new Date(),
+): Promise<Set<string>> {
+  const unique = [...new Set(userIds)]
+  if (unique.length === 0) return new Set()
+  const users = await em.find(
+    User,
+    { id: { $in: unique }, tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null },
+    { fields: ['id'] },
+  )
+  if (users.length === 0) return new Set()
+  const rows = await em.find(
+    PasswordReset,
+    { user: { $in: users.map((user) => user.id) }, usedAt: null, expiresAt: { $gt: now } },
+    { fields: ['id', 'user'] },
+  )
+  return new Set(rows.map((row) => row.user.id))
+}
+
 export type UpdateAccountInput = { email?: string; password?: string; blocked?: boolean }
 
 /**

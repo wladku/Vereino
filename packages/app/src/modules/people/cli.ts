@@ -9,6 +9,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { jobCommandContext } from '@/modules/foundation'
 import { auditStripAnonymized } from './services/audit-strip'
 import { registerLifeCycleSchedule, registerRetentionSweepSchedule, setUpClubPeople } from './services/club-setup'
+import { invitationStatusOfClub } from './services/invitation-status'
 import { PEOPLE_PAYMENTS_GATE, type PaymentsGate } from './services/payments-gate'
 
 function readOptions(argv: string[], names: readonly string[]): Record<string, string | undefined> {
@@ -277,6 +278,54 @@ const invitationReminders: ModuleCli = {
   },
 }
 
+const INVITATIONS_STATUS_USAGE = `Usage: mercato people invitations status --tenant <tenantId> --org <organizationId>
+
+Counts only (never a name, e-mail or id) how the family contacts of one club activated their accounts: the active
+guardians of every current participant of a group, or the participant without one, each counted once.
+  invited                 every contact with an invited or active account (the sum of the five below)
+  activatedFirstEmail     active, no personal invitation link ever used
+  activatedReminderLink   active, the last used link came from the reminder job
+  activatedStaffLink      active, the last used link was taken by staff (a coach's link or a re-send)
+  stillInvited            invited, with a live password-setup link or an unexpired, unrevoked personal link
+  expired                 invited, every link has ended
+Limits: no column records how an account was activated. An account that opened a link but set the password from the
+first e-mail counts once, by the link. An account activated without a link (the first e-mail, the platform's
+"Resend invite", a social sign-in) counts as the first e-mail. Contacts without an account or with a blocked one are
+not counted.
+`
+
+/**
+ * `people invitations status --tenant <id> --org <id>` (gap analysis round 3, P27; owner decision 2026-12-27 on #2050):
+ * how the families of one club activated their accounts, by channel. Shell only, read only, counts only; prints one
+ * JSON line. The limits of the split are in the usage text above and in `docs/ops/clubs.md`.
+ */
+const invitations: ModuleCli = {
+  command: 'invitations',
+  async run(argv) {
+    const { values, positionals } = parseArgs({
+      args: argv,
+      options: { tenant: { type: 'string' }, org: { type: 'string' }, help: { type: 'boolean' } },
+      strict: false,
+      allowPositionals: true,
+    })
+    const tenant = typeof values.tenant === 'string' ? values.tenant : undefined
+    const org = typeof values.org === 'string' ? values.org : undefined
+    if (values.help === true) {
+      process.stdout.write(INVITATIONS_STATUS_USAGE)
+      return
+    }
+    if (positionals[0] !== 'status' || !tenant || !org) {
+      process.stderr.write(INVITATIONS_STATUS_USAGE)
+      throw new Error('[internal] people invitations: invalid options')
+    }
+    const counts = await invitationStatusOfClub(await createRequestContainer(), {
+      tenantId: tenant,
+      organizationId: org,
+    })
+    process.stdout.write(`${JSON.stringify(counts)}\n`)
+  },
+}
+
 /**
  * `people audit-strip --anonymized [--apply]` (#1664, item 4; owner decision 2026-12-16, option A): strips the earlier
  * audit rows (redo inputs, snapshots, contexts) of every person anonymised before `people.persons.anonymize` did it
@@ -310,6 +359,7 @@ const commands: ModuleCli[] = [
   retentionSweep,
   medicalReminders,
   invitationReminders,
+  invitations,
   auditStrip,
 ]
 
