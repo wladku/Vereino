@@ -9,7 +9,8 @@
 // families of the selection IL-D03 leaves to the club office (a number only, hidden at zero; #1902). With nobody to
 // invite, the sheet names the reason its plan and the counter rows support (every family left to the club office,
 // #1934; no participants; the club office's families; joined; invited) with one next step, or says that the reason is
-// not known (#1900).
+// not known (#1900). Below the list, "Copy text for the group chat" announces the app to the families with no link
+// (#2052).
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -30,6 +31,7 @@ import {
 } from '../../lib/invitation-empty-reasons'
 import { sendBulkInvitations, type BulkSendFailure } from '../bulk-invitation-send'
 import { FAMILIES_SUMMARY_QUERY_KEY } from './FamiliesJoinedCard'
+import { GroupChatAnnouncement } from './GroupChatAnnouncement'
 
 type Item = { personId: string; displayName: string; children: { firstName: string; groupName: string }[] }
 type Preview = {
@@ -280,6 +282,7 @@ function BulkInvite({ groupId, rows }: { groupId: string | null; rows: readonly 
                 )}
               </>
             )}
+            <GroupChatAnnouncement className="min-h-11 w-full sm:w-auto sm:self-start" />
             <div aria-live="polite" role="status" className="flex flex-col gap-2">
               {send.phase === 'sending' ? (
                 <>

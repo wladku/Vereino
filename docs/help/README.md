@@ -2,7 +2,8 @@
 
 Short, task-based guides for a club that uses Vereino, in English and Polish. They describe only what works in the
 current release. The "Start of the club" widget on the administrator's dashboard links here, in the user's language
-(#1877; owner decision on #1859: Markdown in `docs/` first, no page in the app).
+(#1877; owner decision on #1859: Markdown in `docs/` first, no page in the app). The **Help** section of the member
+profile (`/club/profile`, #2051) links the guide for the reader's role and the index, in the reader's language.
 
 | Guide | English | Polski |
 |---|---|---|
@@ -10,6 +11,8 @@ current release. The "Start of the club" widget on the administrator's dashboard
 | The administrator's first evening | [en/administrator-first-evening.md](en/administrator-first-evening.md) | [pl/administrator-first-evening.md](pl/administrator-first-evening.md) |
 | The coach at training | [en/coach-at-training.md](en/coach-at-training.md) | [pl/coach-at-training.md](pl/coach-at-training.md) |
 | The guardian's first sign-in | [en/guardian-first-sign-in.md](en/guardian-first-sign-in.md) | [pl/guardian-first-sign-in.md](pl/guardian-first-sign-in.md) |
+| The treasurer's first month | [en/treasurer-first-month.md](en/treasurer-first-month.md) | [pl/treasurer-first-month.md](pl/treasurer-first-month.md) |
+| The coordinator's launch week | [en/coordinator-launch-week.md](en/coordinator-launch-week.md) | [pl/coordinator-launch-week.md](pl/coordinator-launch-week.md) |
 
 ## Rules for these pages
 
@@ -20,9 +23,10 @@ current release. The "Start of the club" widget on the administrator's dashboard
 - Keep both languages in step: a change to an English page changes the Polish page in the same pull request.
 - Examples and screenshots use only the example club **KS Victoria** and invented people. Never a real club, person,
   address or e-mail: this repository is public.
-- The widget's link points at the language index (`docs/help/<en|pl>/README.md`), so the file names of the guides can
-  change without a code change; the index files themselves keep their names
-  (`club_core/lib/start-checklist.ts`, `clubHelpHref`).
+- The widget's link points at the language index (`docs/help/<en|pl>/README.md`); the index files keep their names.
+  The profile's **Help** links a guide by its file name, one guide per role, the same name in both languages:
+  renaming a guide changes `CLUB_HELP_GUIDES` in `packages/core/src/club-help.ts` in the same pull request (its unit
+  test fails on a guide missing in either language).
 
 Operator documents (creating a club, the pilot register) are in [`docs/ops/`](../ops/); the operator's onboarding
 runbook is [`docs/ops/clubs.md`](../ops/clubs.md).
