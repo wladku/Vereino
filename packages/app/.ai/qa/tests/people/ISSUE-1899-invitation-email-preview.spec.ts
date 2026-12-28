@@ -60,6 +60,8 @@ test('ISSUE-1899 the administrator previews the invitation e-mail exactly as the
     expect(english.subject).toBe(`${clubName} invites you to Vereino`)
     expect(english.senderName).toBe(`${clubName} via Vereino`)
     expect(english.body).toContain(clubName)
+    // The 7-day personal link of the first invitation (#2049).
+    expect(english.body).toContain('7 days')
     expect((await updateClubSettings(request, admin, { defaultLocale: 'pl' })).status).toBe(200)
     const polishAnswer = await previewBulk(request, admin)
     expect(polishAnswer.status, JSON.stringify(polishAnswer.body)).toBe(200)
@@ -70,6 +72,7 @@ test('ISSUE-1899 the administrator previews the invitation e-mail exactly as the
     const answerText = JSON.stringify(polish)
     for (const address of families.emails) expect(answerText).not.toContain(address)
     expect(answerText).not.toContain('/reset/')
+    expect(answerText).not.toContain('/club/i/')
 
     // Reading the preview created no account and sent nothing.
     expect(capturedTo(addresses)).toHaveLength(0)
@@ -143,7 +146,8 @@ test('ISSUE-1899 the administrator previews the invitation e-mail exactly as the
         expect(words(mail.text)).toContain(words(part))
       }
       // The real e-mail carries the personal link the preview leaves out.
-      expect(mail.links.some((link) => link.includes('/reset/'))).toBe(true)
+      expect(mail.links.some((link) => link.includes('/club/i/'))).toBe(true)
+      expect(mail.links.some((link) => link.includes('/reset/'))).toBe(false)
     }
   } finally {
     await club.cleanup()

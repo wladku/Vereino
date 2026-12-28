@@ -20,7 +20,7 @@ import {
   foundationErrors,
   localeForPerson,
   scopeContract,
-  sendInvitationAgain,
+  sendMemberInvitation,
   trustedScopeOf,
   updateAccount,
   type AccountView,
@@ -197,7 +197,8 @@ async function sendPersonalInvitation(
   person: Person,
   rawToken: string,
 ) {
-  return sendInvitationAgain(ctx.container, target, target.userId, {
+  return sendMemberInvitation(ctx.container, target, target.userId, {
+    kind: 'again',
     clubName: club.name,
     locale: await invitationLocale(ctx, target, person),
     inviteUrl: invitationLinkUrl(club.baseUrl, rawToken),

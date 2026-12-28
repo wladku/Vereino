@@ -86,7 +86,7 @@ function resendOn(
   })
 }
 
-/** The links of the e-mails to `address`: the password-setup link of the first invitation, then the personal links. */
+/** The links of the e-mails to `address`: the personal links of the first invitation (#2049) and of each re-send. */
 function resetLinks(address: string): string[] {
   return capturedEmails(address).flatMap((mail) =>
     mail.links.filter((link) => link.includes('/reset/') || link.includes('/club/i/')),

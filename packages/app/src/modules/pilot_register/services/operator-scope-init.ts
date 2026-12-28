@@ -154,14 +154,13 @@ async function ensureOperatorUser(
     }
     return { user: existing, created: false }
   }
-  // The invited user without the platform's e-mail: the platform renders its invitation in the request's locale, and the
-  // CLI has none, so the invitation below is sent in `--locale` instead (#999).
+  // The invited user (`createAccount` sends no e-mail): the platform renders its invitation in the request's locale, and
+  // the CLI has none, so the invitation below is sent in `--locale` instead (#999).
   await createAccount(
     {
       email: options.email,
       ...(options.name ? { name: options.name } : {}),
       roles: [OPERATOR_ROLE],
-      sendInviteEmail: false,
       // The audit entry of the new privileged account names the shell command that created it (#1051).
       auditActor: OPERATOR_INIT_AUDIT_ACTOR,
     },
