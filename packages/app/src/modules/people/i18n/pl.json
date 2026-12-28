@@ -1358,5 +1358,16 @@
   "people.startChecklist.steps.first_coach_sign_in.title__instruction": "Pierwszy instruktor zalogowany",
   "people.startChecklist.steps.first_coach_sign_in.title__classes": "Pierwszy prowadzący zalogowany",
   "people.startChecklist.steps.first_coach_sign_in.hint__instruction": "Poproś instruktora, by zalogował się z e-maila z zaproszeniem.",
-  "people.startChecklist.steps.first_coach_sign_in.hint__classes": "Poproś prowadzącego, by zalogował się z e-maila z zaproszeniem."
+  "people.startChecklist.steps.first_coach_sign_in.hint__classes": "Poproś prowadzącego, by zalogował się z e-maila z zaproszeniem.",
+  "people.groupChat.action": "Kopiuj tekst do czatu grupy",
+  "people.groupChat.close": "Zamknij",
+  "people.groupChat.copied": "Tekst skopiowany. Wklej go do czatu grupy.",
+  "people.groupChat.copy": "Kopiuj",
+  "people.groupChat.description": "Przekaż rodzinom na czacie grupy, że klub korzysta teraz z aplikacji. Tekst nie ma linku: każda rodzina dołącza przez własne zaproszenie.",
+  "people.groupChat.label": "Tekst",
+  "people.groupChat.manual": "Kopiowanie nie jest tu dostępne. Zaznacz tekst i skopiuj go samodzielnie.",
+  "people.groupChat.text": "{club} korzysta teraz z aplikacji Vereino. Aby dołączyć, poszukaj e-maila z zaproszeniem od klubu albo poproś trenera o swój kod.",
+  "people.groupChat.title": "Tekst do czatu grupy",
+  "people.groupChat.text__instruction": "{club} korzysta teraz z aplikacji Vereino. Aby dołączyć, poszukaj e-maila z zaproszeniem od klubu albo poproś instruktora o swój kod.",
+  "people.groupChat.text__classes": "{club} korzysta teraz z aplikacji Vereino. Aby dołączyć, poszukaj e-maila z zaproszeniem od klubu albo poproś prowadzącego o swój kod."
 }

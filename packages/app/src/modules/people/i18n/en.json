@@ -1358,5 +1358,16 @@
   "people.startChecklist.steps.first_coach_sign_in.title__instruction": "First instructor signed in",
   "people.startChecklist.steps.first_coach_sign_in.title__classes": "First instructor signed in",
   "people.startChecklist.steps.first_coach_sign_in.hint__instruction": "Ask an instructor to sign in from the invitation e-mail.",
-  "people.startChecklist.steps.first_coach_sign_in.hint__classes": "Ask an instructor to sign in from the invitation e-mail."
+  "people.startChecklist.steps.first_coach_sign_in.hint__classes": "Ask an instructor to sign in from the invitation e-mail.",
+  "people.groupChat.action": "Copy text for the group chat",
+  "people.groupChat.close": "Close",
+  "people.groupChat.copied": "The text was copied. Paste it into the group chat.",
+  "people.groupChat.copy": "Copy",
+  "people.groupChat.description": "Tell the families in the group chat that the club now uses the app. The text has no link: each family joins with its own invitation.",
+  "people.groupChat.label": "Text",
+  "people.groupChat.manual": "Copying is not available here. Select the text and copy it yourself.",
+  "people.groupChat.text": "{club} now uses the Vereino app. To join, look for the invitation e-mail from the club, or ask the coach for your code.",
+  "people.groupChat.title": "Text for the group chat",
+  "people.groupChat.text__instruction": "{club} now uses the Vereino app. To join, look for the invitation e-mail from the club, or ask the instructor for your code.",
+  "people.groupChat.text__classes": "{club} now uses the Vereino app. To join, look for the invitation e-mail from the club, or ask the instructor for your code."
 }
