@@ -1,0 +1,1 @@
+| 2026-12-28 | S14.1: `security-scan.yml` added, a weekly passive ZAP scan of staging and a Grype scan of the Docker images; findings go to code scanning only, because logs and artifacts of the public repository are public. |
