@@ -39,6 +39,7 @@ export {
   sendInvitationAgain,
   takenLogins,
   updateAccount,
+  usersWithLiveSetupLink,
   type AccountInvitationResult,
   type AccountInvitationVariant,
   type AccountStateView,
