@@ -52,7 +52,7 @@ point, not a new issue.
 None in code; the gap is accepted by design. `foundation_deliveries` records send failures only (DD-M09), and bounce,
 complaint and suppression handling (S12.5, `communication_email_status`) is deferred until the upstream change ships
 (DD-M17, Q14 = C of `.ai/specs/implemented/2026-10-27-vereino-foundation-messaging-primitives.md`; club spec
-`.ai/specs/2026-10-20-vereino-club-management.md`, `communication_email_status` row). The seam that will use it is
+`.ai/specs/implemented/2026-10-20-vereino-club-management.md`, `communication_email_status` row). The seam that will use it is
 `foundation.emailSender` (`packages/app/src/modules/foundation/services/email-sender.ts`, `send(options) → void` over
 `sendEmail`).
 

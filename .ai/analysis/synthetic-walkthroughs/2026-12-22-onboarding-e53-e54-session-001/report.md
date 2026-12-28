@@ -9,7 +9,7 @@
 Stance: adversary (brief mode `own`)
 Panel: 2 runs × 5 personas. Run 1: P01–P05. Run 2: P06–P10.
 Basis: `.ai/specs/product-brief.md` (Target group, Problems, Key flows, with its quotations of non-public interview notes), the research files `2026-10-20-protopersonas.md`, `vpc-coach.md`, `vpc-parent.md` and `journey-current-state-parent.md`, and `docs/ops/clubs.md` §5. Evidence tiers: `[INTERVIEW]` (via the brief's quotations only), `[DOCUMENT]`, `[BENCHMARK]`, `[ASSUMPTION]`.
-Subject: `.ai/specs/2026-12-19-vereino-club-start-checklist.md` (E54) and `.ai/specs/2026-12-19-vereino-family-invitations-after-import.md` (E53), walked through the excerpt [`subject-excerpt.md`](subject-excerpt.md).
+Subject: `.ai/specs/2026-12-19-vereino-club-start-checklist.md` (E54) and `.ai/specs/implemented/2026-12-19-vereino-family-invitations-after-import.md` (E53), walked through the excerpt [`subject-excerpt.md`](subject-excerpt.md).
 Panel snapshot: [`personas.md`](personas.md) (both runs, with source tags)
 Session: `.ai/analysis/synthetic-walkthroughs/2026-12-22-onboarding-e53-e54-session-001/`. The flow is "club start and family onboarding". The report sits under `.ai/analysis/` as issue #1880 asks, not under the skill's default `research/walkthroughs/`.
 Composition: assumed. There is one persona per segment named by the brief and the specs (administrator, coordinator, coach, guardian who uses another club's app, guardian who barely cares). No data gives proportions.

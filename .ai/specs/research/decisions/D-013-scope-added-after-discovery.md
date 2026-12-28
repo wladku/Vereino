@@ -6,7 +6,7 @@ source: product owner's answers in the spec's open questions Q-021…Q-038 and r
 status: confirmed
 ---
 # D-013 Scope added to 1.0 after discovery (REQ-023…REQ-035)
-**Decision:** the Must set of `2026-10-20-moscow.md` (eight items, D-001) is extended with the requirements below. They are Must in the specification `.ai/specs/2026-10-20-vereino-club-management.md`; the specification's phases replace the MoSCoW effort estimate.
+**Decision:** the Must set of `2026-10-20-moscow.md` (eight items, D-001) is extended with the requirements below. They are Must in the specification `.ai/specs/implemented/2026-10-20-vereino-club-management.md`; the specification's phases replace the MoSCoW effort estimate.
 
 | REQ | What | Source |
 |---|---|---|

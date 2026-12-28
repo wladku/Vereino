@@ -1,0 +1,1 @@
+| 2026-12-28 | Close-out round 3 (#2046): the status line says both phases are built (PR #1829, PR #1855); open are only the manual staging check TEST-CF08 (AC-CF01, with the two generic criteria) and the lawyer items L-CF1…L-CF3, which gate the production switch. Stays `In progress`. |
