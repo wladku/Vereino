@@ -13,31 +13,31 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/amazon-bedrock@npm:^5.0.2":
-  version: 5.0.163
-  resolution: "@ai-sdk/amazon-bedrock@npm:5.0.163"
+  version: 5.0.171
+  resolution: "@ai-sdk/amazon-bedrock@npm:5.0.171"
   dependencies:
-    "@ai-sdk/anthropic": "npm:4.0.121"
-    "@ai-sdk/openai": "npm:4.0.136"
-    "@ai-sdk/provider": "npm:4.0.41"
-    "@ai-sdk/provider-utils": "npm:5.0.93"
+    "@ai-sdk/anthropic": "npm:4.0.127"
+    "@ai-sdk/openai": "npm:4.0.143"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
     "@smithy/eventstream-codec": "npm:^4.3.3"
     "@smithy/util-utf8": "npm:^4.3.3"
     aws4fetch: "npm:^1.0.20"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/6fb2dd31f9a4c99fbf1a086a94f571349f9919293daccf1166677fd5ffabfc0d993915cbd2a93b38e58d89bbc6d5a21bc776d3257a0505b68d52bbb0d80d00a8
+  checksum: 10c0/80d73178d7bb5daa411bcfddc3f37cff916c15326c098401016829b73aff3e999f6a25cd4d943e9d47a3f540e9c1cfc6d7f1411f79ddb22beae98cc2c8b1d1c8
   languageName: node
   linkType: hard
 
-"@ai-sdk/anthropic@npm:4.0.121, @ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
-  version: 4.0.121
-  resolution: "@ai-sdk/anthropic@npm:4.0.121"
+"@ai-sdk/anthropic@npm:4.0.127, @ai-sdk/anthropic@npm:^4.0.1, @ai-sdk/anthropic@npm:^4.0.44":
+  version: 4.0.127
+  resolution: "@ai-sdk/anthropic@npm:4.0.127"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.41"
-    "@ai-sdk/provider-utils": "npm:5.0.93"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/996c41f4fddcf2fdd08b04679d4770544e752461d6f1b5fa42c65102f2b8b60e217b81b152e3cc58ff432358c10b8372b3556fdb2b2cddd8af7e6ad006fc05b8
+  checksum: 10c0/42ce7aaf1156947b92ed4837ee7f1eee24bb30593a50e6ae2784be92173c1cb426f1a5549c060741a399d02e81e4d37d5c030d48588c643b74cc0de906fcdce9
   languageName: node
   linkType: hard
 
@@ -56,14 +56,14 @@ __metadata:
   linkType: hard
 
 "@ai-sdk/cohere@npm:^4.0.1, @ai-sdk/cohere@npm:^4.0.14":
-  version: 4.0.98
-  resolution: "@ai-sdk/cohere@npm:4.0.98"
+  version: 4.0.103
+  resolution: "@ai-sdk/cohere@npm:4.0.103"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.41"
-    "@ai-sdk/provider-utils": "npm:5.0.93"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/9f750ba3a442dd3aea7a65fb3935782410c1f2066dd5d3264fe05221c367791003604a3d2c29933c2ee975f07bf865765c5e5f6fb7d26ba2a7b8c69805eae312
+  checksum: 10c0/d3b7eff589b315c9fb96a701b36bfca0e4a28bf2e0738376d9eea2ae7b4442c867f7b3bae24ff1e288460799b196f932138b685fe33d324afa3eca99760169c8
   languageName: node
   linkType: hard
 
@@ -79,28 +79,28 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/gateway@npm:4.0.154":
-  version: 4.0.154
-  resolution: "@ai-sdk/gateway@npm:4.0.154"
+"@ai-sdk/gateway@npm:4.0.179":
+  version: 4.0.179
+  resolution: "@ai-sdk/gateway@npm:4.0.179"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@ai-sdk/provider-utils": "npm:5.0.83"
-    "@vercel/oidc": "npm:3.2.0"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
+    "@vercel/oidc": "npm:6.0.4"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/94bcb199ec18ba8b3dbe7aef99435c4212d1e9030780d11c4c7364bd66e66fd4f1d702f996ab94ac6aa4e7de2084d979e0ba111c7e46b5f512538eefaa6c08fb
+  checksum: 10c0/bbbc34d575390eaac21923414874f05df9c192a12cc759eb1f0b47a6f585f5b9308c2d02a11129d58c0d473e0a5bd08f522b070c50f232b9bc6711154d8c6afa
   languageName: node
   linkType: hard
 
 "@ai-sdk/google@npm:^4.0.2, @ai-sdk/google@npm:^4.0.56":
-  version: 4.0.141
-  resolution: "@ai-sdk/google@npm:4.0.141"
+  version: 4.0.148
+  resolution: "@ai-sdk/google@npm:4.0.148"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.41"
-    "@ai-sdk/provider-utils": "npm:5.0.93"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/2072ee3b3cb766106d6cb3cccbdf3d40a5957b541e3ca132de72a1e6909c8cb441a0475c3af35d0ca354eb400bfe77a22c4c058b503770ffe13b49a12851416a
+  checksum: 10c0/d5a6e1ffa542923bfc56a4ea96fa2bb6b810b8a587d21e8e257f834ebfba2e5c6dbf1cff3589a7ea7a10b5a1ac1aec4f5f903e55e62df7a7ad4834a9dbf4c9db
   languageName: node
   linkType: hard
 
@@ -116,15 +116,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/openai@npm:4.0.136, @ai-sdk/openai@npm:^4.0.50":
-  version: 4.0.136
-  resolution: "@ai-sdk/openai@npm:4.0.136"
+"@ai-sdk/openai@npm:4.0.143, @ai-sdk/openai@npm:^4.0.50":
+  version: 4.0.143
+  resolution: "@ai-sdk/openai@npm:4.0.143"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.41"
-    "@ai-sdk/provider-utils": "npm:5.0.93"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/d5e13575092f02537c0165d203bd226b43ced1c3ef5a77323ce44940ba8de124cadcbc14102c245e9f72821c94e6e0f1e0328168f7478267ea9001ffbd99b9db
+  checksum: 10c0/917668151f402ba04513e70688da0283519f3a77f84d81039c8e2e0ae9feb1f932dd91762f91c0e36530182877cad16726f5d1dfd7794728fe2e38764f1a6a4d
   languageName: node
   linkType: hard
 
@@ -155,31 +155,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/provider-utils@npm:5.0.83":
-  version: 5.0.83
-  resolution: "@ai-sdk/provider-utils@npm:5.0.83"
+"@ai-sdk/provider-utils@npm:5.0.98":
+  version: 5.0.98
+  resolution: "@ai-sdk/provider-utils@npm:5.0.98"
   dependencies:
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@standard-schema/spec": "npm:^1.1.0"
-    "@workflow/serde": "npm:4.1.0"
-    eventsource-parser: "npm:^3.0.8"
-  peerDependencies:
-    zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/e3f3a8d2c71e0aa21156523bd79ef8ae98e2ea11a72c98bc9a69d58499de991575f2baee5e25edf935ac613460bbd540c804439d71822ea2e69c03078219a7f2
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/provider-utils@npm:5.0.93":
-  version: 5.0.93
-  resolution: "@ai-sdk/provider-utils@npm:5.0.93"
-  dependencies:
-    "@ai-sdk/provider": "npm:4.0.41"
+    "@ai-sdk/provider": "npm:4.0.43"
     "@standard-schema/spec": "npm:^1.1.0"
     "@workflow/serde": "npm:4.1.0"
     eventsource-parser: "npm:^3.1.1"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/5a06186cd50805113334737fd616d23843e2906ab59a5042b0163c56333a4dc6e327db8db85150049feb858c7b91b8b3929e9c21435c8865527ebc4800d9cc8a
+  checksum: 10c0/e1b264eb85f2bb9013e6f60457e2986d0894722d920c8f921a11edf42afcbb1559caa36de9bd38d42ce9ff567e598c6bfa31ff729567ab7719bf20355e1c2aba
   languageName: node
   linkType: hard
 
@@ -192,21 +178,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ai-sdk/provider@npm:4.0.39":
-  version: 4.0.39
-  resolution: "@ai-sdk/provider@npm:4.0.39"
+"@ai-sdk/provider@npm:4.0.43":
+  version: 4.0.43
+  resolution: "@ai-sdk/provider@npm:4.0.43"
   dependencies:
     json-schema: "npm:^0.4.0"
-  checksum: 10c0/295f1c7de00ed5308dc1729253fb20deef40659f3c2b2391d5cab43109352af5752b09ed5a52bea9de3cd96dce29c1af0b86189ccaa93edb103380ab0afb37e3
-  languageName: node
-  linkType: hard
-
-"@ai-sdk/provider@npm:4.0.41":
-  version: 4.0.41
-  resolution: "@ai-sdk/provider@npm:4.0.41"
-  dependencies:
-    json-schema: "npm:^0.4.0"
-  checksum: 10c0/88b983339cb6dce555a9d62f8599bd60d932e964fbadbcf2c8172d7cc5382b75e8522d5ad137bfc7ce686149e1992ee1111f3c9e1acdc1dd122c307a07a3579f
+  checksum: 10c0/b226f5ed8b062b5fd993c8a8053fe2b0e343747deb6269012fe100e79bcdf24300bc426afb2e05c014a7c750abfc3382c3e2aa53d16baaae51e8bd1b33cd6e67
   languageName: node
   linkType: hard
 
@@ -217,9 +194,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@apm-js-collab/code-transformer@npm:^0.18.0":
-  version: 0.18.1
-  resolution: "@apm-js-collab/code-transformer@npm:0.18.1"
+"@apm-js-collab/code-transformer@npm:^0.19.0":
+  version: 0.19.0
+  resolution: "@apm-js-collab/code-transformer@npm:0.19.0"
   dependencies:
     "@types/estree": "npm:^1.0.8"
     astring: "npm:^1.9.0"
@@ -229,18 +206,18 @@ __metadata:
     source-map: "npm:^0.6.0"
   bin:
     code-transformer: cli.js
-  checksum: 10c0/253ba76f7efec39a337327e5f23029ab5a8c5b3e3db4e1c41b97636b8e842372c285301f7a3e3a19d344eb9a680091926f6f38e06bdd6233f33a958777094322
+  checksum: 10c0/8ee98246a8160398fb518a547b2b68181200cfa42e09201d6f139524f8c4027e51f9826469720a0fe0adf405f17d3d56f0a8de69ecf087e1549024565f347a42
   languageName: node
   linkType: hard
 
-"@apm-js-collab/tracing-hooks@npm:^0.13.0":
-  version: 0.13.3
-  resolution: "@apm-js-collab/tracing-hooks@npm:0.13.3"
+"@apm-js-collab/tracing-hooks@npm:^0.14.0":
+  version: 0.14.0
+  resolution: "@apm-js-collab/tracing-hooks@npm:0.14.0"
   dependencies:
-    "@apm-js-collab/code-transformer": "npm:^0.18.0"
+    "@apm-js-collab/code-transformer": "npm:^0.19.0"
     debug: "npm:^4.4.1"
     module-details-from-path: "npm:^1.0.4"
-  checksum: 10c0/e6a9345e616652f9a44af05bf893db04ebd1a3f2b2d223fd02dd9f00b6e41b3ff927594a541a7a014db35eedfc03e8442392dc53d8051dd74c426eb1ad443a13
+  checksum: 10c0/28bd14ad269962176af54cd2179ba76c5f008c9ce748beb0d79c8e34a7e5f7e3ebfe778d3ddf483d0a8e0ea0c7aff29f6e7a89e3f641df29fc59f811e754f780
   languageName: node
   linkType: hard
 
@@ -3702,8 +3679,8 @@ __metadata:
   linkType: hard
 
 "@modelcontextprotocol/sdk@npm:^1.29.0, @modelcontextprotocol/sdk@npm:^1.32.0":
-  version: 1.32.2
-  resolution: "@modelcontextprotocol/sdk@npm:1.32.2"
+  version: 1.32.3
+  resolution: "@modelcontextprotocol/sdk@npm:1.32.3"
   dependencies:
     "@hono/node-server": "npm:^1.19.9 || ^2.0.5"
     ajv: "npm:^8.17.1"
@@ -3730,7 +3707,7 @@ __metadata:
       optional: true
     zod:
       optional: false
-  checksum: 10c0/31d045fe1121242ee7871f5fc9d5dc1f2ad622d9a9750fab5c14d1a1da227dd7225b16df0e8f22783356981255b22f5da84d1f74985df264ad79f2f00cc6ac7b
+  checksum: 10c0/f796a598b24cbd6eea7bcb70ff046f0275fd603e5d77d0dd765ca85c96b56566de3e704dcd38f35794c139cad59f2769d3af8355671e1438947fd605470d28d1
   languageName: node
   linkType: hard
 
@@ -3776,98 +3753,98 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-android-arm64@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-android-arm64@npm:1.0.11"
+"@napi-rs/canvas-android-arm64@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-android-arm64@npm:1.2.1"
   conditions: os=android & cpu=arm64
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-darwin-arm64@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-darwin-arm64@npm:1.0.11"
+"@napi-rs/canvas-darwin-arm64@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-darwin-arm64@npm:1.2.1"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-darwin-x64@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-darwin-x64@npm:1.0.11"
+"@napi-rs/canvas-darwin-x64@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-darwin-x64@npm:1.2.1"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-linux-arm-gnueabihf@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-linux-arm-gnueabihf@npm:1.0.11"
+"@napi-rs/canvas-linux-arm-gnueabihf@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-arm-gnueabihf@npm:1.2.1"
   conditions: os=linux & cpu=arm
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-linux-arm64-gnu@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-linux-arm64-gnu@npm:1.0.11"
+"@napi-rs/canvas-linux-arm64-gnu@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-arm64-gnu@npm:1.2.1"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-linux-arm64-musl@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-linux-arm64-musl@npm:1.0.11"
+"@napi-rs/canvas-linux-arm64-musl@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-arm64-musl@npm:1.2.1"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-linux-riscv64-gnu@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-linux-riscv64-gnu@npm:1.0.11"
+"@napi-rs/canvas-linux-riscv64-gnu@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-riscv64-gnu@npm:1.2.1"
   conditions: os=linux & cpu=riscv64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-linux-x64-gnu@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-linux-x64-gnu@npm:1.0.11"
+"@napi-rs/canvas-linux-x64-gnu@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-x64-gnu@npm:1.2.1"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-linux-x64-musl@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-linux-x64-musl@npm:1.0.11"
+"@napi-rs/canvas-linux-x64-musl@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-linux-x64-musl@npm:1.2.1"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-win32-arm64-msvc@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-win32-arm64-msvc@npm:1.0.11"
+"@napi-rs/canvas-win32-arm64-msvc@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-win32-arm64-msvc@npm:1.2.1"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas-win32-x64-msvc@npm:1.0.11":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas-win32-x64-msvc@npm:1.0.11"
+"@napi-rs/canvas-win32-x64-msvc@npm:1.2.1":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas-win32-x64-msvc@npm:1.2.1"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"@napi-rs/canvas@npm:^1.0.10, @napi-rs/canvas@npm:^1.0.8":
-  version: 1.0.11
-  resolution: "@napi-rs/canvas@npm:1.0.11"
+"@napi-rs/canvas@npm:^1.0.13, @napi-rs/canvas@npm:^1.0.8":
+  version: 1.2.1
+  resolution: "@napi-rs/canvas@npm:1.2.1"
   dependencies:
-    "@napi-rs/canvas-android-arm64": "npm:1.0.11"
-    "@napi-rs/canvas-darwin-arm64": "npm:1.0.11"
-    "@napi-rs/canvas-darwin-x64": "npm:1.0.11"
-    "@napi-rs/canvas-linux-arm-gnueabihf": "npm:1.0.11"
-    "@napi-rs/canvas-linux-arm64-gnu": "npm:1.0.11"
-    "@napi-rs/canvas-linux-arm64-musl": "npm:1.0.11"
-    "@napi-rs/canvas-linux-riscv64-gnu": "npm:1.0.11"
-    "@napi-rs/canvas-linux-x64-gnu": "npm:1.0.11"
-    "@napi-rs/canvas-linux-x64-musl": "npm:1.0.11"
-    "@napi-rs/canvas-win32-arm64-msvc": "npm:1.0.11"
-    "@napi-rs/canvas-win32-x64-msvc": "npm:1.0.11"
+    "@napi-rs/canvas-android-arm64": "npm:1.2.1"
+    "@napi-rs/canvas-darwin-arm64": "npm:1.2.1"
+    "@napi-rs/canvas-darwin-x64": "npm:1.2.1"
+    "@napi-rs/canvas-linux-arm-gnueabihf": "npm:1.2.1"
+    "@napi-rs/canvas-linux-arm64-gnu": "npm:1.2.1"
+    "@napi-rs/canvas-linux-arm64-musl": "npm:1.2.1"
+    "@napi-rs/canvas-linux-riscv64-gnu": "npm:1.2.1"
+    "@napi-rs/canvas-linux-x64-gnu": "npm:1.2.1"
+    "@napi-rs/canvas-linux-x64-musl": "npm:1.2.1"
+    "@napi-rs/canvas-win32-arm64-msvc": "npm:1.2.1"
+    "@napi-rs/canvas-win32-x64-msvc": "npm:1.2.1"
   dependenciesMeta:
     "@napi-rs/canvas-android-arm64":
       optional: true
@@ -3893,9 +3870,7 @@ __metadata:
       optional: true
     canvas:
       built: true
-    skia-canvas:
-      built: true
-  checksum: 10c0/a51a1930a29f3b0789db2db423cc5f60f2a4083b1d2c2035c86d373962bd766b016375f877dd8fb1484d0bc78b7dc51d531a5ef96e5b35bc0885da039c0178eb
+  checksum: 10c0/5c8c02febc6ddb9e3cd213c9acf025a30083d4a296adee40f307904c9476e1d7e47092bd9054e3f66eb02702e8a617381a8df39b404ab77565553a1af7aa2aa0
   languageName: node
   linkType: hard
 
@@ -3923,33 +3898,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@newrelic/fn-inspect@npm:^5.1.0":
-  version: 5.1.0
-  resolution: "@newrelic/fn-inspect@npm:5.1.0"
-  dependencies:
-    nan: "npm:^2.22.2"
-    node-gyp: "npm:latest"
-    node-gyp-build: "npm:^4.8.1"
-    prebuildify: "npm:^6.0.1"
-  checksum: 10c0/14b1a1bd1b81a16690945094b3041ec70f51d7a5dcfd3f4eb9759d42efa9f10fe1826b0755597667e8fee5a1a56b3483162c6c0665718a1d020d97b1188c9093
-  languageName: node
-  linkType: hard
-
-"@newrelic/native-metrics@npm:^13.1.0":
-  version: 13.1.0
-  resolution: "@newrelic/native-metrics@npm:13.1.0"
-  dependencies:
-    nan: "npm:^2.22.2"
-    node-gyp: "npm:latest"
-    node-gyp-build: "npm:^4.8.1"
-    prebuildify: "npm:^6.0.1"
-  checksum: 10c0/f1688bdabee686ce8dd57bc74d4a28254f8b5e2cae28e06a9d22d1d84ec8c234168ce4a38875d322800ccd32ba6c7baa674bd26416a201c12d7d09fb8c5a59a2
-  languageName: node
-  linkType: hard
-
-"@newrelic/security-agent@npm:^3.0.0":
-  version: 3.0.4
-  resolution: "@newrelic/security-agent@npm:3.0.4"
+"@newrelic/security-agent@npm:^4.0.1":
+  version: 4.0.1
+  resolution: "@newrelic/security-agent@npm:4.0.1"
   dependencies:
     check-disk-space: "npm:^3.4.0"
     content-type: "npm:^1.0.5"
@@ -3964,11 +3915,11 @@ __metadata:
     request-ip: "npm:^3.3.0"
     ringbufferjs: "npm:^2.0.0"
     semver: "npm:^7.5.4"
-    undici: "npm:^7.19.0"
+    undici: "npm:^7.30.1"
     unescape: "npm:^1.0.1"
     unescape-js: "npm:^1.1.4"
-    ws: "npm:^8.17.1"
-  checksum: 10c0/b2c9e219b09bd948a46af272a0c6a4bde9eeb54785350ed6581bb753b4472f6f41acf3804824a0a53f20241513267931af8430d6e60ab86aa09deb8690325203
+    ws: "npm:^8.22.0"
+  checksum: 10c0/c1eb2ce682e17b8edebba0c89aa63304e34aa500ddf1baef9cb93956c2fe67aca1f72b27f6a6d8b566c215dea7d8bcb4fc8bf0b775f2b62938a9273bf76774eb
   languageName: node
   linkType: hard
 
@@ -5060,26 +5011,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/api-logs@npm:^0.222.0":
-  version: 0.222.0
-  resolution: "@opentelemetry/api-logs@npm:0.222.0"
-  dependencies:
-    "@opentelemetry/api": "npm:^1.3.0"
-  checksum: 10c0/c957f506eff4cf4b2e3e115cb37908f810f7e4fec99aae6eb9ad5832db40743bf35532ac566d765eea6e5a513839a5838f306874c44adb1515444c56257cc727
-  languageName: node
-  linkType: hard
-
-"@opentelemetry/api@npm:^1.3.0, @opentelemetry/api@npm:^1.9.0, @opentelemetry/api@npm:~1.9.1":
-  version: 1.9.1
-  resolution: "@opentelemetry/api@npm:1.9.1"
-  checksum: 10c0/c608485fc8b5a91e1f7e05e843b45b509307456b31cd2ad365933d90813e40ebfedf179f1451c762037e82d7c76aa8500e95d2da3609f640a1206cde5322cd14
-  languageName: node
-  linkType: hard
-
-"@opentelemetry/api@npm:^1.9.1":
+"@opentelemetry/api@npm:^1.10.0, @opentelemetry/api@npm:^1.9.1":
   version: 1.10.0
   resolution: "@opentelemetry/api@npm:1.10.0"
   checksum: 10c0/c666f89d882e2e3ea3780b4e419de3ba7e00a80bf334269c3c8507a5e2b4e453e2bc8368f6230f894d789b206c14dde313ea6f51fa7bc629f0eff8480b5d356b
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/api@npm:^1.3.0, @opentelemetry/api@npm:~1.9.1":
+  version: 1.9.1
+  resolution: "@opentelemetry/api@npm:1.9.1"
+  checksum: 10c0/c608485fc8b5a91e1f7e05e843b45b509307456b31cd2ad365933d90813e40ebfedf179f1451c762037e82d7c76aa8500e95d2da3609f640a1206cde5322cd14
   languageName: node
   linkType: hard
 
@@ -5113,17 +5055,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/core@npm:2.10.0":
-  version: 2.10.0
-  resolution: "@opentelemetry/core@npm:2.10.0"
-  dependencies:
-    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
-  peerDependencies:
-    "@opentelemetry/api": ">=1.0.0 <1.10.0"
-  checksum: 10c0/fe79c3f77881c5cdd5cff17825f847536fb7882d8c7e26356081ab20c1a16910ae54ffb1deb49ec34293cc2da5bf8501f30acb51e7e159184f2320ebba958c3f
-  languageName: node
-  linkType: hard
-
 "@opentelemetry/core@npm:2.12.0, @opentelemetry/core@npm:^2.0.0, @opentelemetry/core@npm:^2.9.0":
   version: 2.12.0
   resolution: "@opentelemetry/core@npm:2.12.0"
@@ -5143,6 +5074,28 @@ __metadata:
   peerDependencies:
     "@opentelemetry/api": ">=1.0.0 <1.10.0"
   checksum: 10c0/2b498ed07594e8e8d569832fffb54fe35479f2fe256651b02ed2c834971c2a50750265afb0e15da348515673d84b357d7ffeb75eb7fe7e63a0fbabd34ad01e65
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/core@npm:3.1.2":
+  version: 3.1.2
+  resolution: "@opentelemetry/core@npm:3.1.2"
+  dependencies:
+    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/70f2eb3b1be2a0b8337864babf9d90ab4d9317ee2fdec1ca0c9bdeae33b76d5d3ce52ff9e966c8e1c2a2eba09b161cbe5be432b82f394fb54322b46e53e448de
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/core@npm:3.2.0":
+  version: 3.2.0
+  resolution: "@opentelemetry/core@npm:3.2.0"
+  dependencies:
+    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/420a553a82937a1ba4b81b1d165193b397c5ab2970e028c9642dbe5bd193690adf35e7270c53bf5cce03ff30622798688b72feb5b15125f21d58b03f1c3b04fa
   languageName: node
   linkType: hard
 
@@ -5223,18 +5176,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/exporter-metrics-otlp-http@npm:^0.221.0":
-  version: 0.221.0
-  resolution: "@opentelemetry/exporter-metrics-otlp-http@npm:0.221.0"
+"@opentelemetry/exporter-metrics-otlp-http@npm:^0.302.0":
+  version: 0.302.0
+  resolution: "@opentelemetry/exporter-metrics-otlp-http@npm:0.302.0"
   dependencies:
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/otlp-exporter-base": "npm:0.221.0"
-    "@opentelemetry/otlp-transformer": "npm:0.221.0"
-    "@opentelemetry/resources": "npm:2.10.0"
-    "@opentelemetry/sdk-metrics": "npm:2.10.0"
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/otlp-exporter-base": "npm:0.302.0"
+    "@opentelemetry/otlp-transformer": "npm:0.302.0"
+    "@opentelemetry/sdk-metrics": "npm:3.1.2"
   peerDependencies:
-    "@opentelemetry/api": ^1.3.0
-  checksum: 10c0/a2e4ba08b5f603bf08f5d8273be9df541162a6cb3bdc92497688e0711c9168805a5b9a994da2cf367a6b8f871d3e210e7cca5cc9313218042dbf206cb808b4c7
+    "@opentelemetry/api": ^1.10.0
+  checksum: 10c0/21b08e8b9d9fff4cb138017b5d1e2cb9d2a959a4673489b8cce4b132f008f27ff747787906dcb0b221d76822d2a036152545dea94117efeb82132fa23ea7a06e
   languageName: node
   linkType: hard
 
@@ -5435,15 +5387,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/otlp-exporter-base@npm:0.221.0, @opentelemetry/otlp-exporter-base@npm:^0.221.0":
-  version: 0.221.0
-  resolution: "@opentelemetry/otlp-exporter-base@npm:0.221.0"
+"@opentelemetry/otlp-exporter-base@npm:0.302.0, @opentelemetry/otlp-exporter-base@npm:^0.302.0":
+  version: 0.302.0
+  resolution: "@opentelemetry/otlp-exporter-base@npm:0.302.0"
   dependencies:
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/otlp-transformer": "npm:0.221.0"
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/otlp-transformer": "npm:0.302.0"
   peerDependencies:
-    "@opentelemetry/api": ^1.3.0
-  checksum: 10c0/7a0d2bc88520127286688374e4ebebacb771bafb1310e68bda04901869eb59d35d90c122f43b48b80e28d8f1a3e984755a4f659d01070954d0d25d2526c2c090
+    "@opentelemetry/api": ^1.10.0
+  checksum: 10c0/3457d993cc41bb42733614a49ce6e90240f95bb7b6db91ae51d8f3a9064fb9713ff16577fbd6f231e7da561c5d96c8f4d7d3cc1991c48e7d931141701d2b4e5f
   languageName: node
   linkType: hard
 
@@ -5477,19 +5429,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/otlp-transformer@npm:0.221.0, @opentelemetry/otlp-transformer@npm:^0.221.0":
-  version: 0.221.0
-  resolution: "@opentelemetry/otlp-transformer@npm:0.221.0"
+"@opentelemetry/otlp-transformer@npm:0.302.0, @opentelemetry/otlp-transformer@npm:^0.302.0":
+  version: 0.302.0
+  resolution: "@opentelemetry/otlp-transformer@npm:0.302.0"
   dependencies:
-    "@opentelemetry/api-logs": "npm:0.221.0"
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/resources": "npm:2.10.0"
-    "@opentelemetry/sdk-logs": "npm:0.221.0"
-    "@opentelemetry/sdk-metrics": "npm:2.10.0"
-    "@opentelemetry/sdk-trace": "npm:2.10.0"
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/resources": "npm:3.1.2"
+    "@opentelemetry/sdk-logs": "npm:3.1.2"
+    "@opentelemetry/sdk-metrics": "npm:3.1.2"
+    "@opentelemetry/sdk-trace": "npm:3.1.2"
   peerDependencies:
-    "@opentelemetry/api": ^1.3.0
-  checksum: 10c0/fdfcf353cbe0a08a025dd77b60b22a4413ba7ab454ac30b6d8e9b1bf10401998e3ddc4007231b5c14828d002cd9a021e8db16ef5e27a56ee28cc45c2fb50810b
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/9ce8fa25748519791fb0beb54f83fac18d684c4d1aa924ada6f29d71c114fd07b5fbd13a01e6ce47694cba9c140d735b20ced2826bf93d36835c605c9c5339c6
   languageName: node
   linkType: hard
 
@@ -5515,19 +5466,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/resources@npm:2.10.0":
-  version: 2.10.0
-  resolution: "@opentelemetry/resources@npm:2.10.0"
-  dependencies:
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
-  peerDependencies:
-    "@opentelemetry/api": ">=1.3.0 <1.10.0"
-  checksum: 10c0/23e227a7fee39f93fee9b956fd7e46558807df633ee5a00b0ce0aed11bef587bf03489e02c330e8e414ab6fe4f011c8fe4d5b03a1fbd0003481f29a428bb9433
-  languageName: node
-  linkType: hard
-
-"@opentelemetry/resources@npm:2.12.0, @opentelemetry/resources@npm:^2.0.1, @opentelemetry/resources@npm:^2.9.0":
+"@opentelemetry/resources@npm:2.12.0, @opentelemetry/resources@npm:^2.9.0":
   version: 2.12.0
   resolution: "@opentelemetry/resources@npm:2.12.0"
   dependencies:
@@ -5551,6 +5490,30 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@opentelemetry/resources@npm:3.1.2":
+  version: 3.1.2
+  resolution: "@opentelemetry/resources@npm:3.1.2"
+  dependencies:
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/5af71461cd9ff53ae7f0d1451288a50965833ed3b305dac4583d19a8e33de3102079f3d95b57bffbe4fc4502891415eed34e8e23760e84126506d4fcdab7949d
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/resources@npm:3.2.0, @opentelemetry/resources@npm:^3.0.0":
+  version: 3.2.0
+  resolution: "@opentelemetry/resources@npm:3.2.0"
+  dependencies:
+    "@opentelemetry/core": "npm:3.2.0"
+    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/1ba42d4ef11ca49a1f6e0bfe71e87ccd88bcb76b8ee4dffedbddbfe4c44e0009845e027914e47f06670fa4a999dcb5de76d7b6e6d50d63336165c43ae0aeb48e
+  languageName: node
+  linkType: hard
+
 "@opentelemetry/sdk-logs@npm:0.220.0, @opentelemetry/sdk-logs@npm:^0.220.0":
   version: 0.220.0
   resolution: "@opentelemetry/sdk-logs@npm:0.220.0"
@@ -5565,29 +5528,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/sdk-logs@npm:0.221.0":
-  version: 0.221.0
-  resolution: "@opentelemetry/sdk-logs@npm:0.221.0"
+"@opentelemetry/sdk-logs@npm:3.1.2":
+  version: 3.1.2
+  resolution: "@opentelemetry/sdk-logs@npm:3.1.2"
   dependencies:
-    "@opentelemetry/api-logs": "npm:0.221.0"
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/resources": "npm:2.10.0"
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/resources": "npm:3.1.2"
     "@opentelemetry/semantic-conventions": "npm:^1.29.0"
   peerDependencies:
-    "@opentelemetry/api": ">=1.4.0 <1.10.0"
-  checksum: 10c0/3047a8d6aed684da71f53ab47793820870d4c73edc76ac1a00aafdad3faaf66c2ae5a271a9019bfc463c564b542d2988310317e071ecb74c4b2cb0129b7e8e47
-  languageName: node
-  linkType: hard
-
-"@opentelemetry/sdk-metrics@npm:2.10.0":
-  version: 2.10.0
-  resolution: "@opentelemetry/sdk-metrics@npm:2.10.0"
-  dependencies:
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/resources": "npm:2.10.0"
-  peerDependencies:
-    "@opentelemetry/api": ">=1.9.0 <1.10.0"
-  checksum: 10c0/4f952a5c33790ec61b399beb11b64104fd51cc5f8d749a3b6c8a2e7b89512aa3b59470c3ebd297322d1922458aaf93a071727bc865d2049fab360f8ca2cf3057
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/c72243606a9e891d6cb364bd8336de1446e3e2a4447da1a094bc2e20fbf7a1d09df3679eaeb7b54d230cd9eadb82c8d73bf8b8e24614e6710d2ce8e6f70990cf
   languageName: node
   linkType: hard
 
@@ -5603,7 +5553,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/sdk-metrics@npm:^2.0.1, @opentelemetry/sdk-metrics@npm:^2.9.0":
+"@opentelemetry/sdk-metrics@npm:3.1.2":
+  version: 3.1.2
+  resolution: "@opentelemetry/sdk-metrics@npm:3.1.2"
+  dependencies:
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/resources": "npm:3.1.2"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/53b0bd235c1b1119d3a8c03e4c3efd6dacef3e407fe666fbb361d97adbe54e7f2b00600d8312cb66d2cba5e93bf7721a6315f59675489e938434cde407526384
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/sdk-metrics@npm:^2.9.0":
   version: 2.12.0
   resolution: "@opentelemetry/sdk-metrics@npm:2.12.0"
   dependencies:
@@ -5612,6 +5574,18 @@ __metadata:
   peerDependencies:
     "@opentelemetry/api": ">=1.9.0 <1.10.0"
   checksum: 10c0/ade35092d89de10ff3fe5058c632bf26c2dc21a74336e7946bd46156f58f85aab048fb30367cb091494b099242711895b27624efb31e78551ee6b2d05eee0c52
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/sdk-metrics@npm:^3.0.0":
+  version: 3.2.0
+  resolution: "@opentelemetry/sdk-metrics@npm:3.2.0"
+  dependencies:
+    "@opentelemetry/core": "npm:3.2.0"
+    "@opentelemetry/resources": "npm:3.2.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/6f4f3c0ef9ed439c9582515d450837a4e5043e9dfb4307ae4417a4deb8716d23fbe77c6d214e77d1dfe9f37ee729578f98537bf98260682e979d97aafb96671f
   languageName: node
   linkType: hard
 
@@ -5730,19 +5704,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@opentelemetry/sdk-trace@npm:2.10.0":
-  version: 2.10.0
-  resolution: "@opentelemetry/sdk-trace@npm:2.10.0"
-  dependencies:
-    "@opentelemetry/core": "npm:2.10.0"
-    "@opentelemetry/resources": "npm:2.10.0"
-    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
-  peerDependencies:
-    "@opentelemetry/api": ">=1.3.0 <1.10.0"
-  checksum: 10c0/8f22a90d197cc6eec8dc3b5a6f81aa7118726052ebcad44948d1e9b146ec897c710f449c73dbda3ce7c580aca17c8c84976928048bb3e1e1428a229b931ede2e
-  languageName: node
-  linkType: hard
-
 "@opentelemetry/sdk-trace@npm:2.12.0":
   version: 2.12.0
   resolution: "@opentelemetry/sdk-trace@npm:2.12.0"
@@ -5766,6 +5727,19 @@ __metadata:
   peerDependencies:
     "@opentelemetry/api": ">=1.3.0 <1.10.0"
   checksum: 10c0/8a6d2be45c3be8a66b455443edd0f1dcb571fc9e12edc310a87ae87a6cb15303a36d0b91ba5b5595e5f5715adc75316a171097b71e96014584c634c398c09043
+  languageName: node
+  linkType: hard
+
+"@opentelemetry/sdk-trace@npm:3.1.2":
+  version: 3.1.2
+  resolution: "@opentelemetry/sdk-trace@npm:3.1.2"
+  dependencies:
+    "@opentelemetry/core": "npm:3.1.2"
+    "@opentelemetry/resources": "npm:3.1.2"
+    "@opentelemetry/semantic-conventions": "npm:^1.29.0"
+  peerDependencies:
+    "@opentelemetry/api": ">=1.10.0 <1.11.0"
+  checksum: 10c0/587d517d0fdfe88fc0b649d30c834e69d4ccc007002f6b4ba4b381923957f14f0d8e4c8a19eef5f17d539db1cace09c5315bb5e42a03ead9eb8d9292ba58db62
   languageName: node
   linkType: hard
 
@@ -6685,16 +6659,17 @@ __metadata:
   linkType: hard
 
 "@radix-ui/react-checkbox@npm:^1.3.11":
-  version: 1.4.1
-  resolution: "@radix-ui/react-checkbox@npm:1.4.1"
+  version: 1.4.6
+  resolution: "@radix-ui/react-checkbox@npm:1.4.6"
   dependencies:
-    "@radix-ui/primitive": "npm:1.2.0"
-    "@radix-ui/react-compose-refs": "npm:1.1.5"
-    "@radix-ui/react-context": "npm:1.3.0"
-    "@radix-ui/react-presence": "npm:1.1.11"
-    "@radix-ui/react-primitive": "npm:2.2.0"
-    "@radix-ui/react-use-controllable-state": "npm:1.3.0"
-    "@radix-ui/react-use-size": "npm:1.1.5"
+    "@radix-ui/react-compose-refs": "npm:1.1.7"
+    "@radix-ui/react-context": "npm:1.3.2"
+    "@radix-ui/react-presence": "npm:1.1.15"
+    "@radix-ui/react-primitive": "npm:2.2.4"
+    "@radix-ui/react-use-controllable-state": "npm:1.3.4"
+    "@radix-ui/react-use-is-hydrated": "npm:0.1.5"
+    "@radix-ui/react-use-size": "npm:1.1.8"
+    "@radix-ui/utils": "npm:0.0.6"
   peerDependencies:
     "@types/react": "*"
     "@types/react-dom": "*"
@@ -6705,7 +6680,7 @@ __metadata:
       optional: true
     "@types/react-dom":
       optional: true
-  checksum: 10c0/2e3401758684f95a0c0d987f63e0954dde5feb0e35c2fe84df77c6eccbce927d2217ba4f7455baf596c196866911a0c0628608b3be1065f3e308dc2cb670105d
+  checksum: 10c0/b5ca82cd08b0a308c5b48c4861c1331d2beb30791ee5fe89894123c52726bc0f7c78756fe22163b468a9c3085c45e977425d215e5755e9e98aacb454d79a9a46
   languageName: node
   linkType: hard
 
@@ -6834,23 +6809,22 @@ __metadata:
   linkType: hard
 
 "@radix-ui/react-dialog@npm:^1.1.11, @radix-ui/react-dialog@npm:^1.1.23, @radix-ui/react-dialog@npm:^1.1.6":
-  version: 1.3.1
-  resolution: "@radix-ui/react-dialog@npm:1.3.1"
+  version: 1.3.6
+  resolution: "@radix-ui/react-dialog@npm:1.3.6"
   dependencies:
-    "@radix-ui/primitive": "npm:1.2.0"
-    "@radix-ui/react-compose-refs": "npm:1.1.5"
-    "@radix-ui/react-context": "npm:1.3.0"
-    "@radix-ui/react-dismissable-layer": "npm:1.2.1"
-    "@radix-ui/react-focus-guards": "npm:1.2.0"
-    "@radix-ui/react-focus-scope": "npm:1.3.1"
-    "@radix-ui/react-id": "npm:1.1.4"
-    "@radix-ui/react-portal": "npm:1.2.0"
-    "@radix-ui/react-presence": "npm:1.1.11"
-    "@radix-ui/react-primitive": "npm:2.2.0"
-    "@radix-ui/react-slot": "npm:1.5.0"
-    "@radix-ui/react-use-controllable-state": "npm:1.3.0"
-    "@radix-ui/react-use-layout-effect": "npm:1.1.4"
-    aria-hidden: "npm:^1.2.4"
+    "@radix-ui/react-compose-refs": "npm:1.1.7"
+    "@radix-ui/react-context": "npm:1.3.2"
+    "@radix-ui/react-dismissable-layer": "npm:1.2.5"
+    "@radix-ui/react-focus-guards": "npm:1.2.2"
+    "@radix-ui/react-focus-scope": "npm:1.3.5"
+    "@radix-ui/react-id": "npm:1.1.7"
+    "@radix-ui/react-portal": "npm:1.3.1"
+    "@radix-ui/react-presence": "npm:1.1.15"
+    "@radix-ui/react-primitive": "npm:2.2.4"
+    "@radix-ui/react-slot": "npm:1.5.4"
+    "@radix-ui/react-use-controllable-state": "npm:1.3.4"
+    "@radix-ui/react-use-layout-effect": "npm:1.1.6"
+    "@radix-ui/utils": "npm:0.0.6"
     react-remove-scroll: "npm:^2.7.2"
   peerDependencies:
     "@types/react": "*"
@@ -6862,7 +6836,7 @@ __metadata:
       optional: true
     "@types/react-dom":
       optional: true
-  checksum: 10c0/bd52d10611407f85dd705011a763fec7c516de47af2c09bdcf45eb8ca7937accd71da45af57457fff725744b3729d8928c6c6e3a3fa9e16101942a5a22dc9544
+  checksum: 10c0/81921e1f8bf4bf6f3620478e4bf74d2972cde683cebfe1563a5b96d06b3f7342ff21d4dd3ba7b8009c40f92e9f5567dd8a927c8b3a1641fd38bc1e7f4b8bd2fe
   languageName: node
   linkType: hard
 
@@ -7071,10 +7045,10 @@ __metadata:
   linkType: hard
 
 "@radix-ui/react-label@npm:^2.1.15":
-  version: 2.1.17
-  resolution: "@radix-ui/react-label@npm:2.1.17"
+  version: 2.1.21
+  resolution: "@radix-ui/react-label@npm:2.1.21"
   dependencies:
-    "@radix-ui/react-primitive": "npm:2.2.0"
+    "@radix-ui/react-primitive": "npm:2.2.4"
   peerDependencies:
     "@types/react": "*"
     "@types/react-dom": "*"
@@ -7085,7 +7059,7 @@ __metadata:
       optional: true
     "@types/react-dom":
       optional: true
-  checksum: 10c0/f922f91a209d185db83f786b5f475ff578ae623fb0c4816946d5058ae322005374592b7c6a8628483c64f0b7053d451ee674275b37a87e87ed1845e9fa00fb84
+  checksum: 10c0/cc8d1afda4b6dd081589535cb36f0d31c0f8efc1a9290aa9f7f420692d23f4878a3f918ce03932916b25c9b30d3f0d47c69f2dbe718f80d5757d422495891838
   languageName: node
   linkType: hard
 
@@ -7125,24 +7099,23 @@ __metadata:
   linkType: hard
 
 "@radix-ui/react-popover@npm:^1.1.11, @radix-ui/react-popover@npm:^1.1.17, @radix-ui/react-popover@npm:^1.1.23":
-  version: 1.3.1
-  resolution: "@radix-ui/react-popover@npm:1.3.1"
+  version: 1.4.1
+  resolution: "@radix-ui/react-popover@npm:1.4.1"
   dependencies:
-    "@radix-ui/primitive": "npm:1.2.0"
-    "@radix-ui/react-compose-refs": "npm:1.1.5"
-    "@radix-ui/react-context": "npm:1.3.0"
-    "@radix-ui/react-dismissable-layer": "npm:1.2.1"
-    "@radix-ui/react-focus-guards": "npm:1.2.0"
-    "@radix-ui/react-focus-scope": "npm:1.3.1"
-    "@radix-ui/react-id": "npm:1.1.4"
-    "@radix-ui/react-popper": "npm:1.4.0"
-    "@radix-ui/react-portal": "npm:1.2.0"
-    "@radix-ui/react-presence": "npm:1.1.11"
-    "@radix-ui/react-primitive": "npm:2.2.0"
-    "@radix-ui/react-slot": "npm:1.5.0"
-    "@radix-ui/react-use-controllable-state": "npm:1.3.0"
-    "@radix-ui/react-use-layout-effect": "npm:1.1.4"
-    aria-hidden: "npm:^1.2.4"
+    "@radix-ui/react-compose-refs": "npm:1.1.7"
+    "@radix-ui/react-context": "npm:1.3.2"
+    "@radix-ui/react-dismissable-layer": "npm:1.2.5"
+    "@radix-ui/react-focus-guards": "npm:1.2.2"
+    "@radix-ui/react-focus-scope": "npm:1.3.5"
+    "@radix-ui/react-id": "npm:1.1.7"
+    "@radix-ui/react-popper": "npm:1.5.1"
+    "@radix-ui/react-portal": "npm:1.3.1"
+    "@radix-ui/react-presence": "npm:1.1.15"
+    "@radix-ui/react-primitive": "npm:2.2.4"
+    "@radix-ui/react-slot": "npm:1.5.4"
+    "@radix-ui/react-use-controllable-state": "npm:1.3.4"
+    "@radix-ui/react-use-layout-effect": "npm:1.1.6"
+    "@radix-ui/utils": "npm:0.0.6"
     react-remove-scroll: "npm:^2.7.2"
   peerDependencies:
     "@types/react": "*"
@@ -7154,7 +7127,7 @@ __metadata:
       optional: true
     "@types/react-dom":
       optional: true
-  checksum: 10c0/dabadf001b3ea9d9ad4417ed45ea0507b2cc9db1a13ff389f345ad447439e67d7ca6e0038e0532f5bea83d47d7517f3c75e802c9658d11448eba872ead1833a6
+  checksum: 10c0/26865ec902c40cfa0bf5003be223bf4313fdc0e93f465b83a1167f2c70625d66840463591ab9e254d09eb444b2674971456c868463897736e1bb30b8876d9a87
   languageName: node
   linkType: hard
 
@@ -7529,7 +7502,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-slot@npm:1.5.0, @radix-ui/react-slot@npm:^1.3.3":
+"@radix-ui/react-slot@npm:1.5.0":
   version: 1.5.0
   resolution: "@radix-ui/react-slot@npm:1.5.0"
   dependencies:
@@ -7544,7 +7517,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@radix-ui/react-slot@npm:1.5.4":
+"@radix-ui/react-slot@npm:1.5.4, @radix-ui/react-slot@npm:^1.3.3":
   version: 1.5.4
   resolution: "@radix-ui/react-slot@npm:1.5.4"
   dependencies:
@@ -7632,23 +7605,23 @@ __metadata:
   linkType: hard
 
 "@radix-ui/react-tooltip@npm:^1.2.10, @radix-ui/react-tooltip@npm:^1.2.16, @radix-ui/react-tooltip@npm:^1.2.4":
-  version: 1.4.1
-  resolution: "@radix-ui/react-tooltip@npm:1.4.1"
+  version: 1.5.1
+  resolution: "@radix-ui/react-tooltip@npm:1.5.1"
   dependencies:
-    "@radix-ui/primitive": "npm:1.2.0"
-    "@radix-ui/react-compose-refs": "npm:1.1.5"
-    "@radix-ui/react-context": "npm:1.3.0"
-    "@radix-ui/react-dismissable-layer": "npm:1.2.1"
-    "@radix-ui/react-focus-scope": "npm:1.3.1"
-    "@radix-ui/react-id": "npm:1.1.4"
-    "@radix-ui/react-popper": "npm:1.4.0"
-    "@radix-ui/react-portal": "npm:1.2.0"
-    "@radix-ui/react-presence": "npm:1.1.11"
-    "@radix-ui/react-primitive": "npm:2.2.0"
-    "@radix-ui/react-slot": "npm:1.5.0"
-    "@radix-ui/react-use-controllable-state": "npm:1.3.0"
-    "@radix-ui/react-use-layout-effect": "npm:1.1.4"
-    "@radix-ui/react-visually-hidden": "npm:1.2.13"
+    "@radix-ui/react-compose-refs": "npm:1.1.7"
+    "@radix-ui/react-context": "npm:1.3.2"
+    "@radix-ui/react-dismissable-layer": "npm:1.2.5"
+    "@radix-ui/react-focus-scope": "npm:1.3.5"
+    "@radix-ui/react-id": "npm:1.1.7"
+    "@radix-ui/react-popper": "npm:1.5.1"
+    "@radix-ui/react-portal": "npm:1.3.1"
+    "@radix-ui/react-presence": "npm:1.1.15"
+    "@radix-ui/react-primitive": "npm:2.2.4"
+    "@radix-ui/react-slot": "npm:1.5.4"
+    "@radix-ui/react-use-controllable-state": "npm:1.3.4"
+    "@radix-ui/react-use-layout-effect": "npm:1.1.6"
+    "@radix-ui/react-visually-hidden": "npm:1.2.17"
+    "@radix-ui/utils": "npm:0.0.6"
   peerDependencies:
     "@types/react": "*"
     "@types/react-dom": "*"
@@ -7659,7 +7632,7 @@ __metadata:
       optional: true
     "@types/react-dom":
       optional: true
-  checksum: 10c0/175f86e5bce255e1bbb32daa9e2fa674cb743042bb288d8d86cfc9bf03e31a59820fe94d131f5a01994a5b36a971af62aac7ee05bbcf5be4fb35979c5b91dba6
+  checksum: 10c0/c89322ed60bfb0b8031aef26893e58fc407eb9503665c80574685526a64dd1cf60719e84bb15a98b7a0a2d492578aece042c4a9221771d701e7d4c9a56c41551
   languageName: node
   linkType: hard
 
@@ -7873,6 +7846,25 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@radix-ui/react-visually-hidden@npm:1.2.17":
+  version: 1.2.17
+  resolution: "@radix-ui/react-visually-hidden@npm:1.2.17"
+  dependencies:
+    "@radix-ui/react-primitive": "npm:2.2.4"
+  peerDependencies:
+    "@types/react": "*"
+    "@types/react-dom": "*"
+    react: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+    react-dom: ^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    "@types/react-dom":
+      optional: true
+  checksum: 10c0/767b887a04cdbc408084bae0b85b6e55d4906c82bcc4ebe3dc4de7da82755760dc2defb2e0001165538076814c1d57cc5854d2549f5401c1e2a52873d6e2b874
+  languageName: node
+  linkType: hard
+
 "@radix-ui/rect@npm:1.1.3":
   version: 1.1.3
   resolution: "@radix-ui/rect@npm:1.1.3"
@@ -8083,9 +8075,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-email/render@npm:>=2.3.1":
-  version: 2.3.1
-  resolution: "@react-email/render@npm:2.3.1"
+"@react-email/render@npm:>=2.3.2":
+  version: 2.3.2
+  resolution: "@react-email/render@npm:2.3.2"
   dependencies:
     entities: "npm:^4.5.0"
     html-to-text: "npm:^10.0.1"
@@ -8094,7 +8086,7 @@ __metadata:
   peerDependencies:
     react: ^18.0 || ^19.0 || ^19.0.0-rc
     react-dom: ^18.0 || ^19.0 || ^19.0.0-rc
-  checksum: 10c0/56a20be47a1df4f6a3ff31d786f1316639ffc5486706add438c04409a987c718a81e2572327a7770d50bf23927e2cbef37e8d88e16c9be00bfaf08af1628a49d
+  checksum: 10c0/a90e55293d93d07b679feeebe2b3c90c60eb386f1740e3ca26e2af21754ba31a94666e6d5f5669cef5548f3d4cd6d978c0b00030cc45c5d408bb572231718d8e
   languageName: node
   linkType: hard
 
@@ -8890,81 +8882,89 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@tanstack/query-core@npm:5.104.3":
-  version: 5.104.3
-  resolution: "@tanstack/query-core@npm:5.104.3"
-  checksum: 10c0/2d21f625818069d907d5d7a09555a0687a445bdf929891214a804636987dd8c4fb7b35468cecb0d9c353c9012fca431a105314bd0ada726537c1188711376e83
+"@tanstack/query-core@npm:5.108.9":
+  version: 5.108.9
+  resolution: "@tanstack/query-core@npm:5.108.9"
+  checksum: 10c0/d6a8dd6de4fd5bc8b4cb46d738dea3788d485f7077e00627c432a32eb361bcfe82770e949e627d3a6035bc7c519252cbadef46a36c7c89a45dd39c63553dd790
   languageName: node
   linkType: hard
 
 "@tanstack/react-query@npm:^5.102.8":
-  version: 5.104.3
-  resolution: "@tanstack/react-query@npm:5.104.3"
+  version: 5.108.9
+  resolution: "@tanstack/react-query@npm:5.108.9"
   dependencies:
-    "@tanstack/query-core": "npm:5.104.3"
+    "@tanstack/query-core": "npm:5.108.9"
   peerDependencies:
+    "@types/react": ^18 || ^19
     react: ^18 || ^19
-  checksum: 10c0/ff797cfb3d4c6cbe49c3bfae9475df50985fbe2064e470325c287d3b86d019d8be7f25291a9c02ccc319fcf8df968181088278472cf72b9cb68a4f6786263721
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/d47a65023fdb5f2dcd9d9581d049be1be04651ffc1a6b03e170f1a2ac30ed8b88ade8a87fe50332e95115ccb21a4fe71fd4a9038f08ec653313cb0ebcc5eb077
   languageName: node
   linkType: hard
 
-"@tanstack/react-store@npm:^0.11.2":
-  version: 0.11.2
-  resolution: "@tanstack/react-store@npm:0.11.2"
+"@tanstack/react-store@npm:^0.11.4":
+  version: 0.11.4
+  resolution: "@tanstack/react-store@npm:0.11.4"
   dependencies:
-    "@tanstack/store": "npm:0.11.2"
+    "@tanstack/store": "npm:0.11.3"
     use-sync-external-store: "npm:^1.6.0"
   peerDependencies:
+    "@types/react": "*"
     react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
     react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/a755aa369c13824709ca5b29355ab7a72ba913d3561786f993412c8c375f36c54b20c0366bd406cf21b363b12e516a251a774ee7140479571b628e895448a93d
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/d2fc2abae241625b78d61ea778894ad045088fe15362fbff0af75be7e13cbb677b05229e21f83c321ed1e32ac0cce9bbfcce8e28f957bda5e46c3bc76e6f8f7e
   languageName: node
   linkType: hard
 
 "@tanstack/react-table@npm:^9.2.3":
-  version: 9.3.1
-  resolution: "@tanstack/react-table@npm:9.3.1"
+  version: 9.3.7
+  resolution: "@tanstack/react-table@npm:9.3.7"
   dependencies:
-    "@tanstack/react-store": "npm:^0.11.2"
-    "@tanstack/table-core": "npm:9.3.1"
+    "@tanstack/react-store": "npm:^0.11.4"
+    "@tanstack/table-core": "npm:9.3.7"
   peerDependencies:
     react: ">=18"
-  checksum: 10c0/f9661605c1aa1308622cb26cd6867bd84c446c1a7586be2248d8aee1637ca918fa31740fdc3147fd08faf9a0409111b2a71c6c48a5cd2d920b97607b91966461
+  checksum: 10c0/1d90e971b8525c663a6403557e31a7d8501b90db340dc3fe390d176a8a6a62219e1d40641495191d0feea35cd5f273b278a46b40415df9b652f1882df7601a99
   languageName: node
   linkType: hard
 
 "@tanstack/react-virtual@npm:^3.14.4, @tanstack/react-virtual@npm:^3.14.6":
-  version: 3.14.32
-  resolution: "@tanstack/react-virtual@npm:3.14.32"
+  version: 3.15.4
+  resolution: "@tanstack/react-virtual@npm:3.15.4"
   dependencies:
-    "@tanstack/virtual-core": "npm:3.19.17"
+    "@tanstack/virtual-core": "npm:3.22.2"
   peerDependencies:
     react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
     react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-  checksum: 10c0/b3ca3e3b80682296fb2bfb93337d0b6e462921704473a3c0d2cced53ea9226cfd154ac871b90e454c314ac293e086164154a64d102c43c50f50a9e7235be1bdb
+  checksum: 10c0/08ea53434a2b5740530c6166e962efa5918cee84326732e83a214a613a5c8cdf3b8dd7474a36b6ece13c81fa2756a51717f158f41c04244b11ac19ae74eeba8a
   languageName: node
   linkType: hard
 
-"@tanstack/store@npm:0.11.2, @tanstack/store@npm:^0.11.2":
-  version: 0.11.2
-  resolution: "@tanstack/store@npm:0.11.2"
-  checksum: 10c0/5422149c853c16e642a0ddfb51c2b4a867a11516069d3b9647659212e9762b86d609144de6ac6ec099b0360c3b198d1243f613148d69c1028dee56382f0430cd
+"@tanstack/store@npm:0.11.3, @tanstack/store@npm:^0.11.3":
+  version: 0.11.3
+  resolution: "@tanstack/store@npm:0.11.3"
+  checksum: 10c0/4a3ca3c4e3b4eb93b9683cb154ac8f51fbd18cef5a8e30b1f246bbf8e3a44d8f2918f7e844d5e62a6c814b0a2ef9d4e97abff232f55445a41c618aca371984db
   languageName: node
   linkType: hard
 
-"@tanstack/table-core@npm:9.3.1":
-  version: 9.3.1
-  resolution: "@tanstack/table-core@npm:9.3.1"
+"@tanstack/table-core@npm:9.3.7":
+  version: 9.3.7
+  resolution: "@tanstack/table-core@npm:9.3.7"
   dependencies:
-    "@tanstack/store": "npm:^0.11.2"
-  checksum: 10c0/c3210477e552a046e9e80b8108dd5bad00d7651481ff47a2ffe7d18b0f51d4dcbeaa2e4d05fd8c2af2175ba7d6f730c597d0e791faa0032cea10b1fdc4b747d8
+    "@tanstack/store": "npm:^0.11.3"
+  checksum: 10c0/e79f82df2c015c49a87284cbcb514684587264f7d21d75b758858733375f7824a4fc4099fb1d74f4d9ceb2b112bd8e2aa0d9be234399719540a9bf5556956c75
   languageName: node
   linkType: hard
 
-"@tanstack/virtual-core@npm:3.19.17":
-  version: 3.19.17
-  resolution: "@tanstack/virtual-core@npm:3.19.17"
-  checksum: 10c0/1f08378fe656712982d30b1c7c24f172178440fc4a48ea9fb1ddc6809ebfa14362b2e8bf07ad96c1b63f900fce4556fb149ae89d49dfd8ad78f8b9e1bad9b24c
+"@tanstack/virtual-core@npm:3.22.2":
+  version: 3.22.2
+  resolution: "@tanstack/virtual-core@npm:3.22.2"
+  checksum: 10c0/2cd6e19bf369c2140742684887a99d74fa56913d2e86e3babd19d1f3c51885e6132a2226bc09c72b5d7157dc413cb68bb97b3b493a30914fef6c23d7c338a5bb
   languageName: node
   linkType: hard
 
@@ -10491,8 +10491,8 @@ __metadata:
   linkType: hard
 
 "@uiw/react-md-editor@npm:^4.1.0":
-  version: 4.1.2
-  resolution: "@uiw/react-md-editor@npm:4.1.2"
+  version: 4.2.7
+  resolution: "@uiw/react-md-editor@npm:4.2.7"
   dependencies:
     "@babel/runtime": "npm:^7.14.6"
     "@uiw/react-markdown-preview": "npm:^5.2.0"
@@ -10501,7 +10501,7 @@ __metadata:
   peerDependencies:
     react: ">=16.8.0"
     react-dom: ">=16.8.0"
-  checksum: 10c0/eea762cca64d33f54228ebe66b3e414fb6d98c87f04ac8975678480231f745a08e25df6da8812475288d523c316fcc28bef672617e1ccf9968bcfc44bf4c844d
+  checksum: 10c0/ead4367c3ec3ff6d969759f8be958d8f6ee5d480b30239fc0c386247f7f40923dc8e926a4db82d029c72b24baf70791719cf794e0a37c8ac1fec9ac0d804ce39
   languageName: node
   linkType: hard
 
@@ -10670,10 +10670,32 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vercel/oidc@npm:3.2.0":
-  version: 3.2.0
-  resolution: "@vercel/oidc@npm:3.2.0"
-  checksum: 10c0/98318d3236f58c296616c8c2e1655b268c7bf58525bcd985adac7af6d900e05fc610f6f03ce2ff4bdcd3df7885a40c0ca44fdc761f122dcfe15a78c2756b0243
+"@vercel/cli-config@npm:0.6.1":
+  version: 0.6.1
+  resolution: "@vercel/cli-config@npm:0.6.1"
+  dependencies:
+    xdg-app-paths: "npm:5.1.0"
+    zod: "npm:^4.6.6"
+  checksum: 10c0/1caa88adea46c388215fc7764f5d426878131c53716c0ef3a6c38e4e89553e89a3d9f828a04a8a896c79dbfe8bb8a92f5c2b27ca5028c2b4b6c6b5ccd84cc6e7
+  languageName: node
+  linkType: hard
+
+"@vercel/cli-exec@npm:2.0.2":
+  version: 2.0.2
+  resolution: "@vercel/cli-exec@npm:2.0.2"
+  dependencies:
+    execa: "npm:5.1.1"
+  checksum: 10c0/a313ab6ab8d4d78f7135c859b6223e00a4fa0dc8a5f210343cafdddae9bdab894ad11d9e5756be034c6d358fa3e885f140351cba35bdbbb0d87df05f60e6c118
+  languageName: node
+  linkType: hard
+
+"@vercel/oidc@npm:6.0.4":
+  version: 6.0.4
+  resolution: "@vercel/oidc@npm:6.0.4"
+  dependencies:
+    "@vercel/cli-config": "npm:0.6.1"
+    "@vercel/cli-exec": "npm:2.0.2"
+  checksum: 10c0/ec27a3b02b4ed63db77cd8c95dc63055b46406f95f8f4ea8fbae993b292951024d3f94f3164f3cd486ab84a14881170d7ba69f1aad84f5df41aba1316c25c1f4
   languageName: node
   linkType: hard
 
@@ -10793,7 +10815,7 @@ __metadata:
     react-big-calendar: "npm:^1.20.0"
     react-dom: "npm:19.2.8"
     react-email: "npm:^6.11.8"
-    react-is: "npm:19.2.8"
+    react-is: "npm:19.3.1"
     reflect-metadata: "npm:^0.2.2"
     remark-gfm: "npm:^4.0.1"
     resend: "npm:^6.24.0"
@@ -11108,15 +11130,15 @@ __metadata:
   linkType: hard
 
 "ai@npm:^7.0.83":
-  version: 7.0.181
-  resolution: "ai@npm:7.0.181"
+  version: 7.1.18
+  resolution: "ai@npm:7.1.18"
   dependencies:
-    "@ai-sdk/gateway": "npm:4.0.154"
-    "@ai-sdk/provider": "npm:4.0.39"
-    "@ai-sdk/provider-utils": "npm:5.0.83"
+    "@ai-sdk/gateway": "npm:4.0.179"
+    "@ai-sdk/provider": "npm:4.0.43"
+    "@ai-sdk/provider-utils": "npm:5.0.98"
   peerDependencies:
     zod: ^3.25.76 || ^4.1.8
-  checksum: 10c0/47edff94f1387e491d1112d73db5a496db5c2058cb308b8531c2c7373c1672cd35f007124a98a40d23f15baabf435ad9372a9788682697e72a4b25c5a81396da
+  checksum: 10c0/b4e86034506f5e2b47dd021df7867eb42196b68d37bfc88d8782166550dd8ed0f065e3b229fbf4ad79f3ff18f5d33c35b474bc407159a7c165367826816c9dd2
   languageName: node
   linkType: hard
 
@@ -11232,7 +11254,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"argparse@npm:^1.0.7, argparse@npm:~1.0.3":
+"argparse@npm:^1.0.7":
   version: 1.0.10
   resolution: "argparse@npm:1.0.10"
   dependencies:
@@ -11245,6 +11267,13 @@ __metadata:
   version: 2.0.1
   resolution: "argparse@npm:2.0.1"
   checksum: 10c0/c5640c2d89045371c7cedd6a70212a04e360fd34d6edeae32f6952c63949e3525ea77dbec0289d8213a99bbaeab5abfa860b5c12cf88a2e6cf8106e90dd27a7e
+  languageName: node
+  linkType: hard
+
+"argparse@npm:^3.0.3":
+  version: 3.0.5
+  resolution: "argparse@npm:3.0.5"
+  checksum: 10c0/8f2b05d17ebe7e8a45efdc95153ff34934945dc69d095e02af71670f8adcfd820f48a3dbb7512529c8a3e0abcf53b3373d4f4cfa9234a8b14aa7935770bba27d
   languageName: node
   linkType: hard
 
@@ -14280,7 +14309,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"execa@npm:^5.1.1":
+"execa@npm:5.1.1, execa@npm:^5.1.1":
   version: 5.1.1
   resolution: "execa@npm:5.1.1"
   dependencies:
@@ -17271,6 +17300,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"launder@npm:^1.7.3":
+  version: 1.7.3
+  resolution: "launder@npm:1.7.3"
+  dependencies:
+    dayjs: "npm:^1.11.23"
+  checksum: 10c0/63ffafe4a8ba296b8a3ca67c4da0ca0b2df496eb4ea1ec319f5df87375e5d2d3bc23c0745f740a57b25025ecf6de7a536ecaf3fe68e0e648a7e3414f7efe85ec
+  languageName: node
+  linkType: hard
+
 "leac@npm:^0.6.0":
   version: 0.6.0
   resolution: "leac@npm:0.6.0"
@@ -17802,15 +17840,15 @@ __metadata:
   linkType: hard
 
 "lucide-react@npm:^1.34.0":
-  version: 1.92.0
-  resolution: "lucide-react@npm:1.92.0"
+  version: 1.95.0
+  resolution: "lucide-react@npm:1.95.0"
   peerDependencies:
     "@types/react": "*"
     react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
   peerDependenciesMeta:
     "@types/react":
       optional: true
-  checksum: 10c0/d1d3bf6c90c29d964ace558955af552592c99e1c194f7da554595b6d1c55da745d236d4312a3e1cc9f20629963777fc4650161da61ead175609e149caf6eac1f
+  checksum: 10c0/41d5f4e799ec4b5700cc751985a7235f49e7ba07421335aee4d1d07dc30bbcae662fc9d1dafada39998d88ec1acee3a08e815c8519fafccf563be5e076cedc80
   languageName: node
   linkType: hard
 
@@ -17872,11 +17910,11 @@ __metadata:
   linkType: hard
 
 "mammoth@npm:^1.9.0":
-  version: 1.13.0
-  resolution: "mammoth@npm:1.13.0"
+  version: 1.13.1
+  resolution: "mammoth@npm:1.13.1"
   dependencies:
     "@xmldom/xmldom": "npm:^0.8.6"
-    argparse: "npm:~1.0.3"
+    argparse: "npm:^3.0.3"
     base64-js: "npm:^1.5.1"
     dingbat-to-unicode: "npm:^1.0.1"
     jszip: "npm:^3.7.1"
@@ -17885,7 +17923,7 @@ __metadata:
     xmlbuilder: "npm:^10.0.0"
   bin:
     mammoth: bin/mammoth
-  checksum: 10c0/7c54774c04a49af5cf54141c1dfeb0f2472b0473e953dcc5b20e1d58d2caf1a3985e36a0436cbb427f0b975cec13af204730316a08bef6926d12b4cd0858866a
+  checksum: 10c0/a42b8e66d56b43e73a1b3af990ad698b7b15cb28dd1fcb47bb196cb50bdbc461814d15f304fa1ed5db369f078a2273353bf42bad5141f4e5337ef9214983cd6e
   languageName: node
   linkType: hard
 
@@ -18829,7 +18867,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimist@npm:^1.2.0, minimist@npm:^1.2.5, minimist@npm:^1.2.6, minimist@npm:^1.2.8":
+"minimist@npm:^1.2.0, minimist@npm:^1.2.6, minimist@npm:^1.2.8":
   version: 1.2.8
   resolution: "minimist@npm:1.2.8"
   checksum: 10c0/19d3fcdca050087b84c2029841a093691a91259a47def2f18222f41e7645a0b7c44ef4b40e88a1e58a40c84d2ef0ee6047c55594d298146d0eb3f6b737c20ce6
@@ -18866,7 +18904,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mkdirp-classic@npm:^0.5.2, mkdirp-classic@npm:^0.5.3":
+"mkdirp-classic@npm:^0.5.2":
   version: 0.5.3
   resolution: "mkdirp-classic@npm:0.5.3"
   checksum: 10c0/95371d831d196960ddc3833cc6907e6b8f67ac5501a6582f47dfae5eb0f092e9f8ce88e0d83afcae95d6e2b61a01741ba03714eeafb6f7a6e9dcc158ac85b168
@@ -18985,7 +19023,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nan@npm:^2.19.0, nan@npm:^2.22.2, nan@npm:^2.23.0":
+"nan@npm:^2.19.0, nan@npm:^2.23.0":
   version: 2.29.0
   resolution: "nan@npm:2.29.0"
   dependencies:
@@ -19050,23 +19088,20 @@ __metadata:
   linkType: hard
 
 "newrelic@npm:^14.3.9":
-  version: 14.8.0
-  resolution: "newrelic@npm:14.8.0"
+  version: 14.16.0
+  resolution: "newrelic@npm:14.16.0"
   dependencies:
-    "@apm-js-collab/tracing-hooks": "npm:^0.13.0"
+    "@apm-js-collab/tracing-hooks": "npm:^0.14.0"
     "@datadog/pprof": "npm:^5.14.2"
     "@grpc/grpc-js": "npm:^1.13.2"
     "@grpc/proto-loader": "npm:^0.8.1"
-    "@newrelic/fn-inspect": "npm:^5.1.0"
-    "@newrelic/native-metrics": "npm:^13.1.0"
-    "@newrelic/security-agent": "npm:^3.0.0"
-    "@opentelemetry/api": "npm:^1.9.0"
-    "@opentelemetry/api-logs": "npm:^0.222.0"
-    "@opentelemetry/exporter-metrics-otlp-http": "npm:^0.221.0"
-    "@opentelemetry/otlp-exporter-base": "npm:^0.221.0"
-    "@opentelemetry/otlp-transformer": "npm:^0.221.0"
-    "@opentelemetry/resources": "npm:^2.0.1"
-    "@opentelemetry/sdk-metrics": "npm:^2.0.1"
+    "@newrelic/security-agent": "npm:^4.0.1"
+    "@opentelemetry/api": "npm:^1.10.0"
+    "@opentelemetry/exporter-metrics-otlp-http": "npm:^0.302.0"
+    "@opentelemetry/otlp-exporter-base": "npm:^0.302.0"
+    "@opentelemetry/otlp-transformer": "npm:^0.302.0"
+    "@opentelemetry/resources": "npm:^3.0.0"
+    "@opentelemetry/sdk-metrics": "npm:^3.0.0"
     "@prisma/prisma-fmt-wasm": "npm:^4.17.0-16.27eb2449f178cd9fe1a4b892d732cc4795f75085"
     "@tyriar/fibonacci-heap": "npm:^2.0.7"
     ajv: "npm:^8.17.1"
@@ -19082,15 +19117,12 @@ __metadata:
   dependenciesMeta:
     "@datadog/pprof":
       optional: true
-    "@newrelic/fn-inspect":
-      optional: true
-    "@newrelic/native-metrics":
-      optional: true
     "@prisma/prisma-fmt-wasm":
       optional: true
   bin:
+    newrelic: cli/index.mjs
     newrelic-naming-rules: bin/test-naming-rules.js
-  checksum: 10c0/33879d2d615167301ca541df4f6b175488975971e95d5a26b18787244ecb6b9b5eff009441b4c1271f3c465bb1decb67021b9d11461b2c2d72f78b7c1497ce19
+  checksum: 10c0/7c9bc62ab554465eb52a5df2eb28e58410747e17cf9e41b87754c41d2dfec8eca7b27c3ba5ced4e6fe8f82d40f827539ea6b5df9e4fed7df1383120036fe885c
   languageName: node
   linkType: hard
 
@@ -19151,15 +19183,6 @@ __metadata:
   bin:
     next: dist/bin/next
   checksum: 10c0/c387dabdbe5f796afd67fe1cafb9c29ce5e1952335c5df730b04c3b6e2ffaba0837e36ca2b075a6d33bccd6bfb39cf4dc3f35f7fd61dbdfd0b365265fab742c4
-  languageName: node
-  linkType: hard
-
-"node-abi@npm:^3.3.0":
-  version: 3.99.0
-  resolution: "node-abi@npm:3.99.0"
-  dependencies:
-    semver: "npm:^7.3.5"
-  checksum: 10c0/feee68e3fdeb13f37c71348e5a8df46068d2bedf0b038c46893f32dae87bb81ce36d75a169915ca445c5db3a2d060777abc2d97c9eb00bd4addd5ec47e3800b7
   languageName: node
   linkType: hard
 
@@ -19259,7 +19282,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"node-gyp-build@npm:^4.8.1, node-gyp-build@npm:^4.8.4":
+"node-gyp-build@npm:^4.8.4":
   version: 4.8.4
   resolution: "node-gyp-build@npm:4.8.4"
   bin:
@@ -19345,15 +19368,6 @@ __metadata:
   version: 3.0.0
   resolution: "normalize-path@npm:3.0.0"
   checksum: 10c0/e008c8142bcc335b5e38cf0d63cfd39d6cf2d97480af9abdbe9a439221fd4d749763bab492a8ee708ce7a194bb00c9da6d0a115018672310850489137b3da046
-  languageName: node
-  linkType: hard
-
-"npm-run-path@npm:^3.1.0":
-  version: 3.1.0
-  resolution: "npm-run-path@npm:3.1.0"
-  dependencies:
-    path-key: "npm:^3.0.0"
-  checksum: 10c0/8399f01239e9a5bf5a10bddbc71ecac97e0b7890e5b78abe9731fc759db48865b0686cc86ec079cd254a98ba119a3fa08f1b23f9de1a5428c19007bbc7b5a728
   languageName: node
   linkType: hard
 
@@ -19564,6 +19578,13 @@ __metadata:
   version: 2.1.1
   resolution: "orderedmap@npm:2.1.1"
   checksum: 10c0/8d7d266659d1828937046e8b2a7b5f75914e0391db985da0ca75cd2246cccbf6d6f3a0886aa2034da15ee4923e8c45f95f8b588f575f535f0adecdefccc54634
+  languageName: node
+  linkType: hard
+
+"os-paths@npm:^4.0.1":
+  version: 4.4.0
+  resolution: "os-paths@npm:4.4.0"
+  checksum: 10c0/3d16cde656dbadfce3fb4dd2dd10343d530ac0ebbd0d6f99dcaa84561b5eeec5342be1640139ab5a0a27dbb24fd0bb352b2e9a06359552be791fcd2f00d37eda
   languageName: node
   linkType: hard
 
@@ -19947,14 +19968,14 @@ __metadata:
   linkType: hard
 
 "pdfjs-dist@npm:^6.2.108":
-  version: 6.4.299
-  resolution: "pdfjs-dist@npm:6.4.299"
+  version: 6.5.438
+  resolution: "pdfjs-dist@npm:6.5.438"
   dependencies:
-    "@napi-rs/canvas": "npm:^1.0.10"
+    "@napi-rs/canvas": "npm:^1.0.13"
   dependenciesMeta:
     "@napi-rs/canvas":
       optional: true
-  checksum: 10c0/f64c9bfda0838a2aba815b2083a1273df4611c749532a959296501270c589cb813c48429a8730a5ca033244d3dd8176c305c6241c8f6d9ebce069d9a9dba3e67
+  checksum: 10c0/5b8ed4ddaddb678297b11a9b8559d474d04aa5ef27847d3c9771af8cfef1d45a2f5f01154a683629b352d3f3a9f32059b2c29d30e7c91cdd1eca1e602fedb071
   languageName: node
   linkType: hard
 
@@ -20322,22 +20343,6 @@ __metadata:
   version: 2.3.2
   resolution: "pprof-format@npm:2.3.2"
   checksum: 10c0/f4366424ff317f4d114837f2a06d50c1c0cb680ba4c187f729e64e705fb209febaa34bf28774aa3453f8f9c9c415f456e0560d650fb0654548286aeb521217a9
-  languageName: node
-  linkType: hard
-
-"prebuildify@npm:^6.0.1":
-  version: 6.0.1
-  resolution: "prebuildify@npm:6.0.1"
-  dependencies:
-    minimist: "npm:^1.2.5"
-    mkdirp-classic: "npm:^0.5.3"
-    node-abi: "npm:^3.3.0"
-    npm-run-path: "npm:^3.1.0"
-    pump: "npm:^3.0.0"
-    tar-fs: "npm:^2.1.0"
-  bin:
-    prebuildify: bin.js
-  checksum: 10c0/869a02fefe17ac5263194fa16db903640eeaaf2af68d52957016dbcfff6718cdf7909f3146bb420d39653f06d19edf9770a461226682304f743b9ddbb49c14a3
   languageName: node
   linkType: hard
 
@@ -20955,12 +20960,12 @@ __metadata:
   linkType: hard
 
 "react-email@npm:^6.11.8":
-  version: 6.11.18
-  resolution: "react-email@npm:6.11.18"
+  version: 6.11.21
+  resolution: "react-email@npm:6.11.21"
   dependencies:
     "@babel/parser": "npm:7.29.2"
     "@babel/traverse": "npm:7.29.0"
-    "@react-email/render": "npm:>=2.3.1"
+    "@react-email/render": "npm:>=2.3.2"
     chokidar: "npm:^5.0.0"
     commander: "npm:^13.0.0"
     conf: "npm:^15.0.2"
@@ -20982,7 +20987,7 @@ __metadata:
     react-dom: ^18.0 || ^19.0 || ^19.0.0-rc
   bin:
     email: dist/cli/index.mjs
-  checksum: 10c0/aebab8c25533f996ea115fc1f2e5d0041463cb5e7a6f63aa6640f50a8c57bf911bff95ccd02eef42d8f8d0eadf017e9af16f86077937f9d4cfadccb416408da8
+  checksum: 10c0/93b3507c45b1b9fd8e9b8b399eca16d1ac59fb5bcde3a24bb3d6d97c9efffc41d740bab83a2e63c5c572acdef9ededbcad59968f7ca08f808a45b2341b32fcdf
   languageName: node
   linkType: hard
 
@@ -20996,13 +21001,6 @@ __metadata:
     "@types/react":
       optional: true
   checksum: 10c0/4278859ea6d1ed9288eade929255a21129a726e097121a9b6b290fc33e296d539e3cb290e3d07de37f3f5cc9b84722c1acf23d8657570729a6264230318b792a
-  languageName: node
-  linkType: hard
-
-"react-is@npm:19.2.8":
-  version: 19.2.8
-  resolution: "react-is@npm:19.2.8"
-  checksum: 10c0/ed5322c84efe035c8fc814b1614ff5ca7fb8c2872a7c045197daf99f9b1bd68f32a2c79ffcbcfcff2fc5d93924ff9f9447400898f5b1534e6302bb0736a257f0
   languageName: node
   linkType: hard
 
@@ -21565,8 +21563,8 @@ __metadata:
   linkType: hard
 
 "resend@npm:^6.24.0":
-  version: 6.33.0
-  resolution: "resend@npm:6.33.0"
+  version: 6.51.0
+  resolution: "resend@npm:6.51.0"
   dependencies:
     postal-mime: "npm:2.7.6"
     standardwebhooks: "npm:1.1.1"
@@ -21575,7 +21573,7 @@ __metadata:
   peerDependenciesMeta:
     "@react-email/render":
       optional: true
-  checksum: 10c0/1b9e90c9ae86cd91017e0ad2afae18377bceccb710904026ca8eb43cd17c6fbb2c4d8d25263d1a2ec6e2701eb1318a7a8056bd2b1e21207d0da6ae6e5514571a
+  checksum: 10c0/c2c76b261634acba19db64d23143e2b795fd0e78f67501e201e197bb91a8810b8f0d8bf9e7a921a2274ec8bd33824d96befd29911c0c79ab35a83b86d4ba29af
   languageName: node
   linkType: hard
 
@@ -21890,7 +21888,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sanitize-html@npm:2.18.2, sanitize-html@npm:^2.18.2":
+"sanitize-html@npm:2.18.2":
   version: 2.18.2
   resolution: "sanitize-html@npm:2.18.2"
   dependencies:
@@ -21901,6 +21899,19 @@ __metadata:
     parse-srcset: "npm:^1.0.2"
     postcss: "npm:^8.5.27"
   checksum: 10c0/3ee90656d12f3e9c51caaf02e50b9a441477646e19ff74c9dc85c220b62f2c4322a6ca98e52cf6f2dc36f68bb922e2c28f273c193a9c48c89a6668724e2db83f
+  languageName: node
+  linkType: hard
+
+"sanitize-html@npm:^2.18.2":
+  version: 2.19.0
+  resolution: "sanitize-html@npm:2.19.0"
+  dependencies:
+    escape-string-regexp: "npm:^4.0.0"
+    htmlparser2: "npm:^12.0.0"
+    is-plain-object: "npm:^5.1.0"
+    launder: "npm:^1.7.3"
+    postcss: "npm:^8.5.27"
+  checksum: 10c0/1f5e21064eff0312bf9350397eae0de9ffc7b6097ca896145e3fed5a8b8b06053b2e0158cb72a072813cd64967c1bfeab4d2501faa9b4e60970c3a2f9c50e84a
   languageName: node
   linkType: hard
 
@@ -22920,7 +22931,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar-fs@npm:^2.1.0, tar-fs@npm:^2.1.4":
+"tar-fs@npm:^2.1.4":
   version: 2.1.5
   resolution: "tar-fs@npm:2.1.5"
   dependencies:
@@ -23720,6 +23731,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"undici@npm:^7.30.1":
+  version: 7.30.5
+  resolution: "undici@npm:7.30.5"
+  checksum: 10c0/3000e8484da4425ebd5bdef83f9af3c6a0aef8e42186ffb61adaae4cb64040a3806c838c8d36f320e65d825865c0d33d150778265f451f5000a729481787662c
+  languageName: node
+  linkType: hard
+
 "unescape-js@npm:^1.1.4":
   version: 1.1.4
   resolution: "unescape-js@npm:1.1.4"
@@ -24515,7 +24533,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:^8.17.1, ws@npm:^8.18.0, ws@npm:^8.21.0, ws@npm:^8.21.1, ws@npm:^8.22.0, ws@npm:^8.23.0":
+"ws@npm:^8.18.0, ws@npm:^8.21.0, ws@npm:^8.21.1, ws@npm:^8.22.0, ws@npm:^8.23.0":
   version: 8.23.0
   resolution: "ws@npm:8.23.0"
   peerDependencies:
@@ -24536,6 +24554,24 @@ __metadata:
   dependencies:
     is-wsl: "npm:^3.1.0"
   checksum: 10c0/44318f3585eb97be994fc21a20ddab2649feaf1fbe893f1f866d936eea3d5f8c743bec6dc02e49fbdd3c0e69e9b36f449d90a0b165a4f47dd089747af4cf2377
+  languageName: node
+  linkType: hard
+
+"xdg-app-paths@npm:5.1.0":
+  version: 5.1.0
+  resolution: "xdg-app-paths@npm:5.1.0"
+  dependencies:
+    xdg-portable: "npm:^7.0.0"
+  checksum: 10c0/94e07c9c6cff80669faf3a164ac3e769ffae26821c36846a649da5a9a90b5ceb96f0dc8ad8ee91db3a55dac5adc613c7fbcf77c9dd441095cdddab8515401a84
+  languageName: node
+  linkType: hard
+
+"xdg-portable@npm:^7.0.0":
+  version: 7.3.0
+  resolution: "xdg-portable@npm:7.3.0"
+  dependencies:
+    os-paths: "npm:^4.0.1"
+  checksum: 10c0/d363f73aede0b198b9e76d2f40bd68b2af56ecd25d0c692cd6fbbfbd2857943f53a4ce97bd50584d8baf580e0cc20b40789d1ca22e4834499e5e1ea975ce35cb
   languageName: node
   linkType: hard
 
