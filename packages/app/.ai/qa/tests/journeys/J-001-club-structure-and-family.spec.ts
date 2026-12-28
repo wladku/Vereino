@@ -527,7 +527,7 @@ test('J-001 club structure and a family on a fresh tenant: settings, sections wi
       // The personal invitation link leads to the platform's password-setup page (#2049).
       const resetLink = await passwordSetupUrlOf(request, capturedEmails(kasiaEmail).at(-1) as CapturedEmail)
       const password = `Vereino-${uniqueSuffix()}-Aa1!`
-      await page.goto(new URL(String(resetLink)).pathname)
+      await page.goto(new URL(resetLink).pathname)
       const resetForm = page.locator('form[data-auth-ready="1"]')
       await resetForm.locator('input[name="password"]').fill(password)
       await resetForm.locator('input[name="confirmPassword"]').fill(password)

@@ -169,7 +169,7 @@ test('ISSUE-1901 after setting the password a guardian lands on Today with each 
     await signOutBrowser(page)
     await expect.poll(() => capturedEmails(one.email).length, { timeout: 20_000 }).toBeGreaterThan(0)
     const resetLink = await passwordSetupUrlOf(request, capturedEmails(one.email).at(-1) as CapturedEmail)
-    await page.goto(new URL(String(resetLink)).pathname + new URL(String(resetLink)).search)
+    await page.goto(new URL(resetLink).pathname + new URL(resetLink).search)
     const onePassword = await setPasswordOnPage(page, testInfo, 'email')
     await signInThroughForm(page, one.email, onePassword)
     await expect(page).toHaveURL(/\/club$/)

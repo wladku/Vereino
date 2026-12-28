@@ -152,7 +152,7 @@ export async function acceptInvitation(request: APIRequestContext, address: stri
   await expect.poll(() => capturedEmails(address).length, { timeout: 20_000 }).toBeGreaterThan(0)
   const invitation = capturedEmails(address).at(-1) as CapturedEmail
   const link = await passwordSetupUrlOf(request, invitation)
-  const token = decodeURIComponent(String(link).split('/reset/')[1].split(/[?#]/)[0])
+  const token = decodeURIComponent(link.split('/reset/')[1].split(/[?#]/)[0])
   const password = `Vereino-${uniqueSuffix()}-Aa1!`
   const confirm = await request.post('/api/auth/reset/confirm', { form: { token, password } })
   expect(confirm.status(), await confirm.text()).toBe(200)
