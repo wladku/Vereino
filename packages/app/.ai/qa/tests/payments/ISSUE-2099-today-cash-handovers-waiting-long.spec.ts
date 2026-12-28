@@ -61,7 +61,11 @@ test('ISSUE-2099 Today shows the cash handovers waiting more than three days', a
     })
     const children: string[] = []
     for (const firstName of ['Ola', 'Ela']) {
-      const child = await createPerson(request, admin, { firstName, lastName: 'Czekająca', birthDate: birthDateTurning(9) })
+      const child = await createPerson(request, admin, {
+        firstName,
+        lastName: 'Czekająca',
+        birthDate: birthDateTurning(9),
+      })
       await createGuardianship(request, admin, {
         guardianPersonId: parent,
         wardPersonId: child,
