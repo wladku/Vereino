@@ -30,7 +30,7 @@
 
 ## Commands and results
 
-- `yarn verify`: see the PR; docs-only change.
+- `yarn verify`: all 28 steps passed (exit 0).
 
 ## Open problems / next steps
 
