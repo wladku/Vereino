@@ -1,6 +1,6 @@
 ---
 title: "sr-only text in a scrolling DataTable cell widens the page unless an ancestor in the cell is positioned"
-modules: ["pilot_register", "platform"]
+modules: ["pilot_register", "people", "platform"]
 areas: ["backend-ui", "testing"]
 topics: ["reflow", "sr-only", "datatable", "accessibility", "375px"]
 ---
@@ -12,5 +12,7 @@ topics: ["reflow", "sr-only", "datatable", "accessibility", "375px"]
 **Problem**: `sr-only` is `position: absolute`. Its containing block is the nearest positioned ancestor, not the table's `overflow: auto` wrapper, so the table's scroll container does not clip it, and a column far to the right pushes the document's `scrollWidth` past the viewport. The overflow helper skips elements that have a clipping parent in the DOM, so it cannot name this one.
 
 **Rule**: Inside a scrolling table cell, give the element that holds `sr-only` text (or any other absolutely positioned child) `relative`. Wrap a `DataTable` in block layout (`min-w-0 space-y-*`), not in an auto-sized `grid`. Check a new list page with `expectNoPageOverflow(page, 375)`.
+
+**Repeated**: #2047 (2026-12-28), the "What to fix" links of `people/components/BulkInvitationsPage.tsx` with an `sr-only` guardian name: "page wider than 320 px by 304 px" at 375 px, no offender named. The third time, so the rule is now in `AGENTS.md` (Never). The suffix was dropped instead: a guardian's name inside a second link of the row also made `getByRole('link', { name })` and `getByText(name)` of older tests (TEST-FI04, ISSUE-1985) resolve to two elements. A row that already names its subject needs no name in its action's label.
 
 **Applies to**: `DataTable` columns with visually hidden text in every Vereino module, and wrappers around `DataTable` on backend pages.
