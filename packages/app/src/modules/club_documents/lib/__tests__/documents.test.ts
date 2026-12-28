@@ -23,6 +23,18 @@ describe('normalizeBody', () => {
     expect(normalizeBody('Lista:\n  - jeden\r- dwa')).toBe('Lista:\n  - jeden\n- dwa')
   })
 
+  it('keeps other trailing white space, which is part of the hashed text', () => {
+    expect(normalizeBody('a\u00a0\nb\u00a0 ')).toBe('a\u00a0\nb\u00a0')
+  })
+
+  it('stays linear on long inner runs of spaces and blank lines', () => {
+    // With a backtracking pattern each of these takes tens of seconds, far over the test's time limit.
+    const spaces = `a${' '.repeat(200_000)}b`
+    const blankLines = `a${'\n'.repeat(200_000)}b`
+    expect(normalizeBody(spaces) === spaces).toBe(true)
+    expect(normalizeBody(blankLines) === blankLines).toBe(true)
+  })
+
   it('answers null for nothing or only blanks', () => {
     expect(normalizeBody(null)).toBeNull()
     expect(normalizeBody(undefined)).toBeNull()
