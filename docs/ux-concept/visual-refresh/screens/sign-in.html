@@ -1,0 +1,22 @@
+<template>
+<div style="--accent: {{accent}}; width: 390px; min-height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #F2F4F7; color: #131A26; font-family: Roboto, 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.35">
+<header style="position: relative; overflow: hidden; background: {{accent}}; color: #FFFFFF; height: 300px; box-sizing: border-box; padding: 28px 24px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px">
+<svg viewBox="0 0 600 400" fill="none" stroke="#FFFFFF" stroke-opacity="0.17" stroke-width="3" aria-hidden="true" style="position: absolute; width: 660px; left: -30px; top: -70px; transform: rotate(-14deg)"><path d="M20 20h560v360H20zM300 20v360"/><circle cx="300" cy="200" r="62"/><circle cx="300" cy="200" r="3"/><path d="M20 100h96v200H20M20 150h38v100H20M580 100h-96v200h96M580 150h-38v100h38M116 160a50 50 0 0 1 0 80M484 160a50 50 0 0 0 0 80"/></svg><div style="position: relative"><span aria-hidden="true" style="width: 64px; height: 64px; flex: none; border-radius: 6px 6px 50% 50%; background: #FFFFFF; color: {{accent}}; display: flex; align-items: center; justify-content: center; font-family: Manrope, 'Segoe UI', sans-serif; font-weight: 800; font-size: 38px">V</span></div><h1 style="position: relative; margin: 0; font-family: Manrope, 'Segoe UI', sans-serif; font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -0.5px">KS Victoria</h1></header>
+<main style="padding: 26px 24px; display: flex; flex-direction: column; gap: 18px; flex: 1">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="em" style="font-weight: 700">E-mail</label><input id="em" type="email" placeholder="imie@przyklad.pl" style="height: 52px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid #7C8696; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 17px; color: #131A26"></div><div style="display: flex; flex-direction: column; gap: 6px"><label for="pw" style="font-weight: 700">Hasło</label><input id="pw" type="password" placeholder="" style="height: 52px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid #7C8696; border-radius: 10px; background: #FFFFFF; font: inherit; font-size: 17px; color: #131A26"></div>
+<a href="#guardian-today" style="min-height: 48px; box-sizing: border-box; padding: 0 18px; border-radius: 10px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; border: 0; background: #131A26; color: #FFFFFF; min-height: 54px; color: #FFFFFF; font-family: Manrope, 'Segoe UI', sans-serif">Zaloguj się</a>
+<a href="#password-reset" style="min-height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: none; font: inherit; font-weight: 500; text-decoration: underline; color: #131A26; cursor: pointer">Nie pamiętasz hasła?</a>
+<p style="margin: auto 0 0; text-align: center; font-size: 15px; color: #566070">Jedno konto dla rodzica, zawodnika i trenera.<br>Klub korzysta z Vereino.</p></main>
+</div>
+</template>
+<script>
+class Component extends Screen {
+  state = {}
+
+  renderVals() {
+    const s = this.state
+    const set = (o) => () => this.setState(o)
+    return { accent: this.props.accent ?? '#0D6B4E' }
+  }
+}
+</script>
