@@ -19,6 +19,7 @@
 6. Runbook section *How the families activated their accounts* in `docs/ops/clubs.md`.
 7. Integration test `ISSUE-2050-invitation-status` (six contacts: first e-mail, staff link, reminder link, still
    invited, expired, a guardian of two children counted once; counts only; usage on refused calls).
+8. Opened the PR (ready, labelled `review`, `feature`, `skip-qa`, `priority-medium`, `risk-low`).
 
 ## Decisions
 
@@ -44,8 +45,9 @@
 
 - `npx jest src/modules/people/lib/__tests__/invitation-status.test.ts --coverage`: 11 passed, 100 % lines/branches/functions.
 - `yarn typecheck`: exit 0 (after `yarn generate` in the fresh worktree).
-- `yarn test:integration:vereino --filter ISSUE-2050`: see below.
-- `yarn verify`: see below.
+- `yarn test:integration:vereino --filter ISSUE-2050`: 1 passed (3.0m), first run.
+- `yarn verify`: all 28 steps passed.
+- `yarn guard`: no blocking findings.
 
 ## Open problems / next steps
 
