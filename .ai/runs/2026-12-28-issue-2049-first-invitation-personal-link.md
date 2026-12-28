@@ -28,7 +28,9 @@
 - `yarn typecheck`: pass (after `yarn generate`).
 - `npx jest src/modules/people/lib src/modules/foundation/lib --coverage`: 914 passed; both changed libs 100 %.
 - `yarn test:integration:vereino --filter ISSUE-2049`: 1 passed.
-- Affected specs (`--no-build`): see the PR body for the final list and results.
+- Affected specs, one id per run with `--no-build` on the same build: TEST-FI07 (2 passed), ISSUE-1798, TEST-F04, TEST-EC01, TEST-L01 (3), ISSUE-1899, ISSUE-1901, J-001, TEST-047 (2), E02-S03 (7), TEST-M01 (2), ISSUE-1329 (2), ISSUE-1872, ISSUE-1897 — all passed. (The first batch's log folder under `$HOME/tmp` was deleted by another process mid-run; the last six were rerun with logs under `$TMPDIR`.)
+- `yarn format` fixed three files; `yarn lint` caught a redundant `String()` in the new fixture code (fixed).
+- `yarn test`: 4347 passed. `yarn guard`: no blocking findings. `yarn verify`: exit 0 (full run, including build).
 
 ## Open problems / next steps
 
