@@ -7,9 +7,9 @@
 //   - a `FROM` names an image that is not pinned by digest (`image:tag@sha256:<64 hex>`; Renovate's `docker:pinDigests`
 //     keeps the tag and moves the digest), unless it names an earlier build stage or `scratch`;
 //   - the final stage (the image that is deployed) runs as root: no `USER` in that stage (the base images default to
-//     root), or a last `USER` of `root` or uid `0`; the one exception is a file in ROOT_FINAL_STAGES whose final stage
-//     sets no `USER` because its entrypoint starts as root and drops to the listed user (the copy-mode rule below then
-//     checks that stage for that user);
+//     root), or a last `USER` of `root` or uid `0`; the one exception is a file in ROOT_FINAL_STAGES, whose
+//     entrypoint starts as root and drops to the listed user (the copy-mode rule below then checks that stage for that
+//     user);
 //   - an `ARG` is named like a secret (`…TOKEN…`, `…SECRET…`, `…PASSWORD…`, `…PASSWD…`, `…API_KEY…`, `…PRIVATE_KEY…`):
 //     a build argument stays in the image history, the build cache and the provenance record (#1056);
 //   - a `RUN --mount` is of any type but `cache`: Railway builds this Dockerfile and rejects every other mount type
@@ -38,10 +38,10 @@ import { fileURLToPath } from 'node:url'
 export const DOCKERFILES = ['Dockerfile', 'docker/backup/Dockerfile', 'docker/vault/Dockerfile']
 
 /**
- * Dockerfiles whose final stage may set no `USER`, with the user its entrypoint drops to. The key store starts as root
+ * Dockerfiles whose final stage may run as root, with the user its entrypoint drops to. The key store starts as root
  * so its entry script can chown the volume Railway mounts as root, then the upstream `docker-entrypoint.sh` of
- * hashicorp/vault runs the server as `vault` (#1264). An explicit `USER root` still fails, and every other file keeps
- * the non-root rule.
+ * hashicorp/vault runs the server as `vault` (#1264). Since Vault 2.0 the base image sets `USER vault`, so the file says
+ * `USER root` itself. Every other file keeps the non-root rule.
  * @type {Readonly<Record<string, string>>}
  */
 export const ROOT_FINAL_STAGES = Object.freeze({ 'docker/vault/Dockerfile': 'vault' })
@@ -335,7 +335,7 @@ export function checkDockerfile(file, source) {
     }
   }
   const dropsTo = Object.hasOwn(ROOT_FINAL_STAGES, file) ? ROOT_FINAL_STAGES[file] : null
-  if (finalStageLine !== 0 && finalStageUser === null && dropsTo !== null) {
+  if (finalStageLine !== 0 && dropsTo !== null && (finalStageUser === null || isRootUser(finalStageUser))) {
     finalStageUser = dropsTo
   }
   reportUnmodedCopies()

@@ -7,7 +7,7 @@ is in [`key-inventory.md`](../compliance/key-inventory.md).
 
 | | |
 |---|---|
-| What | one Vault node (`docker/vault/Dockerfile`, Vault 1.21 pinned by digest), Raft storage on a Railway volume |
+| What | one Vault node (`docker/vault/Dockerfile`, Vault 2.2 pinned by digest), Raft storage on a Railway volume |
 | Holds | one data-encryption key (DEK) per tenant at `secret/data/tenant_key_<tenantId>` (KV v2, field `key`) |
 | Reached by | app, worker and scheduler on the private network (`http://<vault private domain>:8200`), token policy `vereino-app` |
 | Unseal | on Railway: automatic after every restart from two of three Shamir shares (DD-K09); on a host of Vereino's own: **by hand after every start**, the shares never on the host (VPS spec DD-H19, owner decision 2026-12-02, #1063) |
@@ -172,6 +172,33 @@ export VAULT_TOKEN=<decoded root token>
 # … the task …
 vault token revoke -self
 ```
+
+Vault 2 asks for a token on `generate-root` unless the server allows it without one. `vault.hcl` allows it
+(`enable_unauthenticated_access`), because no root token exists between tasks; two shares are still needed. Never remove
+that line: without it nobody can administer Vault again. `vault operator rekey` does need the root token.
+
+## Upgrading Vault
+
+HashiCorp does not support an older version on data a newer one has written, so the way back is the snapshot.
+
+**On Railway a merge that touches `docker/vault/` deploys to staging by itself.** Do steps 1 and 2 before the merge.
+
+1. Check that two people can reach two unseal shares. Create no club from here until step 4 is done: a snapshot does not
+   hold the key of a club created after it, and that club's data could never be read again.
+2. Take a snapshot: run the backup job by hand and check `backup.vault.succeeded`. Where no backup job runs
+   (staging), take one in the Vault shell with the snapshot token or a root token for a task:
+   `vault operator raft snapshot save /tmp/vault.snap`. Copy it out of the container (`base64 /tmp/vault.snap`), because a deploy deletes
+   `/tmp`, and keep it like a backup. It is encrypted, but whoever has it and two shares can read every key.
+3. Merge or deploy. The log shows `[vereino-vault] Vault is unsealed` (on a host of Vereino's own, unseal by hand).
+4. Check: `vault status` shows the new version and `Sealed false`; `encryption-keys status --all` from the app shell is
+   `ok`; generate a root token (*Root token for a task*) and revoke it.
+
+**Way back:** revert the commit so the old image runs on an **empty** volume (keep the upgraded one until the end),
+initialise it with one throwaway share, restore with `vault operator raft snapshot restore -force <file>`, and restart. It
+then unseals with the shares and accepts the tokens from before the upgrade. Repeat step 4.
+
+Drilled on 2026-12-28 for 1.21.4 → 2.2.3 on local containers: upgrade on the same volume, keys and token policies
+unchanged, root token from two shares, rekey, rotation, and the way back from a snapshot.
 
 ## Rotation (REQ-K05, DD-K06)
 
