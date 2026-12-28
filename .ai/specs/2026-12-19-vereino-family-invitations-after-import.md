@@ -66,7 +66,7 @@ The smallest coherent outcome is phase 1: the administrator invites a whole grou
 - Creating accounts during the import itself. The import stays as it is. Its result page only links to the bulk invitation (DD-FI09).
 - More than one reminder, reminders by SMS or push, or a reminder to guardians who were never invited.
 - Reminders to invited accounts outside the pending list: adult participants and guardians whose children are in no group are not reminded (the reminder reads `pendingFamilies` with the club reach, as the coach's list).
-- Changing the invitation e-mail, its 48-hour platform link, the personal invitation link (7 days) or its page `/club/i/[token]`.
+- Changing the personal invitation link (7 days) or its page `/club/i/[token]`. (The invitation e-mail's 48-hour platform link was a non-goal until the owner lifted it on 2026-12-27, #2049: the first invitation now carries the 7-day personal link, DD-FI11.)
 - Changing the account age policy (`own_account_min_age`, birth date required). The preview only reports the guardians it blocks (Q-FI02 asks whether to relax it).
 - A guardian-facing "stop reminders" setting (Q-FI06 gives the working default: none needed for one service message).
 - Inviting across clubs, or linking a new account to an account in another club (the guardian account spec's own flow handles that after sign-in).
@@ -97,7 +97,7 @@ The smallest coherent outcome is phase 1: the administrator invites a whole grou
    - `invitedAt` is no more than N + 14 days before today (the catch-up window, DD-FI08);
    - N > 0;
    - no dispatch with the key `people:invitation-reminder:{personId}` exists in the organization (`existingKeys`);
-   - the guardian holds no live personal invitation link (unrevoked and unexpired). A link that staff handed over recently is not replaced, and a guardian part-way through setting a password does not lose the setup link (`issueInvitationLink` ends it, #1054). The window (N + 14 days) outlives the 7-day link, so the guardian is reminded once the link has died.
+   - the guardian holds no live personal invitation link (unrevoked and unexpired) that holds the reminder back. A link that staff handed over recently is not replaced, and a guardian part-way through setting a password does not lose the setup link (`issueInvitationLink` ends it, #1054). The window (N + 14 days) outlives the 7-day link, so the guardian is reminded once the link has died. The unstarted link of the first invitation e-mail (issued within 10 minutes of the account, DD-FI11) does not hold the reminder back, so the reminder still comes on day N.
 
    When all four hold, the job command does two things in one transaction:
    - it issues a personal invitation link (`issueInvitationLink`, 7 days; earlier links of the person are revoked as before);
@@ -120,6 +120,7 @@ The smallest coherent outcome is phase 1: the administrator invites a whole grou
 | DD-FI08 The reminder is sent only while `invitedAt` is between N and N + 14 days ago | at rollout, guardians invited months ago are not suddenly reminded; a club job that missed some nights catches up | no upper bound | the first night after deployment would remind every old invited account of every club |
 | DD-FI09 Entry points: a new panel page `/backend/people/invitations`, linked from the import's committed result, the dashboard widget and the people list | the administrator arrives there straight after the import | a bulk row action on the people list `DataTable` | the list selects persons, not families, and has no preview of who cannot be invited |
 | DD-FI10 The reminder carries a fresh personal invitation link (`/club/i/{token}`, 7 days), not the platform re-send link | the re-send link (`resendInvitation`) expires after 60 minutes, which is useless in an e-mail read the next evening; the personal link page shows the club and leads to the same activation | `resendInvitation` | 60-minute link; its e-mail says "sent again by your club", which is not true of an automatic reminder |
+| DD-FI11 The first invitation e-mail carries a fresh 7-day personal invitation link too (owner decision of 2026-12-27, #2049; gap analysis round 3, P32): `people.persons.create_account` (the panel action, a bulk send, an accepted application) issues it with the link of the account to the person (`issueInvitationLink`) and sends the club's e-mail through `sendMemberInvitation`; `createAccount` itself sends no e-mail. The reminder ignores that link while it is unstarted (`liveLinkHoldsReminder`) | the 48-hour platform link died on day 2 and the reminder came on day 5, so a guardian who read the e-mail on day 3 had a dead link; the re-send, a changed login e-mail and the reminder already carried the 7-day link (#1884, #1906, #1866) | keep the platform's 48-hour `/reset/` link | a dead link for three days of the first week of every family; the longer life is the same security choice already approved for the personal link (Q-IL02). The club administrator's and the operator's own invitations keep their 48 hours |
 
 ## Domain Vocabulary and Business Rules
 

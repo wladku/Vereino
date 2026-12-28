@@ -2,8 +2,9 @@
 // DD-FI05, DD-FI07, DD-FI08, DD-FI10, Q-FI05; #1848). For each guardian on the club-wide pending list
 // (`listPendingFamilies` with the club reach: an active guardian of an active child in a live group, whose account is
 // still invited) it decides with `lib/invitation-reminders.ts` and, when due, in one transaction per guardian:
-//   1. issues a fresh personal invitation link (`issueInvitationLink`, 7 days; earlier links of the person are revoked
-//      as before), with no author (`created_by_user_id` null: issued by the job, Q-FI05);
+//   1. issues a fresh personal invitation link (`issueInvitationLink`, 7 days; earlier links of the person, such as the
+//      unstarted link of the first invitation e-mail that does not hold the reminder back (#2049), are revoked as
+//      before), with no author (`created_by_user_id` null: issued by the job, Q-FI05);
 //   2. enqueues one e-mail dispatch `people.invitation_reminder` to the guardian with the raw token as the delivery's
 //      secret and the key `people:invitation-reminder:{personId}`; the unique `(organization_id, idempotency_key)`
 //      index makes a second attempt a no-op even under a race, and the transaction then rolls the link back.
@@ -16,7 +17,7 @@ import { calendarDateInZone, type CalendarDate, type Recipient } from '@vereino/
 import { accountView, type DispatchService } from '@/modules/foundation'
 import { InvitationLink } from '../data/entities'
 import { INVITATION_REMINDER_TEMPLATE, type InvitationReminderParams } from '../emails/templates'
-import { invitationReminderDecision, invitationReminderKey } from '../lib/invitation-reminders'
+import { invitationReminderDecision, invitationReminderKey, liveLinkHoldsReminder } from '../lib/invitation-reminders'
 import { createContactResolver } from './audience'
 import { clubSettings, type ClubScope } from './club-clock'
 import { clubOfScope, issueInvitationLink, listPendingFamilies, type PendingFamily } from './invitation-links'
@@ -53,20 +54,27 @@ type Options = {
 /** Rolls the link back when the dispatch key was already used (a concurrent run won the race). */
 class AlreadyReminded extends Error {}
 
-/** The persons among `personIds` that hold a live (unrevoked, unexpired) personal invitation link. */
-async function personsWithLiveLink(
+type LiveLink = { createdAt: Date; usedCount: number }
+
+/**
+ * The live (unrevoked, unexpired) personal invitation link of each person among `personIds` that holds one; only the
+ * newest link of a person works (REQ-IL05), so the newest live one is kept.
+ */
+async function liveLinksOf(
   em: EntityManager,
   scope: ClubScope,
   personIds: readonly string[],
   now: Date,
-): Promise<Set<string>> {
-  if (personIds.length === 0) return new Set()
+): Promise<Map<string, LiveLink>> {
+  const live = new Map<string, LiveLink>()
+  if (personIds.length === 0) return live
   const rows = await em.find(
     InvitationLink,
     { ...scope, personId: { $in: [...personIds] }, revokedAt: null, deletedAt: null, expiresAt: { $gt: now } },
-    { fields: ['id', 'personId'] },
+    { fields: ['id', 'personId', 'createdAt', 'usedCount'], orderBy: { createdAt: 'asc' } },
   )
-  return new Set(rows.map((row) => row.personId))
+  for (const row of rows) live.set(row.personId, { createdAt: row.createdAt, usedCount: row.usedCount })
+  return live
 }
 
 /** What one guardian's reminder came to: sent, no address to send to, or already sent by a concurrent run. */
@@ -159,7 +167,7 @@ export async function runInvitationReminders(
   const personIds = families.map((family) => family.personId)
   const [sent, liveLinks] = await Promise.all([
     dispatch.existingKeys(personIds.map(invitationReminderKey), scope),
-    personsWithLiveLink(em, scope, personIds, options.now),
+    liveLinksOf(em, scope, personIds, options.now),
   ])
   let clubName: string | null = null
   for (const family of families) {
@@ -168,7 +176,7 @@ export async function runInvitationReminders(
       invitedOn: calendarDateInZone(new Date(family.invitedAt as string), settings.timezone),
       today: options.today,
       reminded: sent.has(invitationReminderKey(family.personId)),
-      liveLink: liveLinks.has(family.personId),
+      liveLink: liveLinkHoldsReminder(liveLinks.get(family.personId) ?? null, new Date(family.invitedAt as string)),
     })
     if (!decision.due) {
       if (decision.reason === 'sent') counts.skippedSent += 1

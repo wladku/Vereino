@@ -5,7 +5,7 @@ import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes }
 import { calendarDate, createClub, uniqueSuffix } from '../_fixtures/club'
 import { signOutBrowser } from '../_fixtures/club-structure'
 import { invitedGuardianOf, linkFor, pathOf } from '../_fixtures/invitation-links'
-import { capturedEmails, signInThroughForm } from '../_fixtures/members'
+import { capturedEmails, passwordSetupUrlOf, signInThroughForm, type CapturedEmail } from '../_fixtures/members'
 import { createGuardianship } from '../_fixtures/people'
 import { uiText } from '../_fixtures/ui-text'
 
@@ -164,14 +164,12 @@ test('ISSUE-1901 after setting the password a guardian lands on Today with each 
     await expectNoPageOverflow(page)
     await page.emulateMedia({ colorScheme: 'light' })
 
-    // 3. The invitation e-mail's link → set the password → sign in → Today with the one child's next session.
+    // 3. The invitation e-mail's personal link (#2049) → set the password → sign in → Today with the one child's next
+    // session.
     await signOutBrowser(page)
     await expect.poll(() => capturedEmails(one.email).length, { timeout: 20_000 }).toBeGreaterThan(0)
-    const resetLink = capturedEmails(one.email)
-      .at(-1)
-      ?.links.find((href) => href.includes('/reset/'))
-    expect(resetLink, JSON.stringify(capturedEmails(one.email).at(-1))).toBeTruthy()
-    await page.goto(new URL(String(resetLink)).pathname + new URL(String(resetLink)).search)
+    const resetLink = await passwordSetupUrlOf(request, capturedEmails(one.email).at(-1) as CapturedEmail)
+    await page.goto(new URL(resetLink).pathname + new URL(resetLink).search)
     const onePassword = await setPasswordOnPage(page, testInfo, 'email')
     await signInThroughForm(page, one.email, onePassword)
     await expect(page).toHaveURL(/\/club$/)

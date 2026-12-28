@@ -29,9 +29,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Notice, StatusTag, TableLoadError, useClubVocabularyT, type StatusTagStatus } from '@vereino/ui'
+import { failureGuidance, rowFix, tabHintKey, type BulkFix } from '../lib/bulk-invitation-hints'
 import { firstDataTab, panelEmptyReason, type BulkEmptyReason } from '../lib/invitation-empty-reasons'
 import { sendBulkInvitations, type BulkSendFailure } from './bulk-invitation-send'
-import type { TableColumns, Translate } from './client-helpers'
+import { personRecordHref, type TableColumns, type Translate } from './client-helpers'
 import { InvitationEmailPreviewDialog, type InvitationEmail } from './InvitationEmailPreviewDialog'
 
 type Child = { firstName: string; groupName: string }
@@ -85,6 +86,23 @@ const EMPTY_TEXTS = {
 } as const satisfies Record<BulkEmptyReason, string>
 
 const PERSON_HREF = (personId: string) => `/backend/people/persons/${encodeURIComponent(personId)}`
+
+/**
+ * The link to the tab of the person page where a fix is made (#2047). It sits in the guardian's row (or failure line),
+ * which names the guardian, so the label is the fix alone: a name in it would also match every locator of that name.
+ */
+function FixLink({ t, fix, personId }: { t: Translate; fix: BulkFix; personId: string }) {
+  return (
+    <Link
+      className="underline underline-offset-4"
+      href={personRecordHref(personId, fix.personTab)}
+      data-testid="people-bulk-fix"
+      data-person-tab={fix.personTab}
+    >
+      {t(fix.labelKey)}
+    </Link>
+  )
+}
 
 function selectionFromParams(params: URLSearchParams | null): string {
   const groupId = params?.get('groupId')
@@ -151,6 +169,20 @@ function columnsFor(t: Translate, tab: Tab): TableColumns<Row> {
             cell: ({ row }: { row: { original: Row } }) => (
               <span>{t(`people.invitations.bulk.reason.${row.original.reason ?? 'noBirthDate'}`)}</span>
             ),
+          },
+        ]
+      : []),
+    ...(rowFix(tab, null)
+      ? [
+          {
+            id: 'fix',
+            header: t('people.invitations.bulk.columns.fix'),
+            enableSorting: false,
+            meta: { priority: 1 },
+            cell: ({ row }: { row: { original: Row } }) => {
+              const fix = rowFix(tab, row.original.reason)
+              return fix ? <FixLink t={t} fix={fix} personId={row.original.personId} /> : null
+            },
           },
         ]
       : []),
@@ -308,18 +340,22 @@ export function BulkInvitationsPage() {
                 {send.phase === 'stopped' ? <span>{send.message}</span> : null}
                 {send.failed.length > 0 ? (
                   <ul className="list-disc pl-5" data-testid="people-bulk-failed">
-                    {send.failed.map((failure) => (
-                      <li key={failure.personId}>
-                        <Link className="underline-offset-4 hover:underline" href={PERSON_HREF(failure.personId)}>
-                          {sentNames.get(failure.personId) ?? t('people.invitations.bulk.failedPerson')}
-                        </Link>
-                        {': '}
-                        {t(
-                          `people.invitations.bulk.failure.${failure.code}`,
-                          t('people.invitations.bulk.failure.other'),
-                        )}
-                      </li>
-                    ))}
+                    {send.failed.map((failure) => {
+                      const name = sentNames.get(failure.personId) ?? t('people.invitations.bulk.failedPerson')
+                      const guidance = failureGuidance(failure.code)
+                      return (
+                        <li key={failure.personId} data-testid="people-bulk-failure" data-code={failure.code}>
+                          <Link className="underline-offset-4 hover:underline" href={PERSON_HREF(failure.personId)}>
+                            {name}
+                          </Link>
+                          {': '}
+                          {t(guidance.reasonKey)}
+                          {'. '}
+                          <span data-testid="people-bulk-failure-hint">{t(guidance.hintKey)}</span>{' '}
+                          <FixLink t={t} fix={guidance.fix} personId={failure.personId} />
+                        </li>
+                      )
+                    })}
                   </ul>
                 ) : null}
                 {send.phase === 'stopped' ? (
@@ -429,6 +465,9 @@ export function BulkInvitationsPage() {
               </TabsList>
             </div>
             <TabsContent value={tab} className="flex flex-col gap-2 pt-4">
+              <p className="text-muted-foreground text-sm" data-testid="people-bulk-tab-hint" data-tab={tab}>
+                {t(tabHintKey(tab))}
+              </p>
               {tab === 'joined' && data.counts.blocked > 0 ? (
                 <p className="text-muted-foreground text-sm">
                   {t('people.invitations.bulk.blockedNote', { count: data.counts.blocked })}

@@ -20,7 +20,13 @@ import {
   type BulkSelection,
   type PlannedGuardian,
 } from '../lib/bulk-invitations'
-import { groupInReach, pendingListReads, shareActingRole, type ShareReach } from '../lib/invitation-links'
+import {
+  groupInReach,
+  invitationLinkValidDays,
+  pendingListReads,
+  shareActingRole,
+  type ShareReach,
+} from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
 import { clubSettings, type ClubScope } from './club-clock'
 import { clubOfScope, personActive, shareSubjectOf } from './invitation-links'
@@ -166,8 +172,8 @@ export function previewBulkInvitationPlan(
 }
 
 /**
- * The invitation e-mail a bulk send delivers (#1899), as the preview before **Send**: `createAccount`'s member
- * invitation in the club's language, from the same copy and sender. A guardian with another preferred language receives
+ * The invitation e-mail a bulk send delivers (#1899), as the preview before **Send**: the first member invitation
+ * (with its 7-day personal link, #2049) in the club's language, from the same copy and sender. A guardian with another preferred language receives
  * it in that language (`localeForPerson`). Reads the club's name and language only; creates no account, link or delivery.
  */
 export async function bulkInvitationEmailPreview(
@@ -176,5 +182,5 @@ export async function bulkInvitationEmailPreview(
 ): Promise<MemberInvitationPreview> {
   const em = container.resolve<EntityManager>('em').fork()
   const [club, settings] = await Promise.all([clubOfScope(container, scope, em), clubSettings(container, scope, em)])
-  return memberInvitationPreview(club.name, settings.defaultLocale)
+  return memberInvitationPreview(club.name, settings.defaultLocale, invitationLinkValidDays())
 }
