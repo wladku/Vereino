@@ -7,7 +7,7 @@ status: confirmed
 ---
 # D-017 Facility maintenance and inspections (REQ-022) move from Could to Must
 
-**Decision:** REQ-022 of the spec `.ai/specs/2026-10-20-vereino-club-management.md` (facility maintenance and inspections with reminders, split between the club and the municipality) becomes **Must** in 1.0. Until now it was Could, per `2026-10-20-moscow.md` and the spec.
+**Decision:** REQ-022 of the spec `.ai/specs/implemented/2026-10-20-vereino-club-management.md` (facility maintenance and inspections with reminders, split between the club and the municipality) becomes **Must** in 1.0. Until now it was Could, per `2026-10-20-moscow.md` and the spec.
 
 **Why (Władek):** "Wpływa to na rezerwację obiektów" — "it affects facility bookings". The academy coordinator reports collisions "very often" between matches and tournaments and maintenance work on the pitch, such as line painting, mowing, aeration and irrigation. Coaches do not know when they can book, and the maintenance person plans work without the coordinator knowing. He asked for one calendar that coaches and the maintenance person both use.
 

@@ -1,6 +1,6 @@
 # Vereino — Domain Model Draft (INPUT for om-spec-writing, not a spec)
 
-> Status: discovery output. This file is NOT in SPEC-000 format. The real spec is authored from it via `om-spec-writing` as `.ai/specs/2026-10-20-vereino-club-management.md`. Module references in "Reuse" below come from the Open Mercato monorepo and must be re-checked against this app's `.ai/guides/module-facts.json`.
+> Status: discovery output. This file is NOT in SPEC-000 format. The real spec is authored from it via `om-spec-writing` as `.ai/specs/implemented/2026-10-20-vereino-club-management.md`. Module references in "Reuse" below come from the Open Mercato monorepo and must be re-checked against this app's `.ai/guides/module-facts.json`.
 
 **Status:** Draft v0.3 (discovery complete, pre-implementation) · **Owner:** Władek Kuć · **Tech:** Kacper
 **Language note:** domain content was originally drafted in Polish (the product's first market); entity and code names are English.

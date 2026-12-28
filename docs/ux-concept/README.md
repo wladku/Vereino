@@ -2,7 +2,7 @@
 
 **Version:** 0.1 · **Date:** 2026-10-20 · **Status:** concept for discussion (not an implementation specification)
 
-**Source of truth:** [`.ai/specs/2026-10-20-vereino-club-management.md`](../../.ai/specs/2026-10-20-vereino-club-management.md) (Draft). This document translates the specification into people, flows and screens. Routes, endpoints, statuses and business rules are copied from the specification; where they differ, the specification wins. Requirement (`REQ-…`), journey (`J-…`) and decision (`DD-…`) identifiers refer to it.
+**Source of truth:** [`.ai/specs/implemented/2026-10-20-vereino-club-management.md`](../../.ai/specs/implemented/2026-10-20-vereino-club-management.md) (Draft). This document translates the specification into people, flows and screens. Routes, endpoints, statuses and business rules are copied from the specification; where they differ, the specification wins. Requirement (`REQ-…`), journey (`J-…`) and decision (`DD-…`) identifiers refer to it.
 
 **Mockups:** [`mockups/index.html`](mockups/index.html) — open the file in a browser (no server needed). Source: `mockups/app.ts` + `mockups/styles.css`; `mockups/app.js` is generated with `node docs/ux-concept/mockups/build.mjs`.
 

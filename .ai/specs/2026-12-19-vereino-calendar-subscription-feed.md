@@ -1,10 +1,10 @@
 # Personal calendar subscription feed: the club's sessions in the phone's own calendar
 
 **Date**: 2026-12-19
-**Status**: In progress — owner decision 2026-12-20 on PR #1804 (story #1772, epic #1771): the Ask First items Q-CF10, Q-CF11 and Q-CF12 approved; Q-CF01…Q-CF09 and Q-CF13 resolved with the recommended defaults; L-CF1…L-CF3 stay with the lawyer and gate only the production switch. Phase 1 may be built now; phase 2 follows phase 1.
+**Status**: In progress — owner decision 2026-12-20 on PR #1804 (story #1772, epic #1771): the Ask First items Q-CF10, Q-CF11 and Q-CF12 approved; Q-CF01…Q-CF09 and Q-CF13 resolved with the recommended defaults; L-CF1…L-CF3 stay with the lawyer and gate only the production switch. Both phases are built: phase 1 (PR #1829) and phase 2 (PR #1855) are merged. Open: only the manual staging check TEST-CF08 (AC-CF01, the owner's iOS and Google Calendar subscription; the two generic criteria close with that exit gate) and the lawyer items L-CF1…L-CF3, which gate the production switch (close-out round 3, #2046).
 
 > Epic E56 (#1771), story E56-S01 (#1772); gap analysis `.ai/analysis/2026-12-19-gap-analysis.md` section P6. Answers
-> Q-048 of the club spec (`.ai/specs/2026-10-20-vereino-club-management.md`): the feed is its own specification, separate
+> Q-048 of the club spec (`.ai/specs/implemented/2026-10-20-vereino-club-management.md`): the feed is its own specification, separate
 > from the member agent channel (DD-40), and whether it ships for the first club is Q-CF01 below. The owner answered the
 > Open Questions and approved the Ask First items (Q-CF10…Q-CF12) on PR #1804 on 2026-12-20. The example club
 > is the fictional KS Victoria.

@@ -1,7 +1,7 @@
 # Vereino — The coach's match call-up (squad) (D-071, P18)
 
 **Date**: 2026-12-22
-**Status**: Implemented — decision record D-071 approved in direction by the owner on 2026-12-22 (decision on #1859); Ask First items Q-SQ01 to Q-SQ03 approved and Q-SQ04 to Q-SQ12 resolved with the recommended answers by the owner on 2026-12-22 (owner decision on PR #1886); phase 1 is built after E53 and E54. Spec issue #1878.
+**Status**: Implemented — decision record D-071 approved in direction by the owner on 2026-12-22 (decision on #1859); Ask First items Q-SQ01 to Q-SQ03 approved and Q-SQ04 to Q-SQ12 resolved with the recommended answers by the owner on 2026-12-22 (owner decision on PR #1886); phases 1 (#1927, PR #1933) and 2 (#1928, PR #1943) are built; the phase 2 exit gate's push on a real test device in both languages stays with the owner (close-out round 3, #2046). Spec issue #1878.
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -342,14 +342,14 @@ Reserves, "copy the last squad", the squad size in the chat share text, guest pl
 
 ## Acceptance Criteria
 
-- [ ] **AC-SQ01** — A session coach sends a squad of a match session from a phone in ≤3 taps plus ticks; a stale send answers 409; a training session or a started match refuses.
-- [ ] **AC-SQ02** — After sending, a guardian sees "Called up"/"Not called up" for each own child on the session page and the calendar; before sending, nothing changes.
-- [ ] **AC-SQ03** — With R15 `consented`, no child left out of the squad appears in another guardian's called-up list.
-- [ ] **AC-SQ04** — The lifts circle and transport view of a match with a squad contain only the squad's families, the staff and families already holding a lift or request there; such a family still opens and cancels its lift; trainings unchanged.
-- [ ] **AC-SQ05** — Each called-up child's guardians get exactly one call-up notice per send that adds the child, and one withdrawal per removal; push in category `attendance`.
-- [ ] **AC-SQ06** — A club B session id answers 404 to club A on both routes and a club B person id 422 with no data; squads are exported and deleted with the club and appear in the person's data export.
-- [ ] Every listed surface uses the shared components and tokens with loading, empty, error, conflict, keyboard, a11y, 375 px, light and dark states.
-- [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
+- [x] **AC-SQ01** — A session coach sends a squad of a match session from a phone in ≤3 taps plus ticks; a stale send answers 409; a training session or a started match refuses. — evidence: #1927, PR #1933; `activities/TEST-SQ01-coach-sends-squad` (375 px, axe).
+- [x] **AC-SQ02** — After sending, a guardian sees "Called up"/"Not called up" for each own child on the session page and the calendar; before sending, nothing changes. — evidence: #1927, PR #1933; `activities/TEST-SQ02-guardians-see-call-up`.
+- [x] **AC-SQ03** — With R15 `consented`, no child left out of the squad appears in another guardian's called-up list. — evidence: #1927, PR #1933; `activities/TEST-SQ02-guardians-see-call-up`.
+- [x] **AC-SQ04** — The lifts circle and transport view of a match with a squad contain only the squad's families, the staff and families already holding a lift or request there; such a family still opens and cancels its lift; trainings unchanged. — evidence: #1927, PR #1933; `lifts/TEST-SQ03-lifts-narrow-to-squad`.
+- [x] **AC-SQ05** — Each called-up child's guardians get exactly one call-up notice per send that adds the child, and one withdrawal per removal; push in category `attendance`. — evidence: #1928, PR #1943; `activities/TEST-SQ06-call-up-notices` (in the app and by push in the test mode; the phase 2 exit gate's push received on a real test device in both languages is the owner's device check and is not claimed here).
+- [x] **AC-SQ06** — A club B session id answers 404 to club A on both routes and a club B person id 422 with no data; squads are exported and deleted with the club and appear in the person's data export. — evidence: #1927, PR #1933; `activities/TEST-SQ04-squad-refusals`, the `ISSUE-628` isolation inventory (`/api/activities/occurrences/[id]/squad`), `activities/TEST-SQ05-squads-export-and-deletion`.
+- [x] Every listed surface uses the shared components and tokens with loading, empty, error, conflict, keyboard, a11y, 375 px, light and dark states. — evidence: axe at 375 px in light and dark in `activities/TEST-SQ01-coach-sends-squad` and `TEST-SQ02-guardians-see-call-up`.
+- [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — evidence: `activities/TEST-SQ01`, `SQ02`, `SQ04`, `SQ05`, `SQ06`, `lifts/TEST-SQ03`, `ISSUE-628`; `yarn verify` green on PRs #1933 and #1943.
 
 ## Final Compliance Report
 
