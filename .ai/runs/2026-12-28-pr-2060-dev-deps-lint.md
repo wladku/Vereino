@@ -34,6 +34,14 @@ Make the required `gate` check of the Renovate dev-dependency PR pass without me
    the first import the transpiled source map leaves the header unmapped. Putting the value import first (as every
    other `@vereino/ui` file with `import type * as React` does) restores 100 %.
 
+6. Guard (second pass, owner asked the run to proceed without questions): `guard-approved` is owner-only, so instead
+   the lockfile keeps `eslint-plugin-boundaries` at 7.2.0 and `typescript-eslint` (with its `minimatch` 11 →
+   `@isaacs/nonrecursive-glob-match` subtree) at main's 8.71.2: their entries were restored from `origin/main`'s
+   `yarn.lock` and `yarn install` pruned the rest. Both ranges in `package.json` are unchanged, so the next lock
+   maintenance offers them again, where they need the owner's `guard-approved`. The lint fixes above stay: they are
+   valid under 8.71.2 too and make the code ready for 8.77. The PR still bumps Storybook 10.6.11, Vite 8.4.5
+   (rolldown) and Playwright 1.66.1.
+
 ## Commands and results
 
 - `yarn lint`: first `1 error` in `@vereino/ui`, then 15 errors in `@vereino/app`; after the fixes exit 0.
@@ -43,7 +51,8 @@ Make the required `gate` check of the Renovate dev-dependency PR pass without me
 - `yarn format:check`: 0 unformatted.
 - `yarn guard`: **Blocked (3)**, all `new-lock-package` from the Renovate bump itself (eslint-plugin-boundaries
   7.2.0 → 7.4.5): `@boundaries/config`, `@boundaries/policies`, `@isaacs/nonrecursive-glob-match`. CI runs the guard
-  after `yarn verify` in the `gate` job, so `gate` stays red until the owner adds `guard-approved`.
+  after `yarn verify` in the `gate` job. After step 6: `yarn guard` → `No blocking findings.`;
+  `yarn install --immutable` exit 0; full `yarn verify` → all 28 steps passed.
 
 ## Decisions
 
@@ -53,6 +62,7 @@ Make the required `gate` check of the Renovate dev-dependency PR pass without me
 
 ## Open problems / next steps
 
-- Owner decision needed: approve the three new transitive packages (`guard-approved`) or drop the
-  eslint-plugin-boundaries bump. This run did not add the label and did not work around the guard.
+- `eslint-plugin-boundaries` 7.4.5 and `typescript-eslint` 8.77 are deferred: they add `@boundaries/config`,
+  `@boundaries/policies` and `@isaacs/nonrecursive-glob-match`, which need the owner's `guard-approved` in a later
+  Renovate PR. This run never touched the label.
 - CI on the pushed head; the merge stays with the merge train.
