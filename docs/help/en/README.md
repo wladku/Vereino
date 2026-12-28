@@ -8,6 +8,10 @@ Short guides for the people who run a club. Each one is a task you can finish in
   cancelled session.
 - [The guardian's first sign-in](guardian-first-sign-in.md) — set a password from the invitation, see your child's
   sessions and report an absence. Send this page to the families.
+- [The treasurer's first month](treasurer-first-month.md) — fees and discounts, the month's charges, bank statements
+  and cash from the coaches.
+- [The coordinator's launch week](coordinator-launch-week.md) — your section's groups, coaches, sessions and the
+  families who have not joined yet.
 
 The examples use the example club **KS Victoria**. Your club's own words may differ: a club can call its coaches
 "instructors", for example.

@@ -26,6 +26,8 @@
 // shows a neutral tag there, not a red one.
 // Phone review #1903 (#1946): each ward's consents are collapsed to one summary line (`WardConsentsDisclosure`); a ward
 // with a consent that needs the guardian's answer starts open, and a link to the section opens it.
+// Help (#2051, gap analysis round 3 P29): above the password, the guide of `docs/help/` for the reader's role and
+// language (`clubHelpGuideHref`) and the index of all guides, both opening in a new tab.
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -45,7 +47,7 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { resolveLocaleLabel } from '@open-mercato/shared/lib/i18n/locale-label'
 import { useLocale, useSupportedLocales, useT } from '@open-mercato/shared/lib/i18n/context'
-import { calendarDateInZone } from '@vereino/core'
+import { calendarDateInZone, clubHelpGuideHref, clubHelpIndexHref } from '@vereino/core'
 import {
   MedicalStatusTag,
   MemberSwitchField,
@@ -605,6 +607,51 @@ function PasswordChangedNotice() {
   )
 }
 
+/** "Help" (#2051): the guide for the reader's role in the interface language, and the index of all guides. */
+function HelpSection({ profile }: { profile: MemberProfile }) {
+  const t = useClubVocabularyT(useT(), apiCall)
+  const locale = useLocale()
+  // A guardian is a person with wards, whether or not the switcher lists the guardian context.
+  const roles = profile.wards.length > 0 ? [...profile.contexts, 'guardian'] : profile.contexts
+  const guideHref = clubHelpGuideHref(roles, locale)
+  const linkClass = 'text-primary inline-flex min-h-11 items-center text-sm underline'
+  const newTab = <span className="sr-only"> {t('people.club.profile.help.newTab')}</span>
+  return (
+    <section
+      aria-labelledby="club-profile-help"
+      className="bg-card flex flex-col gap-2 rounded-lg border p-4"
+      data-testid="club-profile-help"
+    >
+      <h2 id="club-profile-help" className="text-lg font-semibold">
+        {t('people.club.profile.help.title')}
+      </h2>
+      <p className="text-muted-foreground max-w-prose text-sm">{t('people.club.profile.help.lead')}</p>
+      {guideHref ? (
+        <a
+          href={guideHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+          data-testid="club-profile-help-guide"
+        >
+          {t('people.club.profile.help.guide')}
+          {newTab}
+        </a>
+      ) : null}
+      <a
+        href={clubHelpIndexHref(locale)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={linkClass}
+        data-testid="club-profile-help-index"
+      >
+        {t('people.club.profile.help.index')}
+        {newTab}
+      </a>
+    </section>
+  )
+}
+
 function PasswordSection() {
   const t = useClubVocabularyT(useT(), apiCall)
   return (
@@ -706,6 +753,7 @@ export function ClubProfilePage() {
           <GuardiansSection profile={profile} />
           {/* Sections of other modules (web push spec Q-WP02 item 2, #1123: "Notifications" of `web_push`). */}
           <InjectionSpot spotId="vereino:club:profile:sections" context={{}} />
+          <HelpSection profile={profile} />
           <PasswordSection />
           <InjectionSpot spotId="vereino:club:profile:sign-in" context={{}} />
           <LeaveSection profile={profile} />
