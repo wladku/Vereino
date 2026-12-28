@@ -73,6 +73,11 @@ test('ISSUE-2051 the profile Help link opens the guide for the treasurer and the
       await setProfileLocale(request, treasurerToken, locale)
       await expectHelpLinks(page, locale, 'treasurer-first-month.md')
       await expectNoPageOverflow(page, 375)
+      await page.getByTestId('club-profile-help').scrollIntoViewIfNeeded()
+      await testInfo.attach(`profile-help-treasurer-${locale}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       Object.assign(
         violations,
         await scanInColorSchemes(
