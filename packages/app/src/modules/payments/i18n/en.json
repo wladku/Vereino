@@ -1268,6 +1268,7 @@
   "payments.cashHandovers.errors.decide": "The handover could not be saved.",
   "payments.cashHandovers.errors.load": "The handovers could not be loaded.",
   "payments.cashHandovers.tile.none": "Nothing to confirm",
+  "payments.cashHandovers.tile.overdue": "{count} waiting more than {days} days",
   "payments.cashHandovers.tile.state": "Waiting: {count} · {total}",
   "payments.coach.handover.title": "Hand over cash",
   "payments.coach.handover.help": "Send the cash you hold to the treasurer. It stays yours until they confirm it.",

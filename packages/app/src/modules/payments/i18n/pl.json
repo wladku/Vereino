@@ -1268,6 +1268,7 @@
   "payments.cashHandovers.errors.decide": "Nie udało się zapisać decyzji o przekazaniu.",
   "payments.cashHandovers.errors.load": "Nie udało się wczytać przekazań.",
   "payments.cashHandovers.tile.none": "Nic do potwierdzenia",
+  "payments.cashHandovers.tile.overdue": "Czeka ponad {days} dni: {count}",
   "payments.cashHandovers.tile.state": "Czeka: {count} · {total}",
   "payments.coach.handover.title": "Przekaż gotówkę",
   "payments.coach.handover.help": "Wyślij skarbnikowi gotówkę, którą masz. Jest u Ciebie, dopóki jej nie potwierdzi.",
