@@ -1,0 +1,1 @@
+| 2026-12-28 | Close-out round 3 (#2046, gap analysis round 3 P24): AC-FI01…FI04, AC-FI06 and the refusal criterion ticked with `activities/TEST-054`, `TEST-FI01`…`FI04`, `TEST-FI06` (PR #1862). Stays `In progress`: AC-FI05 (paste, phase 3) waits for Q-FI04, the integration criterion with it; L-FI01 (lawyer) gates the paste's production release. |

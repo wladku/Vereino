@@ -89,7 +89,7 @@ Columns: **Ask First** = migrations, new routes or contracts, dependencies. **La
 
   PR #1818 names the re-send "outside this issue". The E53 spec avoids this path for its reminder for the same reason:
   "the re-send link expires after 60 minutes, which is useless in an e-mail read the next evening"
-  (`.ai/specs/2026-12-19-vereino-family-invitations-after-import.md`, DD-FI10).
+  (`.ai/specs/implemented/2026-12-19-vereino-family-invitations-after-import.md`, DD-FI10).
 - **Why now:** E53 sends invitations to every family in January. Staff will press "Send the invitation again" for
   the families who lost the first e-mail, and a guardian who opens the e-mail the next evening gets a dead link.
 - **Smallest slice:** the re-send sends the club's invitation e-mail, as #1818 does, with a fresh 7-day personal

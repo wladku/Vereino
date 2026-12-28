@@ -9,7 +9,7 @@ Source roots (all paths below are relative to the repository root unless absolut
 - `packages/app/src/modules/example/` — reference module, source-present, runtime-disabled (not in `src/modules.ts`).
 - `packages/app/node_modules/@open-mercato/{core,shared,ui,cli}/AGENTS.md` (installed 0.9.0) and `@open-mercato/shared/src/lib/commands/types.ts`.
 - Tooling: `packages/app/{package.json,tsconfig.json,eslint.config.mjs,jest.config.cjs,next.config.ts,.ds-check-ignore}`, `packages/app/scripts/{ds-check.mjs,i18n-check-hardcoded.mjs}`, root `package.json`, `.yarnrc.yml`, `.ai/agentic.config.json`, `.ai/review-checklist.md`.
-- `.ai/specs/2026-10-20-vereino-club-management.md` (the only active spec; sections Architecture and Data Flow L315-351, Data Models L659-743, API/Command/Error Contracts L744-810, Security L850-858, Integration Coverage L860-914, Implementation Phases L915-1023).
+- `.ai/specs/implemented/2026-10-20-vereino-club-management.md` (the only active spec; sections Architecture and Data Flow L315-351, Data Models L659-743, API/Command/Error Contracts L744-810, Security L850-858, Integration Coverage L860-914, Implementation Phases L915-1023).
 
 Precedence stated by the harness: root `AGENTS.md` → `BACKWARD_COMPATIBILITY.md` → installed package `AGENTS.md` → generated facts; "stop on skew/conflict; never guess" (`AGENTS.md` L174).
 

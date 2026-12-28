@@ -1,6 +1,6 @@
 # Vereino — domain concerns research (C)
 
-Date of research: 2026-10-21. Target: spec `.ai/specs/2026-10-20-vereino-club-management.md` (sections *Users, Permissions, and Scope*, *Security, Privacy, and Compliance*, *Data Models › payments*, *Events, Jobs, Notifications*, *Risks and Tradeoffs*). Stack fixed: Next.js 16 + React 19 + TS on Open Mercato, MikroORM 7 + PostgreSQL 17, Redis, Railway, Docker, Stripe, Resend-style email.
+Date of research: 2026-10-21. Target: spec `.ai/specs/implemented/2026-10-20-vereino-club-management.md` (sections *Users, Permissions, and Scope*, *Security, Privacy, and Compliance*, *Data Models › payments*, *Events, Jobs, Notifications*, *Risks and Tradeoffs*). Stack fixed: Next.js 16 + React 19 + TS on Open Mercato, MikroORM 7 + PostgreSQL 17, Redis, Railway, Docker, Stripe, Resend-style email.
 
 Legend for evidence: **[official]** = vendor/standards documentation, **[legal]** = statute/regulator text or regulator publication, **[secondary]** = blog, law-firm note, community thread. "Fetched" = page read this session; "search" = snippet only. Where a primary text could not be fetched (CAPTCHA, DNS) it is marked and the claim is downgraded.
 
