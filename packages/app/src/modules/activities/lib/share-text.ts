@@ -26,12 +26,13 @@ export function shareTextPath(
 /**
  * The i18n key of the share text line for a session in `status` (a done session reads like a planned one); a session
  * with a gathering time names it (DD-43). A planned session whose thread last announced a move says it moved and names
- * its place (REQ-A09, #271).
+ * its place (REQ-A09, #271). A session with a sent squad gives the squad's size, never names (match call-up spec
+ * REQ-SQ08, #2057); a cancelled session's text never does.
  */
-export function shareTextKey(status: OccurrenceStatus, hasGathering = false, moved = false): string {
+export function shareTextKey(status: OccurrenceStatus, hasGathering = false, moved = false, withSquad = false): string {
   const kind = status === 'cancelled' ? 'cancelled' : moved && status === 'planned' ? 'moved' : 'planned'
-  const base = `activities.shareText.${kind}`
-  return hasGathering ? `${base}WithGathering` : base
+  const base = `activities.shareText.${kind}${hasGathering ? 'WithGathering' : ''}`
+  return withSquad && kind !== 'cancelled' ? `${base}Squad` : base
 }
 
 /**

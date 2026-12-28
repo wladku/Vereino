@@ -216,3 +216,28 @@ export async function earliestSessionWithAttendance(
     status: row.status,
   }))
 }
+
+/**
+ * The group's last session with a live sent squad that starts before `before`, other than `exceptId` (match call-up
+ * spec phase 3a, "Copy the last squad", REQ-SQ07; #2057): the latest by start, of any status (a cancelled match's
+ * squad is still the coach's last one). Null when the group has none.
+ */
+export async function lastSquadSessionOfGroup(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  input: { groupId: string; before: Date; exceptId: string },
+): Promise<{ occurrenceId: string; startAt: Date } | null> {
+  const rows = await em.execute<{ occurrence_id: string; start_at: Date | string }[]>(
+    `select o.id as occurrence_id, o.start_at
+     from activities_squads s
+     join activities_occurrences o
+       on o.id = s.occurrence_id and o.tenant_id = s.tenant_id and o.organization_id = s.organization_id
+     where s.tenant_id = ? and s.organization_id = ? and s.deleted_at is null
+       and o.deleted_at is null and o.group_id = ? and o.start_at < ? and o.id <> ?
+     order by o.start_at desc, o.id desc
+     limit 1`,
+    [scope.tenantId, scope.organizationId, input.groupId, input.before, input.exceptId],
+  )
+  const row = rows[0]
+  return row ? { occurrenceId: row.occurrence_id, startAt: new Date(row.start_at) } : null
+}

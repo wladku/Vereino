@@ -452,7 +452,9 @@ export async function saveAttendance(
 // --- The match squad (`GET`, `PUT /api/activities/occurrences/{id}/squad`, match call-up spec phase 1, #1927) ---
 
 export type SquadView = { personIds: string[]; sentAt: string; sentBy: { name: string | null }; updatedAt: string }
-export type SquadRead = { squad: SquadView | null; allowed: boolean; closed: boolean }
+/** The group's last sent squad before the session, to copy into the picker (#2057). */
+export type LastSquadView = { occurrenceId: string; startAt: string; personIds: string[]; leftOut: number }
+export type SquadRead = { squad: SquadView | null; allowed: boolean; closed: boolean; lastSquad: LastSquadView | null }
 export type SquadLoad = { status: 'ok'; read: SquadRead } | { status: 'not_found' } | { status: 'forbidden' }
 
 export const SQUAD_QUERY_KEY = 'activities-squad'
