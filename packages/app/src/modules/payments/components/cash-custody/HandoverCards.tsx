@@ -3,7 +3,7 @@
 // table, whose state column lay off-screen behind a sideways scroll at 320 px. The card shows the same number, state
 // (with a rejection's reason), collector, time, receipts, receiver and amount, with the table's test ids, and a pager of
 // its own. From `md` the `DataTable` in `CashCustodyPage` shows the same data; one layout is in the DOM at a time.
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { StatusTag, TableLoadError } from '@vereino/ui'
