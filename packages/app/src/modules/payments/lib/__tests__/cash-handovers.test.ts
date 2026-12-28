@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   CASH_HANDOVER_STATUSES,
+  HANDOVER_REMINDER_DAYS,
   MAX_HANDOVER_PAYMENTS,
   MAX_REJECTION_REASON,
   confirmRefusal,
@@ -8,8 +9,10 @@ import {
   handoverConfirmerIds,
   handoverDecisionRefusal,
   handoverPrefix,
+  handoverReminderCutoff,
   handoverRefusal,
   handoverSequence,
+  handoversDueReminder,
   nextHandoverNumber,
   pendingSummary,
   type HandoverCandidate,
@@ -190,5 +193,42 @@ describe('custodyByCollector', () => {
     )
     expect(result.items.map((item) => item.collectorPersonId)).toEqual(['bartek', 'anna', 'celina'])
     expect(result.items[1].payments.map((row) => row.id)).toEqual(['a', 'a2'])
+  })
+})
+
+describe('handover reminders (#2053)', () => {
+  const now = new Date('2026-12-28T08:00:00.000Z')
+  const sent = (iso: string | null, status: 'pending' | 'confirmed' | 'rejected' | 'withdrawn' = 'pending') => ({
+    id: `${status}-${iso ?? 'never'}`,
+    status,
+    sentAt: iso === null ? null : new Date(iso),
+  })
+
+  it('reminds after three days by default', () => {
+    expect(HANDOVER_REMINDER_DAYS).toBe(3)
+    expect(handoverReminderCutoff(now).toISOString()).toBe('2026-12-25T08:00:00.000Z')
+    expect(handoverReminderCutoff(now, 1).toISOString()).toBe('2026-12-27T08:00:00.000Z')
+  })
+
+  it('lists only pending handovers sent more than the threshold ago', () => {
+    const old = sent('2026-12-24T07:59:59.000Z')
+    const due = handoversDueReminder(
+      [
+        old,
+        sent('2026-12-25T08:00:00.000Z'),
+        sent('2026-12-27T10:00:00.000Z'),
+        sent('2026-12-20T10:00:00.000Z', 'confirmed'),
+        sent('2026-12-20T10:00:00.000Z', 'rejected'),
+        sent('2026-12-20T10:00:00.000Z', 'withdrawn'),
+        sent(null),
+      ],
+      now,
+    )
+    expect(due).toEqual([old])
+  })
+
+  it('takes another threshold', () => {
+    const recent = sent('2026-12-27T07:00:00.000Z')
+    expect(handoversDueReminder([recent], now, 1)).toEqual([recent])
   })
 })

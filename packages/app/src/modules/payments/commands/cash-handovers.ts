@@ -17,6 +17,8 @@
 // handover. Money is never edited: no command is undoable, and a payment reversed after its confirmation keeps its
 // handover (the owner's defaults C and D on #118). The notices go out after the commit
 // (`services/cash-handover-notices.ts`); each step is audited by its command log.
+// - `payments.cash_handovers.remind_pending` — the daily job `payments:cash-handover-reminders` (#2053): reminds the
+//   confirmers once of each handover pending for more than three days.
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -37,20 +39,26 @@ import {
   type HandoverCandidate,
   type HandoverDecision,
 } from '../lib/cash-handovers'
+import { sweepChangedNothing } from '../lib/payments-rules'
 import {
   notifyHandoverOutcome,
   notifyHandoverSent,
+  remindPendingHandovers,
   type HandoverNoticeSubject,
+  type HandoverRemindersRun,
 } from '../services/cash-handover-notices'
 import { clubClock, type PaymentsScope } from '../services/directory'
 import { selfPersonId } from './cash'
 import {
   PAYMENTS_WRITE_KINDS,
+  authorizePaymentsJob,
   clubTarget,
   emitAfterCommit,
   inWriteTransaction,
+  paymentsJobLog,
   paymentsLog,
   type PaymentsCommandResult,
+  type PaymentsJobScope,
 } from './shared'
 
 export const CASH_HANDOVER_RESOURCE_KIND = 'payments.cash_handover'
@@ -425,6 +433,35 @@ function decisionCommand(
   }
 }
 
+// --- payments.cash_handovers.remind_pending (the daily `payments:cash-handover-reminders` job; #2053) ---
+
+export type RemindPendingHandoversResult = { job: PaymentsJobScope } & HandoverRemindersRun
+
+/**
+ * `payments.cash_handovers.remind_pending`: the club's reminders of handovers pending for more than three days, one
+ * dispatch per handover, once (`services/cash-handover-notices.ts`). Not undoable: a message sent cannot be taken back.
+ * A run that sent nothing and failed nothing writes no audit entry (#405).
+ */
+const remindPendingHandoversCommand: CommandHandler<Record<string, unknown>, RemindPendingHandoversResult> = {
+  id: 'payments.cash_handovers.remind_pending',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    const job = await authorizePaymentsJob(ctx, 'payments.cash_handovers.remind_pending', rawInput)
+    const scope = { tenantId: job.tenantId, organizationId: job.organizationId }
+    return { job, ...(await remindPendingHandovers(ctx.container, scope, job.now)) }
+  },
+  buildLog: ({ result }) =>
+    sweepChangedNothing({ reminded: result.counts.reminded, failed: result.counts.failed })
+      ? null
+      : paymentsJobLog({
+          job: result.job,
+          labelKey: 'payments.audit.jobs.remindPendingHandovers',
+          fallback: 'Remind the confirmers of cash handovers pending for days',
+          context: { days: result.days, ...result.counts },
+        }),
+}
+
+registerCommand(remindPendingHandoversCommand)
 registerCommand(acceptHandoverCommand)
 registerCommand(sendHandoverCommand)
 registerCommand(

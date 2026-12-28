@@ -437,6 +437,48 @@ export const cashHandoverSentTemplate = defineEmailTemplate<CashHandoverParams>(
   link: () => '/club/cash-handovers',
 })
 
+const handoverReminderParams = handoverParams.extend({ days: z.number().int().min(1) }).strict()
+
+export type CashHandoverReminderParams = z.output<typeof handoverReminderParams>
+
+/** The reminder of a handover still pending after `HANDOVER_REMINDER_DAYS` (#2053), to the confirmers. */
+export const CASH_HANDOVER_REMINDER_TEMPLATE = 'payments.cash_handover_reminder'
+
+function handoverReminderCopy(t: TranslateWithFallbackFn, params: CashHandoverReminderParams) {
+  const values = { ...handoverValues(params), days: params.days }
+  return {
+    subject: t(
+      'payments.email.cashHandoverReminder.subject',
+      'Reminder: cash handover {number} still waits for you: {amount}',
+      values,
+    ),
+    lead: t(
+      'payments.email.cashHandoverReminder.lead',
+      '{name} sent the cash handover {number} more than {days} days ago: {amount} in {count} payments. It is still not confirmed. Count the cash and confirm or reject it.',
+      values,
+    ),
+  }
+}
+
+/**
+ * `payments.cash_handover_reminder` (#2053): the daily job `payments:cash-handover-reminders` reminds the club
+ * administrators and treasurers once of a handover pending for more than three days; in the app too.
+ * `optOut: 'never'`: the club's own money.
+ */
+export const cashHandoverReminderTemplate = defineEmailTemplate<CashHandoverReminderParams>({
+  id: CASH_HANDOVER_REMINDER_TEMPLATE,
+  notificationType: CASH_HANDOVER_REMINDER_TEMPLATE,
+  optOut: 'never',
+  params: handoverReminderParams,
+  subject: (t, params) => handoverReminderCopy(t, params).subject,
+  preheader: (t, params) => handoverReminderCopy(t, params).lead,
+  body: (t, params) =>
+    h('div', null, h('p', { style: { margin: '0', fontWeight: 600 } }, handoverReminderCopy(t, params).lead)),
+  text: (t, params) => handoverReminderCopy(t, params).lead,
+  actionLabel: (t) => t('payments.email.cashHandoverSent.action', 'Open the handovers to confirm'),
+  link: () => '/club/cash-handovers',
+})
+
 type DecisionOutcome = 'confirmed' | 'rejected' | 'settled'
 
 function decisionCopy(t: TranslateWithFallbackFn, outcome: DecisionOutcome, params: CashHandoverDecisionParams) {

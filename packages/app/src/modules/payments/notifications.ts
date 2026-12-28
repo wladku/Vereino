@@ -35,6 +35,19 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/club/cash-handovers',
     actions: [],
   },
+  // A handover still pending after three days is reminded to the confirmers once (#2053).
+  {
+    type: 'payments.cash_handover_reminder',
+    module: 'payments',
+    channels: ['in_app'],
+    titleKey: 'payments.notifications.cashHandoverReminder.title',
+    bodyKey: 'payments.notifications.cashHandoverReminder.body',
+    icon: 'wallet',
+    severity: 'warning',
+    category: 'payments',
+    linkHref: '/club/cash-handovers',
+    actions: [],
+  },
   {
     type: 'payments.cash_handover_confirmed',
     module: 'payments',

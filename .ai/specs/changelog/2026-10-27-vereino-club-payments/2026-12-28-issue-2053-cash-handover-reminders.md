@@ -1,0 +1,1 @@
+| 2026-12-28 | P35 (#2053): the daily club job `payments:cash-handover-reminders` reminds the club administrators and treasurers once of a cash handover pending for more than 3 days (owner decision of 2026-12-27; closes the "Old pending handovers" reminder that D-042 left open); events row added. |
