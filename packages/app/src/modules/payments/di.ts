@@ -14,6 +14,7 @@ import { OrderLink } from './data/entities'
 import {
   cashHandoverConfirmedTemplate,
   cashHandoverRejectedTemplate,
+  cashHandoverReminderTemplate,
   cashHandoverSentTemplate,
   courseLeaveProposedTemplate,
   cashHandoverSettledTemplate,
@@ -111,6 +112,8 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, cashHandoverConfirmedTemplate)
   registerEmailTemplate(container, cashHandoverRejectedTemplate)
   registerEmailTemplate(container, cashHandoverSettledTemplate)
+  // The reminder of a handover pending for more than three days (#2053).
+  registerEmailTemplate(container, cashHandoverReminderTemplate)
   // The settlement of a child leaving mid-course (course fees spec phase 4, #1492): to the treasurers.
   registerEmailTemplate(container, courseLeaveProposedTemplate)
   container.register({

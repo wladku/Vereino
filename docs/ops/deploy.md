@@ -541,7 +541,7 @@ the other clubs are not affected.
 | `activities` | `activities:expire-guardian-confirmations`, `activities:warn-unassigned-sessions`, `activities:purge-declaration-links` | every 15 minutes, 15 minutes, daily |
 | `facilities` | `facilities:maintenance-reminders` | 06:00 |
 | `facilities` | `facilities:rental-lifecycle`, `facilities:expire-requests`, `facilities:purge-rental-links` | every 15 minutes, 15 minutes, daily |
-| `payments` | `payments:verify-invariants`, `payments:generate-charges`, `payments:overdue-reminders` | 03:00, 06:00, 09:00 |
+| `payments` | `payments:verify-invariants`, `payments:generate-charges`, `payments:overdue-reminders`, `payments:cash-handover-reminders` | 03:00, 06:00, 09:00, 09:00 |
 | `payments` | `payments:reconcile-checkouts`, `payments:close-order-campaigns`, `payments:purge-order-links` | every 15 minutes, 15 minutes, daily |
 
 A club's setup (`seedDefaults`, or the idempotent `yarn mercato <module> set-up-club --tenant <id> --org <id>` of

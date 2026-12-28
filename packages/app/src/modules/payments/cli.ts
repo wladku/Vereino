@@ -89,6 +89,7 @@ const setUpClub: ModuleCli = {
 const JOB_COMMANDS: Readonly<Record<string, string>> = {
   'generate-charges': 'payments.charges.generate_due',
   'overdue-reminders': 'payments.charges.remind_overdue',
+  'cash-handover-reminders': 'payments.cash_handovers.remind_pending',
   'reconcile-checkouts': 'payments.checkouts.reconcile',
   'close-order-campaigns': 'payments.order_campaigns.close_due',
   'purge-order-links': 'payments.order_links.purge_dead',
