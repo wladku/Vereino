@@ -68,7 +68,8 @@ test('TEST-F04 create_account: age threshold, invitation, second account, failed
     club.extraUserIds.push(userId)
     expect((await getPerson(request, club.adminToken, adultId)).body?.userId).toBe(userId)
     await expect.poll(() => capturedFor(adultEmail).length).toBeGreaterThan(0)
-    expect(capturedFor(adultEmail)[0]?.links.some((link) => link.includes('/reset/'))).toBe(true)
+    // The club's invitation with the person's 7-day personal invitation link (#2049).
+    expect(capturedFor(adultEmail)[0]?.links.some((link) => link.includes('/club/i/'))).toBe(true)
 
     // A second account for the same person → 409.
     const second = await createAccount(request, club.adminToken, adultId, `ewa-2-${uniqueSuffix()}@example.org`)

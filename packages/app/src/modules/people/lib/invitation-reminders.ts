@@ -23,6 +23,28 @@ export function invitationRemindersOn(env: Readonly<Record<string, string | unde
   return (env.VEREINO_INVITATION_REMINDERS ?? '').trim().toLowerCase() === 'on'
 }
 
+/**
+ * How long after the account was created a link still counts as the one the first invitation e-mail carried (#2049):
+ * `people.persons.create_account` issues it in the same command, seconds after the platform user.
+ */
+export const FIRST_INVITATION_LINK_WINDOW_MS = 10 * 60 * 1000
+
+/**
+ * Whether the guardian's live personal invitation link holds the reminder back (`liveLink` of
+ * `invitationReminderDecision`): a link staff handed over or sent again is not replaced, and a link the guardian has
+ * started (`usedCount` above 0: a password setup under way) is not ended. The unstarted link of the first invitation
+ * e-mail (#2049: issued within `FIRST_INVITATION_LINK_WINDOW_MS` of the account, `invitedAt`) does not hold it back, so
+ * the reminder still comes on day N, before that link dies. No live link (`null`) holds nothing back.
+ */
+export function liveLinkHoldsReminder(
+  link: { createdAt: Date; usedCount: number } | null,
+  invitedAt: Date,
+): boolean {
+  if (!link) return false
+  if (link.usedCount > 0) return true
+  return Math.abs(link.createdAt.getTime() - invitedAt.getTime()) > FIRST_INVITATION_LINK_WINDOW_MS
+}
+
 /** Why a pending guardian gets no reminder this run. */
 export type InvitationReminderSkip = 'off' | 'outside_window' | 'sent' | 'live_link'
 
@@ -33,8 +55,8 @@ export type InvitationReminderDecision = { due: true } | { due: false; reason: I
  * the club setting N (`invitation_reminder_days`) is 0 → `off`; the invitation day (`invitedOn`, the platform user's
  * creation day in the club's zone, DD-FI07) lies outside `today − (N + 14) … today − N` → `outside_window`; a reminder
  * was already sent (`reminded`, the dispatch key exists) → `sent`; the guardian holds a live personal invitation link
- * (unrevoked and unexpired: a link staff just handed over is not replaced, and a password setup under way is not
- * ended) → `live_link`. Otherwise due.
+ * that holds the reminder back (`liveLinkHoldsReminder`: a link staff just handed over is not replaced, and a password
+ * setup under way is not ended) → `live_link`. Otherwise due.
  */
 export function invitationReminderDecision(input: {
   days: number

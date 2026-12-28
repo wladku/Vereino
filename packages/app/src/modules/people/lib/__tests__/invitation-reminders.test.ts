@@ -1,10 +1,12 @@
 // The one reminder to a family that has not joined (family invitations spec REQ-FI05, DD-FI05, DD-FI08; #1848).
 import { describe, expect, it } from '@jest/globals'
 import {
+  FIRST_INVITATION_LINK_WINDOW_MS,
   INVITATION_REMINDER_CATCH_UP_DAYS,
   invitationReminderDecision,
   invitationReminderKey,
   invitationRemindersOn,
+  liveLinkHoldsReminder,
 } from '../invitation-reminders'
 
 const TODAY = '2026-12-22'
@@ -51,5 +53,32 @@ describe('invitationReminderDecision', () => {
     expect(due('2026-12-17', { reminded: true })).toEqual({ due: false, reason: 'sent' })
     expect(due('2026-12-17', { liveLink: true })).toEqual({ due: false, reason: 'live_link' })
     expect(due('2026-12-17', { reminded: true, liveLink: true })).toEqual({ due: false, reason: 'sent' })
+  })
+})
+
+describe('liveLinkHoldsReminder (#2049)', () => {
+  const invitedAt = new Date('2026-12-17T10:00:00Z')
+  const at = (offsetMs: number) => new Date(invitedAt.getTime() + offsetMs)
+
+  it('holds nothing back without a live link', () => {
+    expect(liveLinkHoldsReminder(null, invitedAt)).toBe(false)
+  })
+
+  it('lets the unstarted link of the first invitation e-mail through, so the reminder comes on day N', () => {
+    expect(liveLinkHoldsReminder({ createdAt: at(2_000), usedCount: 0 }, invitedAt)).toBe(false)
+    expect(liveLinkHoldsReminder({ createdAt: at(FIRST_INVITATION_LINK_WINDOW_MS), usedCount: 0 }, invitedAt)).toBe(
+      false,
+    )
+  })
+
+  it('holds the reminder back for a link the guardian started, even the first one (a setup under way)', () => {
+    expect(liveLinkHoldsReminder({ createdAt: at(2_000), usedCount: 1 }, invitedAt)).toBe(true)
+  })
+
+  it('holds the reminder back for a link staff issued later (shared or sent again)', () => {
+    expect(liveLinkHoldsReminder({ createdAt: at(FIRST_INVITATION_LINK_WINDOW_MS + 1), usedCount: 0 }, invitedAt)).toBe(
+      true,
+    )
+    expect(liveLinkHoldsReminder({ createdAt: at(3 * 24 * 60 * 60 * 1000), usedCount: 0 }, invitedAt)).toBe(true)
   })
 })

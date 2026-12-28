@@ -13,7 +13,15 @@ import {
   uniqueSuffix,
 } from '../_fixtures/club'
 import { list, signInBrowser, signOutBrowser, switchBrowserUser } from '../_fixtures/club-structure'
-import { acceptInvitation, capturedEmails, checkOwnPayments, getMe, signInThroughForm } from '../_fixtures/members'
+import {
+  acceptInvitation,
+  capturedEmails,
+  checkOwnPayments,
+  getMe,
+  passwordSetupUrlOf,
+  signInThroughForm,
+  type CapturedEmail,
+} from '../_fixtures/members'
 import { guardianships, persons } from '../_fixtures/people'
 import { getSettings, publicGet, type PublicSectionPage } from '../_fixtures/publication'
 import { uiText } from '../_fixtures/ui-text'
@@ -498,7 +506,8 @@ test('J-001 club structure and a family on a fresh tenant: settings, sections wi
       kasiaUserId = await createAccountThroughTab(family.kasia.id, kasiaEmail)
       await expectRoles(request, club, kasiaUserId, ['vereino_member', 'vereino_payer'])
       await expect.poll(() => capturedEmails(kasiaEmail).length).toBeGreaterThan(0)
-      expect(capturedEmails(kasiaEmail)[0]?.links.some((href) => href.includes('/reset/'))).toBe(true)
+      // The club's invitation with Kasia's 7-day personal invitation link (#2049).
+      expect(capturedEmails(kasiaEmail)[0]?.links.some((href) => href.includes('/club/i/'))).toBe(true)
 
       // Jaś (9) is below the club's threshold of 13: the button is disabled with the explanation.
       await openAccountTab(page, family.jas.id)
@@ -515,9 +524,8 @@ test('J-001 club structure and a family on a fresh tenant: settings, sections wi
 
     await test.step('step 4: Kasia sets a password, signs in, lands on /club and sees both children with their consents', async () => {
       await signOutBrowser(page)
-      const invitation = capturedEmails(kasiaEmail).at(-1)
-      const resetLink = invitation?.links.find((href) => href.includes('/reset/'))
-      expect(resetLink, JSON.stringify(invitation)).toBeTruthy()
+      // The personal invitation link leads to the platform's password-setup page (#2049).
+      const resetLink = await passwordSetupUrlOf(request, capturedEmails(kasiaEmail).at(-1) as CapturedEmail)
       const password = `Vereino-${uniqueSuffix()}-Aa1!`
       await page.goto(new URL(String(resetLink)).pathname)
       const resetForm = page.locator('form[data-auth-ready="1"]')
