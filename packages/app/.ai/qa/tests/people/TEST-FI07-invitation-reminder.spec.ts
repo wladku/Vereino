@@ -23,7 +23,7 @@ import {
 } from '../_fixtures/invitation-links'
 import { updateClubSettings } from '../_fixtures/members'
 import { capturedTo } from '../_fixtures/messaging'
-import { uiText } from '../_fixtures/ui-text'
+import { uiText, uiTextIn } from '../_fixtures/ui-text'
 
 // Family invitations after the import spec phase 3 (#1848; REQ-FI05, DD-FI05, DD-FI08, Q-FI05, AC-FI06, AC-FI07):
 // TEST-FI07 — guardians of children in a group whose accounts were invited 4, 5, 19 and 20 days ago, and one invited
@@ -65,9 +65,21 @@ function remind(club: Club, options: { dryRun?: boolean; env?: Record<string, st
   ) as RemindResult
 }
 
-/** The reminder e-mails (they carry a personal link `/club/i/…`) captured for one guardian. */
+/** The end of the reminder's subject after the club's name, in either language. */
+const REMINDER_SUBJECT_ENDS = (['en', 'pl'] as const).map((locale) =>
+  uiTextIn(locale, 'people.email.invitationReminder.subject').replace('{club}', ''),
+)
+
+/**
+ * The reminder e-mails (they carry a personal link `/club/i/…`) captured for one guardian; the first invitation carries
+ * one too (#2049), so the subject tells them apart.
+ */
 function reminderMails(guardian: InvitedGuardian) {
-  return capturedTo([guardian.email]).filter((mail) => mail.links.some((link) => link.includes('/club/i/')))
+  return capturedTo([guardian.email]).filter(
+    (mail) =>
+      REMINDER_SUBJECT_ENDS.some((end) => mail.subject.endsWith(end)) &&
+      mail.links.some((link) => link.includes('/club/i/')),
+  )
 }
 
 async function reminderDispatches(club: Club): Promise<number> {
@@ -101,12 +113,20 @@ test('TEST-FI07 one reminder after N days to families who have not joined, never
       })
       await addMembership(request, admin, { groupId, personId: child, role: 'participant', validFrom: since })
       const guardian = await invitedGuardianOf(request, club, child, { firstName: guardianName, lastName: 'Rodzic' })
-      await withClient((client) =>
-        client.query(`update users set created_at = now() - make_interval(days => $2::int) where id = $1`, [
+      // The account and the 7-day personal link its first invitation e-mail carried (#2049) were made that day.
+      await withClient(async (client) => {
+        await client.query(`update users set created_at = now() - make_interval(days => $2::int) where id = $1`, [
           guardian.userId,
           invitedDaysAgo,
-        ]),
-      )
+        ])
+        await client.query(
+          `update people_invitation_links
+              set created_at = created_at - make_interval(days => $2::int),
+                  expires_at = expires_at - make_interval(days => $2::int)
+            where person_id = $1`,
+          [guardian.personId, invitedDaysAgo],
+        )
+      })
       return guardian
     }
     const four = await guardianOf('Ala', 'Czterodniowa', 4)
@@ -141,6 +161,17 @@ test('TEST-FI07 one reminder after N days to families who have not joined, never
     await expect.poll(() => reminderMails(five).length, { timeout: 60_000 }).toBe(1)
     await expect.poll(() => reminderMails(nineteen).length, { timeout: 60_000 }).toBe(1)
     for (const guardian of [four, twenty, shared]) expect(reminderMails(guardian), guardian.firstName).toHaveLength(0)
+    // The 5-day guardian's first invitation link was still live (2 days left) and did not hold the reminder back
+    // (#2049); the reminder's link replaced it.
+    const firstLinks = await withClient(async (client) => {
+      const rows = await client.query<{ revoked: boolean; live: boolean }>(
+        `select revoked_at is not null as revoked, expires_at > now() as live from people_invitation_links
+          where person_id = $1 and created_by_user_id is not null`,
+        [five.personId],
+      )
+      return rows.rows
+    })
+    expect(firstLinks).toEqual([{ revoked: true, live: true }])
     // The reminder's link was issued by the job, not by a staff member (Q-FI05).
     const issuedBy = await withClient(async (client) => {
       const rows = await client.query<{ person_id: string; created_by_user_id: string | null }>(

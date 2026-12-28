@@ -169,6 +169,36 @@ text below is the full reference.
 10. **The first coach signs in** from their invitation and sees their groups on the phone. Onboarding is complete;
    close the club's onboarding issue with the date.
 
+## How the families activated their accounts
+
+After the club has invited its families (and the reminder job has run), the operator records how many activated an
+account and through which channel (product brief A01; gap analysis round 3, P27; #2050):
+
+```bash
+yarn mercato people invitations status --tenant <tenantId> --org <organizationId>
+```
+
+Shell only and read only; it prints one JSON line of counts, never a name, e-mail or id:
+
+| Key | Counts |
+|---|---|
+| `invited` | every family contact with an invited or active account (the sum of the five below) |
+| `activatedFirstEmail` | active, no personal invitation link ever used |
+| `activatedReminderLink` | active, the most recently used link came from the reminder job |
+| `activatedStaffLink` | active, the most recently used link was taken by staff (a coach's link or a re-send) |
+| `stillInvited` | invited, with a live password-setup link or an unexpired, unrevoked personal link |
+| `expired` | invited, every link has ended |
+
+The family contacts are those of the panel's "joined" counter: the active guardians of every current participant of a
+group, or the participant without one; each counts once, also a guardian of two children. Contacts without an account
+or with a blocked one are not counted.
+
+**Limits.** No column records how an account was activated (no migration, by the owner's decision): the channel is read
+from the personal invitation links the person used. An account that opened a link but set the password from the first
+e-mail counts once, by the link. An account activated without a link (the first e-mail, the platform's "Resend
+invite", a social sign-in) counts as the first e-mail. If these counts are not enough, a persisted "activated via"
+column is the next step; it needs a migration and the owner's approval.
+
 ## A run that stopped halfway
 
 `status: "incomplete"` (exit 1) names the `step` that failed (`tenant` — the platform setup after the tenant and

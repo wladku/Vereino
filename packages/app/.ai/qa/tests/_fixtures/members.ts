@@ -113,16 +113,46 @@ export function capturedEmails(address: string): CapturedEmail[] {
     .filter((entry) => entry.to === address)
 }
 
+/** The personal invitation link (`…/club/i/{token}`, 7 days; #2049) of a club's invitation e-mail, or undefined. */
+export function personalInvitationLink(mail: Pick<CapturedEmail, 'links'>): string | undefined {
+  return mail.links.find((href) => /\/club\/i\/[A-Za-z0-9_-]{20,}$/.test(href))
+}
+
 /**
- * Waits for the invitation e-mail of `address`, sets a password through its `/reset/<token>` link (the platform's
- * `POST /api/auth/reset/confirm`) and returns the password — the password-setup path a guardian takes.
+ * The platform's password-setup URL (`/reset/{raw}`) behind a club invitation e-mail: its personal invitation link is
+ * started the way the guardian's page does (`POST /api/people/invitations/{token}/start`, #2049); an e-mail that
+ * carries a `/reset/` link itself (a club administrator's or the operator's invitation, a password reset) gives that.
+ */
+export async function passwordSetupUrlOf(request: APIRequestContext, mail: CapturedEmail): Promise<string> {
+  const direct = mail.links.find((href) => href.includes('/reset/'))
+  if (direct) return direct
+  const personal = personalInvitationLink(mail)
+  expect(personal, `invitation link in ${JSON.stringify(mail)}`).toBeTruthy()
+  const token = decodeURIComponent(new URL(String(personal)).pathname.split('/club/i/')[1] ?? '')
+  // The start route allows 10 calls a minute per client IP; a test that activates many accounts waits its turn.
+  for (let attempt = 0; ; attempt += 1) {
+    const started = await request.post(`/api/people/invitations/${encodeURIComponent(token)}/start`, { data: {} })
+    const body = (await started.json().catch(() => null)) as { url?: string; retryAfterSeconds?: number } | null
+    if (started.status() === 429 && attempt < 3) {
+      await new Promise((resolve) => setTimeout(resolve, (Number(body?.retryAfterSeconds) || 10) * 1000 + 500))
+      continue
+    }
+    expect(started.status(), JSON.stringify(body)).toBe(200)
+    expect(String(body?.url)).toContain('/reset/')
+    return String(body?.url)
+  }
+}
+
+/**
+ * Waits for the invitation e-mail of `address`, opens its personal invitation link (`passwordSetupUrlOf`), sets a
+ * password through the platform's `POST /api/auth/reset/confirm` and returns the password — the password-setup path a
+ * guardian takes.
  */
 export async function acceptInvitation(request: APIRequestContext, address: string): Promise<string> {
   await expect.poll(() => capturedEmails(address).length, { timeout: 20_000 }).toBeGreaterThan(0)
   const invitation = capturedEmails(address).at(-1) as CapturedEmail
-  const link = invitation.links.find((href) => href.includes('/reset/'))
-  expect(link, `invitation link in ${JSON.stringify(invitation)}`).toBeTruthy()
-  const token = decodeURIComponent(String(link).split('/reset/')[1].split(/[?#]/)[0])
+  const link = await passwordSetupUrlOf(request, invitation)
+  const token = decodeURIComponent(link.split('/reset/')[1].split(/[?#]/)[0])
   const password = `Vereino-${uniqueSuffix()}-Aa1!`
   const confirm = await request.post('/api/auth/reset/confirm', { form: { token, password } })
   expect(confirm.status(), await confirm.text()).toBe(200)

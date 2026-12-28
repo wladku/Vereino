@@ -2,8 +2,10 @@
 // club seed (pilot club seed spec Q-PL05, #968): the age policy with the club's `own_account_min_age`, then the platform
 // account through the foundation's `createAccount` with the person's desired roles, then `people_persons.user_id`, then
 // `people.person.account_created`. The invitation is the club's own e-mail (#1798): the club's name, sent as "<club> via
-// Vereino" in the person's locale (`localeForPerson`), linking to the club's address. `sendInviteEmail: false` (the seed
-// only; no route or command input exposes it) creates the account in the invited state without the invitation e-mail.
+// Vereino" in the person's locale (`localeForPerson`), with a fresh 7-day personal invitation link on the club's address
+// (`issueInvitationLink`, issued with the link to the person; #2049), the same link as the re-send (#1872) and the
+// reminder (DD-FI10). `sendInviteEmail: false` (the seed only; no route or command input exposes it) creates the account
+// in the invited state without the invitation e-mail or link.
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
@@ -19,6 +21,7 @@ import {
   foundationErrors,
   localeForPerson,
   scopeContract,
+  sendMemberInvitation,
   trustedScopeOf,
 } from '@/modules/foundation'
 import { peopleErrors } from '../api/errors'
@@ -35,10 +38,10 @@ import { Person } from '../data/entities'
 import { createAccountSchema } from '../data/validators'
 import { emitPeopleEvent } from '../events'
 import { bulkReach } from '../lib/bulk-invitations'
-import { shareActingRole } from '../lib/invitation-links'
+import { invitationLinkValidDays, shareActingRole } from '../lib/invitation-links'
 import { calendarDateInZone } from '../lib/people-rules'
 import { clubSettings } from './club-clock'
-import { clubOfScope, personActive, shareSubjectOf } from './invitation-links'
+import { clubOfScope, invitationLinkUrl, issueInvitationLink, personActive, shareSubjectOf } from './invitation-links'
 import { desiredRolesForPerson } from './role-sync'
 
 const logger = createLogger('people').child({ component: 'create-account' })
@@ -62,7 +65,7 @@ type PreparedAccount = {
   name: string
   roles: string[]
   actingRole: ActingRole
-  invitation: { clubName: string; locale: string; linkBase: string }
+  invitation: { clubName: string; locale: string; baseUrl: string }
 }
 
 /**
@@ -177,25 +180,18 @@ export async function createPersonAccount(
       invitation: {
         clubName: club.name,
         locale: localeForPerson(person, settings.defaultLocale),
-        linkBase: club.baseUrl,
+        baseUrl: club.baseUrl,
       },
     }
   })
 
-  // 2. The platform account and invitation (its own transaction; the e-mail is sent after the user exists).
-  const account = await createAccount(
-    {
-      email: prepared.email,
-      roles: prepared.roles,
-      name: prepared.name,
-      sendInviteEmail: options.sendInviteEmail,
-      invitation: prepared.invitation,
-    },
-    ctx,
-  )
+  // 2. The platform account in the invited state (its own transaction; it sends no e-mail).
+  const account = await createAccount({ email: prepared.email, roles: prepared.roles, name: prepared.name }, ctx)
 
-  // 3. Link the account to the person; a concurrent create that linked first leaves this user orphaned.
-  const linked = await inWriteTransaction(ctx, 'people.persons.create_account.link', async (em) => {
+  // 3. Link the account to the person and issue the person's personal invitation link in the same transaction (#2049;
+  // earlier links of the person stop working, REQ-IL05); a concurrent create that linked first leaves this user
+  // orphaned.
+  const linkedWithToken = await inWriteTransaction(ctx, 'people.persons.create_account.link', async (em) => {
     const person = await findOneWithDecryption(
       em,
       Person,
@@ -212,9 +208,21 @@ export async function createPersonAccount(
     person.userId = account.userId
     if (!person.email) person.email = prepared.email
     person.updatedAt = new Date()
-    return person
+    if (!options.sendInviteEmail) return { person, rawToken: null }
+    await em.flush()
+    const link = await issueInvitationLink(
+      ctx.container,
+      em,
+      { tenantId: prepared.tenantId, organizationId: prepared.organizationId },
+      {
+        personId: person.id,
+        userId: account.userId,
+        createdByUserId: isJobContext(ctx) ? null : (ctx.auth?.sub ?? null),
+      },
+    )
+    return { person, rawToken: link.rawToken }
   })
-  if (!linked) {
+  if (!linkedWithToken) {
     const error = new Error('[internal] the person was linked to another account while this one was created')
     logger.warn('Created an account that could not be linked to its person', {
       personId: prepared.personId,
@@ -223,6 +231,7 @@ export async function createPersonAccount(
     getTelemetryRuntime()?.reportError(error, { module: 'people', code: 'people.account.orphan_user' })
     return peopleErrors.throw('account_exists')
   }
+  const { person: linked, rawToken } = linkedWithToken
 
   await emitCrudSideEffects({
     dataEngine: ctx.container.resolve<DataEngine>('dataEngine'),
@@ -237,12 +246,23 @@ export async function createPersonAccount(
     { id: linked.id, tenantId: linked.tenantId, organizationId: linked.organizationId, userId: account.userId },
     { persistent: true, tenantId: linked.tenantId, organizationId: linked.organizationId },
   )
+  // 4. The club's invitation with the 7-day personal link, after the commit: a failed e-mail leaves the account, the
+  // link and the `invite_email_failed` warning ("Send the invitation again" stays available).
+  const sent = rawToken
+    ? await sendMemberInvitation(ctx.container, prepared, account.userId, {
+        kind: 'first',
+        clubName: prepared.invitation.clubName,
+        locale: prepared.invitation.locale,
+        inviteUrl: invitationLinkUrl(prepared.invitation.baseUrl, rawToken),
+        validDays: invitationLinkValidDays(),
+      })
+    : null
   return {
     personId: linked.id,
     tenantId: linked.tenantId,
     organizationId: linked.organizationId,
     userId: account.userId,
-    ...(account.warning ? { warning: account.warning } : {}),
+    ...(sent?.warning ? { warning: sent.warning } : {}),
     actingRole: prepared.actingRole,
   }
 }

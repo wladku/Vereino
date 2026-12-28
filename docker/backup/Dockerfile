@@ -10,7 +10,7 @@
 # The scripts under `scripts/` and `packages/` here are byte-for-byte mirrors of the repository files at the same paths;
 # never edit them, run `node scripts/check-dockerfiles.mjs --write` after changing a source (`dockerfiles:check` fails
 # on a stale mirror and on a COPY source outside this directory).
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
 RUN apk add --no-cache postgresql17-client age rclone ca-certificates
 

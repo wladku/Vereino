@@ -53,7 +53,10 @@ async function confirmStatus(request: APIRequestContext, resetUrl: string): Prom
   return response.status()
 }
 
-/** A person with an invited account at a fresh address; the account e-mail carries its password-setup link. */
+/**
+ * A person with an invited account at a fresh address, and its password-setup link: the account e-mail carries the
+ * personal invitation link (#2049), which the guardian's page starts.
+ */
 async function invitedAccount(request: APIRequestContext, club: Club, label: string) {
   const personId = await createPerson(request, club.adminToken, {
     firstName: 'Ewa',
@@ -65,7 +68,9 @@ async function invitedAccount(request: APIRequestContext, club: Club, label: str
   expect(created.status, JSON.stringify(created.body)).toBe(201)
   const userId = String(created.body?.userId)
   club.extraUserIds.push(userId)
-  return { personId, userId, email, setupLink: await resetLinkTo(email, 1) }
+  const started = await startLink(request, await invitationLinkTo(email))
+  expect(started.status, JSON.stringify(started.body)).toBe(200)
+  return { personId, userId, email, setupLink: String(started.body?.url) }
 }
 
 /** The administrator's login e-mail change on the person record. */
@@ -117,8 +122,8 @@ test('TEST-EC01 a new login e-mail ends the unused password links of that accoun
     const active = await invitedAccount(request, club, 'active')
     await confirmPassword(request, active.setupLink)
     await confirmPassword(request, bystander.setupLink)
-    const staleReset = await requestReset(request, active.email, 2)
-    const bystanderReset = await requestReset(request, bystander.email, 2)
+    const staleReset = await requestReset(request, active.email, 1)
+    const bystanderReset = await requestReset(request, bystander.email, 1)
     const activeNewEmail = uniqueAddress('test-ec01-active-new')
     expect(await changeLoginEmail(request, club, active.personId, activeNewEmail)).toBe('active')
     expect(await confirmStatus(request, staleReset)).toBe(400)
@@ -129,7 +134,7 @@ test('TEST-EC01 a new login e-mail ends the unused password links of that accoun
     const own = await invitedAccount(request, club, 'own')
     const ownPassword = await confirmPassword(request, own.setupLink)
     const ownToken = await signInWithPassword(request, own.email, ownPassword)
-    const ownReset = await requestReset(request, own.email, 2)
+    const ownReset = await requestReset(request, own.email, 1)
     const ownNewEmail = uniqueAddress('test-ec01-own-new')
     const changedOwn = await call<{ ok?: boolean; email?: string }>(
       request,
