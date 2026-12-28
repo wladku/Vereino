@@ -214,7 +214,11 @@ export async function createPersonAccount(
       ctx.container,
       em,
       { tenantId: prepared.tenantId, organizationId: prepared.organizationId },
-      { personId: person.id, userId: account.userId, createdByUserId: isJobContext(ctx) ? null : (ctx.auth?.sub ?? null) },
+      {
+        personId: person.id,
+        userId: account.userId,
+        createdByUserId: isJobContext(ctx) ? null : (ctx.auth?.sub ?? null),
+      },
     )
     return { person, rawToken: link.rawToken }
   })

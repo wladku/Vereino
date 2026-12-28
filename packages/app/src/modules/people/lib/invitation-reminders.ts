@@ -36,10 +36,7 @@ export const FIRST_INVITATION_LINK_WINDOW_MS = 10 * 60 * 1000
  * e-mail (#2049: issued within `FIRST_INVITATION_LINK_WINDOW_MS` of the account, `invitedAt`) does not hold it back, so
  * the reminder still comes on day N, before that link dies. No live link (`null`) holds nothing back.
  */
-export function liveLinkHoldsReminder(
-  link: { createdAt: Date; usedCount: number } | null,
-  invitedAt: Date,
-): boolean {
+export function liveLinkHoldsReminder(link: { createdAt: Date; usedCount: number } | null, invitedAt: Date): boolean {
   if (!link) return false
   if (link.usedCount > 0) return true
   return Math.abs(link.createdAt.getTime() - invitedAt.getTime()) > FIRST_INVITATION_LINK_WINDOW_MS

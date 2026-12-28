@@ -61,7 +61,9 @@ describe('memberInvitationAgainCopy (#1872, #1897)', () => {
   })
 
   it('renders the Polish catalog and falls back to English', () => {
-    expect(memberInvitationAgainCopy(createFallbackTranslator(pl), params).copy.body).toContain('Link jest ważny 7 dni.')
+    expect(memberInvitationAgainCopy(createFallbackTranslator(pl), params).copy.body).toContain(
+      'Link jest ważny 7 dni.',
+    )
     const fallback = memberInvitationAgainCopy(createFallbackTranslator({}), params)
     expect(fallback.copy.preview).toBe('Join KS Victoria in Vereino')
     expect(fallback.copy.title).toBe('Invitation from KS Victoria')
