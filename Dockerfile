@@ -66,13 +66,17 @@ RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
     fi
 # With the package, `enterprise-overlay.mjs` patches the app manifest, installs and checks that the lockfile resolves no
 # third-party package the public lockfile does not; the patched manifest and lockfile are kept for `COPY . .` below.
+# Without it the install is immutable: a yarn.lock that does not match the manifests stops the build. The exception is a
+# local registry (the rewrite above), whose packages have other checksums.
 RUN if [ -f /enterprise-src/package.json ]; then \
       mv /enterprise-src packages/enterprise \
       && node scripts/enterprise-overlay.mjs \
       && mkdir -p /enterprise-overlay \
       && cp packages/app/package.json yarn.lock /enterprise-overlay/; \
+    elif grep -Eq '^checksumBehavior: update' .yarnrc.yml; then \
+      yarn install --no-immutable; \
     else \
-      yarn install; \
+      yarn install --immutable; \
     fi
 # What the runner needs of the package: its manifest and sources (an empty folder in a public build).
 RUN mkdir -p /enterprise-image \
@@ -128,7 +132,8 @@ RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
       fi; \
       mv .yarnrc.yml.container .yarnrc.yml; \
     fi
-RUN yarn install
+# Immutable except with a local registry, as in the builder stage.
+RUN if grep -Eq '^checksumBehavior: update' .yarnrc.yml; then yarn install --no-immutable; else yarn install --immutable; fi
 
 COPY . .
 
