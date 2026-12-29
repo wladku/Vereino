@@ -129,6 +129,12 @@ function CashWithYou({ cash, t }: { cash: GroupChargesView['cash']; t: Translate
           ))}
         </ul>
       ) : null}
+      {/* #2094 (P41): a coach cannot reverse a receipt (owner decision 2026-12-28); the treasurer can. */}
+      {open ? (
+        <p className="text-muted-foreground text-sm" data-testid="coach-cash-wrong-help">
+          {t('payments.coach.cash.wrongHelp')}
+        </p>
+      ) : null}
     </section>
   )
 }
@@ -177,12 +183,13 @@ function CashForm({
         { groupId, participantPersonId: child.personId, chargeIds: selected, amount: grosz, paidOn, notify },
         t('payments.cash.error'),
       )
+      // #2094 (P41): the success text names who reverses a wrong receipt.
       flash(
-        t('payments.coach.cash.done', {
+        `${t('payments.coach.cash.done', {
           amount: formatZloty(recorded.amount),
           child: personName(child),
           receipt: recorded.receiptNumber,
-        }),
+        })}. ${t('payments.coach.cash.wrongReceipt', { receipt: recorded.receiptNumber })}`,
         'success',
       )
       await onDone()

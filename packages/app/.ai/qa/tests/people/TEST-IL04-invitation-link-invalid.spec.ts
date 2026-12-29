@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
+import { expectNoPageOverflow } from '../_fixtures/axe'
 import { familyFor } from '../_fixtures/attendance'
 import { OPTIMISTIC_LOCK_HEADER, call, createClub, getPerson } from '../_fixtures/club'
 import { confirmPassword, invitedGuardianOf, linkFor, pathOf, startLink, tokenOf } from '../_fixtures/invitation-links'
@@ -9,6 +10,8 @@ import { uiText } from '../_fixtures/ui-text'
 // replaced by a newer one, expired, used or whose account was blocked shows the invalid state with the club's name and
 // how to ask for a new link, and nothing about the person; the start answers the same 410 for each. An unknown token
 // shows the invalid state without a club. A link preview (GET) spends nothing: the newest link still works after it.
+// #2094 (P41): every invalid state offers "Already set your password? Sign in" and "Forgot password?" with the same
+// text, at 375 px.
 test.describe.configure({ timeout: 420_000 })
 
 test('TEST-IL04 replaced, expired, used and blocked links say the invitation is no longer valid', async ({
@@ -24,6 +27,7 @@ test('TEST-IL04 replaced, expired, used and blocked links say the invitation is 
       lastName: 'Nieaktualna',
     })
 
+    await page.setViewportSize({ width: 375, height: 812 })
     // The link page carries the raw token in its path: no referrer may carry it on and no cache may keep it (#1064).
     const openLink = async (url: string) => {
       const response = await page.goto(pathOf(url))
@@ -40,6 +44,18 @@ test('TEST-IL04 replaced, expired, used and blocked links say the invitation is 
       for (const name of [guardian.firstName, guardian.lastName, family.younger.firstName, family.younger.lastName]) {
         expect(text).not.toContain(name)
       }
+      await expect(page.getByTestId('invitation-page-sign-in')).toContainText(
+        uiText('people.invitationLink.page.alreadySet'),
+      )
+      await expect(page.getByTestId('invitation-page-sign-in').getByRole('link')).toHaveText(
+        uiText('people.invitationLink.page.signIn', { exact: true }),
+      )
+      await expect(page.getByTestId('invitation-page-sign-in').getByRole('link')).toHaveAttribute('href', '/login')
+      await expect(page.getByTestId('invitation-page-forgot-password')).toHaveText(
+        uiText('people.invitationLink.page.forgotPassword', { exact: true }),
+      )
+      await expect(page.getByTestId('invitation-page-forgot-password')).toHaveAttribute('href', '/reset')
+      await expectNoPageOverflow(page)
       if (withClub) {
         await expect(page.getByTestId('invitation-page-invalid')).toContainText(
           uiText('people.invitationLink.page.invalidTitle'),

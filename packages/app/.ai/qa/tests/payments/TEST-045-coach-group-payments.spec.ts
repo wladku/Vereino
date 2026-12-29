@@ -549,12 +549,24 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
     await expect(page.getByTestId('coach-cash-recorded')).toHaveText(
       uiText('payments.coach.cash.recordedPaid', { exact: true, params: { child: 'Adam Kowal' } }),
     )
+    // #2094 (P41): the success text names who reverses a wrong receipt (a coach cannot).
+    await expect(page.getByText(uiText('payments.coach.cash.wrongReceipt'))).toBeVisible()
     // What the phone shows: the card scrolled into view under the toast, above the bottom bar.
     await page.screenshot({ path: testInfo.outputPath('m18-card-highlighted.png') })
     await expectNoPageOverflow(page)
     // The highlight fades; the announcement stays.
     await expect(adamCard).not.toHaveAttribute('data-highlighted', 'true', { timeout: 15_000 })
     await expect(page.getByTestId('coach-cash-recorded')).not.toHaveText('')
+    // #2094 (P41): the open receipts list says the treasurer reverses a wrong one; it fits 375 px.
+    await expect(page.getByTestId('coach-cash-wrong-help')).toHaveCount(0)
+    await page
+      .getByTestId('coach-cash')
+      .getByRole('button', { name: uiText('payments.coach.cash.show', { exact: true }) })
+      .click()
+    await expect(page.getByTestId('coach-cash-wrong-help')).toHaveText(
+      uiText('payments.coach.cash.wrongHelp', { exact: true }),
+    )
+    await expectNoPageOverflow(page)
   } finally {
     await club.cleanup()
   }

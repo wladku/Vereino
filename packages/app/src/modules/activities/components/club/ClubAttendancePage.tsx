@@ -494,6 +494,10 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
               ? t('activities.occurrences.cancelled.reason', { reason: occurrence.cancelReason })
               : t('activities.occurrences.cancelled.title')}
           </p>
+          {/* #2094 (P41): who can restore it; a coach cannot (owner decision 2026-12-28). */}
+          <p className="max-w-prose text-sm" data-testid="club-attendance-cancelled-recovery">
+            {t('activities.club.recovery.cancelled')}
+          </p>
         </Alert>
       ) : null}
       {occurrence.status === 'done' ? (
@@ -509,6 +513,10 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
             </p>
           ) : null}
           <ClosedByLine closedBy={list.closedBy} timeZone={list.timeZone} className="max-w-prose text-sm" />
+          {/* #2094 (P41): who can reopen it; a coach cannot (owner decision 2026-12-28). */}
+          <p className="max-w-prose text-sm" data-testid="club-attendance-done-recovery">
+            {t('activities.club.recovery.closed')}
+          </p>
         </Alert>
       ) : null}
       {list.checkOff === 'not_started' ? (
