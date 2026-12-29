@@ -1,10 +1,10 @@
 // The template file of the family import (#1797): a CSV with the headers the column suggestion recognises
-// (`import-mapping.ts`) and one fictional example row, so a sheet made from it maps every column, the group
+// (`import-mapping.ts`), both guardians included, and one fictional example row, so a sheet made from it maps every column, the group
 // included, without a manual step. The header texts and the example come from the i18n catalogs (the page builds
 // the rows); this file fixes the columns and writes the CSV. Pure.
 import type { ImportField } from './import-mapping'
 
-/** The template's columns, in order: the child, the first guardian, the group. */
+/** The template's columns, in order: the child, the first guardian, the second guardian (#2095), the group. */
 export const IMPORT_TEMPLATE_FIELDS: readonly ImportField[] = [
   'participant.firstName',
   'participant.lastName',
@@ -15,6 +15,10 @@ export const IMPORT_TEMPLATE_FIELDS: readonly ImportField[] = [
   'guardian1.lastName',
   'guardian1.email',
   'guardian1.phone',
+  'guardian2.firstName',
+  'guardian2.lastName',
+  'guardian2.email',
+  'guardian2.phone',
   'group',
 ]
 
