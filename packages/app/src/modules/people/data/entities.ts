@@ -367,9 +367,9 @@ export class PersonImport extends ScopedEntityBase {
   @Property({ name: 'mapping', type: 'json' })
   mapping!: StoredImportMapping
 
-  /** `previewed` | `committed` | `cancelled`. */
+  /** `previewed` | `committed` | `cancelled` | `undone` (a committed import taken back as a whole, #2102). */
   @Property({ name: 'status', type: 'text' })
-  status!: 'previewed' | 'committed' | 'cancelled'
+  status!: 'previewed' | 'committed' | 'cancelled' | 'undone'
 
   @Property({ name: 'row_count', type: 'integer' })
   rowCount!: number
@@ -385,10 +385,11 @@ export class PersonImport extends ScopedEntityBase {
   @Property({ name: 'committed_by_person_id', type: 'uuid', nullable: true })
   committedByPersonId?: string | null
 
+  /** When the import was cancelled, or (status `undone`) when its commit was undone (#2102). */
   @Property({ name: 'cancelled_at', type: Date, nullable: true })
   cancelledAt?: Date | null
 
-  /** When the file and the staged rows were purged (30 days after the commit or the cancellation). */
+  /** When the file and the staged rows were purged (30 days after the commit, the cancellation or the undo). */
   @Property({ name: 'purged_at', type: Date, nullable: true })
   purgedAt?: Date | null
 

@@ -56,7 +56,37 @@ export type MembershipImporter = {
     scope: ClubScope,
     items: readonly ImportMembershipItem[],
   ): Promise<ImportMembershipRun>
+  /**
+   * The undo of an import (#2102), read-only: which memberships the import created (`membershipIds`) were used since,
+   * so `groups.memberships.delete` would refuse them, and which of the created persons (`personIds`) have any other
+   * membership, now or removed (what the `groups` departure contributor counts as history). Reads with the caller's
+   * `ctx.transactionalEm`. Optional, so a hook without it keeps working: the undo then treats the created persons'
+   * memberships as history.
+   */
+  importUndoFacts?(
+    ctx: CommandRuntimeContext,
+    scope: ClubScope,
+    input: { personIds: readonly string[]; membershipIds: readonly string[] },
+  ): Promise<ImportUndoMembershipFacts>
+  /**
+   * Removes the memberships the import created through `groups.memberships.delete`, nested in the caller's transaction
+   * like `ensureParticipantMemberships`; one already removed is skipped. The ids removed and the events to emit after
+   * the caller's transaction commits.
+   */
+  removeImportedMemberships?(
+    ctx: CommandRuntimeContext,
+    scope: ClubScope,
+    membershipIds: readonly string[],
+  ): Promise<ImportMembershipRemoval>
 }
+
+/** What `groups` reports for the undo of an import (#2102). */
+export type ImportUndoMembershipFacts = {
+  usedMemberships: Array<{ membershipId: string; personId: string }>
+  personsWithOtherMemberships: string[]
+}
+
+export type ImportMembershipRemoval = { removedIds: string[]; emitSideEffects(): Promise<void> }
 
 /** The registered hook, or null when `groups` is not enabled. */
 export function membershipImporter(container: AwilixContainer): MembershipImporter | null {

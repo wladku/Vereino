@@ -7,7 +7,7 @@ import type { Translate } from '../client-helpers'
 
 export const IMPORTS_HREF = '/backend/people/imports'
 
-export type ImportStatus = 'previewed' | 'committed' | 'cancelled'
+export type ImportStatus = 'previewed' | 'committed' | 'cancelled' | 'undone'
 export type ImportClassification = 'new' | 'matched' | 'review' | 'error'
 export type ImportDecisionAction = 'match' | 'create' | 'skip'
 
@@ -87,7 +87,11 @@ export const STATUS_VARIANTS: Record<ImportStatus, StatusBadgeVariant> = {
   previewed: 'info',
   committed: 'success',
   cancelled: 'neutral',
+  undone: 'neutral',
 }
+
+/** One reason of a refused undo (`import_undo_blocked`, #2102): by row number and person id, never a name. */
+export type ImportUndoReason = { code: string; personId?: string; rowNo?: number; module?: string }
 
 export const CLASSIFICATION_VARIANTS: Record<ImportClassification, StatusBadgeVariant> = {
   new: 'info',

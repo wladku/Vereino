@@ -66,7 +66,7 @@ const summarySchema = z
 
 export const importViewSchema = z.object({
   id: z.uuid(),
-  status: z.enum(['previewed', 'committed', 'cancelled']),
+  status: z.enum(['previewed', 'committed', 'cancelled', 'undone']),
   fileFormat: z.enum(['csv', 'xlsx']),
   rowCount: z.number(),
   summary: summarySchema,

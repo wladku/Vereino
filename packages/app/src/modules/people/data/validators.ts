@@ -344,7 +344,7 @@ export const importPurgeJobSchema = z.object({ now: z.iso.datetime().optional() 
 export const importListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['previewed', 'committed', 'cancelled']).optional(),
+  status: z.enum(['previewed', 'committed', 'cancelled', 'undone']).optional(),
 })
 
 export const importRowListQuerySchema = z.object({

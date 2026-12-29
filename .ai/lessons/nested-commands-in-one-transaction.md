@@ -26,5 +26,12 @@ cannot import the owner's event configs (`personEvents`, S4.3): prefer an owner 
 (`groups.membershipImporter.emitSideEffects`), else emit the owner's published payload after the commit from a small
 service in your module (`enrolment/services/owner-events.ts`) and name the contract it mirrors.
 
-**Applies to**: any Vereino command that composes other commands atomically (the import, the enrolment accept, later
-bulk moves).
+Two more from #2102 (2026-12-29, the undo of a committed import): (1) a nested **delete** needs the version too:
+`groups.memberships.delete` had no input for it, so it gained an optional `expectedUpdatedAt` (the route still sends
+`id` and the header). (2) History checks count removed rows: the `groups` departure contributor counts every
+membership a person ever had, deleted ones included, so a composed command that removes the memberships it created and
+then deletes the person must ask the owner to tell its own rows apart (the hook's `importUndoFacts`) instead of calling
+`hasHistory` after the removal; otherwise the person always looks used.
+
+**Applies to**: any Vereino command that composes other commands atomically (the import, the enrolment accept, the
+import undo, later bulk moves).

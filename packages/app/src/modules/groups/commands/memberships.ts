@@ -420,7 +420,12 @@ const deleteMembershipCommand: CommandHandler<Record<string, unknown>, Membershi
   atomicReplay: true,
   async execute(rawInput, ctx) {
     const result = await inWriteTransaction(ctx, 'groups.memberships.delete', async (em) => {
-      const authorized = await authorizeScoped(existingSpec(membershipDeleteSchema, ctx), rawInput, ctx, em)
+      const authorized = await authorizeScoped(
+        { ...existingSpec(membershipDeleteSchema, ctx), expectedUpdatedAt: (parsed) => parsed.expectedUpdatedAt },
+        rawInput,
+        ctx,
+        em,
+      )
       const row = (authorized.entity as LockedMembership).membership
       const today = await clubToday(
         ctx.container,

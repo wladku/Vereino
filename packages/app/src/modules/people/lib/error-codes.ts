@@ -81,6 +81,11 @@ export const errorCodes = [
   { code: 'import_mapping_invalid', status: 422, messageKey: 'people.errors.import_mapping_invalid' },
   { code: 'import_already_committed', status: 409, messageKey: 'people.errors.import_already_committed' },
   { code: 'import_cancelled', status: 409, messageKey: 'people.errors.import_cancelled' },
+  // "Undo import" (#2102): an import not committed yet, one undone already, and a created person with anything outside
+  // the import (the details list the `reasons` by row and person id, and their `total`).
+  { code: 'import_not_committed', status: 409, messageKey: 'people.errors.import_not_committed' },
+  { code: 'import_undone', status: 409, messageKey: 'people.errors.import_undone' },
+  { code: 'import_undo_blocked', status: 409, messageKey: 'people.errors.import_undo_blocked' },
   { code: 'import_review_pending', status: 422, messageKey: 'people.errors.import_review_pending' },
   { code: 'import_decision_invalid', status: 422, messageKey: 'people.errors.import_decision_invalid' },
   { code: 'import_person_not_found', status: 422, messageKey: 'people.errors.import_person_not_found' },
