@@ -3,10 +3,12 @@
 // of `people_invitation_links.token_hash`, narrowed to its club; spends nothing, so a chat app's link preview is
 // harmless). A valid link shows the club's name, one sentence on what the link is and **Set your password**; any other
 // shows that the invitation is no longer valid and to ask the club for a new link, with the club's name when the link
-// is known. Neither state shows anything about the guardian or the child.
+// is known, with **Sign in** and **Forgot password?** for a guardian who already set a password (#2094). Neither state
+// shows anything about the guardian or the child.
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { vocabularyT } from '@vereino/core'
+import Link from 'next/link'
 import { InvitationActionsSpot } from '../../../../components/club/InvitationActionsSpot'
 import { InvitationStartButton } from '../../../../components/club/InvitationStartButton'
 import { inspectInvitationLink } from '../../../../services/invitation-links'
@@ -71,6 +73,23 @@ export default async function InvitationLinkRoute({ params }: { params?: { token
                     'people.invitationLink.page.invalidBody',
                     'The link has been used, has expired or was replaced by a newer one. Ask your club — your coach or the club office — for a new link.',
                   )}
+            </p>
+            {/* #2094 (P41): a guardian who already set a password taps the e-mail link again. The same lines show on
+                every invalid state and say nothing about the person (REQ-IL04). */}
+            <p className="max-w-prose" data-testid="invitation-page-sign-in">
+              {t('people.invitationLink.page.alreadySet', 'Already set your password?')}{' '}
+              <Link className="text-primary inline-flex min-h-11 items-center font-medium underline" href="/login">
+                {t('people.invitationLink.page.signIn', 'Sign in')}
+              </Link>
+            </p>
+            <p className="max-w-prose">
+              <Link
+                className="text-primary inline-flex min-h-11 items-center font-medium underline"
+                href="/reset"
+                data-testid="invitation-page-forgot-password"
+              >
+                {t('people.invitationLink.page.forgotPassword', 'Forgot password?')}
+              </Link>
             </p>
           </section>
         )}

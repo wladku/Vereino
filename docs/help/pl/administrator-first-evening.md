@@ -35,7 +35,15 @@ Dodaj bieżący albo następny sezon (`/backend/groups/seasons`). Sprawdź kateg
 Załóż jedną grupę na każdą drużynę lub grupę treningową (`/backend/groups/groups`), z jej kategorią wiekową, np.
 „U11 Orlik”. Załóż wszystkie grupy **przed** importem: import znajduje grupę dziecka po nazwie.
 
-## 6. Rodziny: import arkusza
+## 6. Plan treningów
+
+Każdej aktywnej grupie dodaj jej stały trening: **Zajęcia** › **Aktywności** › **Nowa aktywność**
+(`/backend/activities/activities/create`), np. „Trening U11 Orlik, co wtorek 17:00–18:30, Stadion Victorii,
+boisko 2”. Przed zapisaniem widzisz terminy z najbliższych 16 tygodni i ich kolizje. Jednorazowy turniej czy mecz
+się nie liczy. Zrób to **przed** zaproszeniem rodzin: rodzic po zalogowaniu widzi kalendarz klubu, a pusty nie daje
+mu powodu, by wrócić. Krok jest zrobiony, gdy każda aktywna grupa ma stałą aktywność.
+
+## 7. Rodziny: import arkusza
 
 Na stronie **Rodziny — import arkusza** (`/backend/people/imports`):
 
@@ -50,20 +58,20 @@ Na stronie **Rodziny — import arkusza** (`/backend/people/imports`):
 Ponowne wgranie tego samego arkusza z kolumną identyfikatora dopasowuje osoby zamiast tworzyć je drugi raz. Dziecko
 możesz też dodać ręcznie w **Osobach**.
 
-## 7. Zaproś rodziny
+## 8. Zaproś rodziny
 
 Po imporcie **Zaproś rodziny** (`/backend/people/invitations`) wysyła jednym krokiem e-mail z zaproszeniem klubu do
 opiekunów dzieci w grupach. Wybierz cały klub, sekcje albo grupy, sprawdź zakładki (bez e-maila, bez daty urodzenia,
 wspólny e-mail, już zaproszeni) i wyślij. Opiekunowie już zaproszeni albo już zalogowani nie dostaną nic. Wyślij
 rodzinom [przewodnik dla opiekuna](guardian-first-sign-in.md).
 
-## 8. Składki i płatność online (opcjonalnie)
+## 9. Składki i płatność online (opcjonalnie)
 
 Jeśli klub pobiera składki przez Vereino, dodaj cenniki i zniżki (`/backend/payments/fees`). Pierwsze należności
 powstają w dniu naliczania (1. dnia miesiąca, chyba że go zmienisz). Płatności kartą i BLIK wymagają własnego konta
 Stripe klubu (`/backend/payments/online`); strona wyjaśnia, które klucze skopiować.
 
-## 9. Trenerzy
+## 10. Trenerzy
 
 Dla każdego trenera:
 
@@ -76,7 +84,7 @@ Dla każdego trenera:
 Jeśli trener nie dostał e-maila albo link wygasł, **Wyślij zaproszenie ponownie** na tej samej zakładce wysyła nowy
 osobisty link, ważny 7 dni. Wyślij trenerom [przewodnik dla trenera](coach-at-training.md).
 
-## 10. Opublikuj stronę klubu
+## 11. Opublikuj stronę klubu
 
 Na stronie **Publikacja** (`/backend/club/publication`) włącz **Publikuj stronę klubu** i wybrane bloki, potem
 **Zapisz publikację**. Strona jest wtedy pod adresem klubu i rodziny mogą znaleźć klub.

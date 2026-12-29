@@ -3,7 +3,7 @@
 // the person, the fee, the period, the amount, what remains, the due date with the overdue marker and the status —
 // without a sideways scroll. The card's heading is a link to the charge (B-22). From `md` the `DataTable` columns show
 // the same data; the list's search, filters, perspectives and pager stay the table's own (`ChargesTable`).
-import * as React from 'react'
+import type * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { TableLoadError } from '@vereino/ui'

@@ -45,6 +45,8 @@ test('ISSUE-1909 a cancelled session shows no Expected state, no declaration kin
     // Cancelled: the badge and reason, a neutral "Cancelled" per person, no "Expected", no kind chip, no lifts.
     await page.reload()
     await expect(page.getByTestId('club-session-cancelled')).toContainText('Boisko zajęte – zawody miejskie')
+    // #2094 (P41): who restores a session cancelled by mistake is for its coach, not for a guardian.
+    await expect(page.getByTestId('club-session-cancelled-recovery')).toHaveCount(0)
     await expect.poll(() => declarations.count()).toBeGreaterThan(0)
     const total = await declarations.count()
     await expect(page.locator('[data-testid="club-session-declaration"][data-cancelled="true"]')).toHaveCount(total)

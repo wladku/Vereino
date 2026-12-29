@@ -18,7 +18,7 @@ export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['training.plan.view'] },
 }
 
-const date = z.string().refine(isCalendarDate, { message: 'Expected a calendar date YYYY-MM-DD' })
+const date = z.string().refine(isCalendarDate, { error: 'Expected a calendar date YYYY-MM-DD' })
 
 const querySchema = z.object({
   groupId: z.uuid().optional(),
