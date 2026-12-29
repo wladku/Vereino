@@ -39,3 +39,12 @@
 ## Commands and results
 
 - `npx jest src/modules/payments/lib/__tests__/cash-handovers.test.ts` — 26 passed.
+- `yarn format` reformatted the new spec file (one line wrap); committed separately.
+- `yarn test:integration:vereino --filter ISSUE-2099` — 1 passed (7.9 min run, test 56.5 s).
+- `yarn verify` — all 28 steps passed.
+- `yarn test:integration:vereino --filter TEST-089` (asserts the same Today row) — 1 passed.
+- `yarn guard` — no blocking findings.
+
+## Open problems / next steps
+
+- None. No lesson: nothing new was learned beyond existing rules.
