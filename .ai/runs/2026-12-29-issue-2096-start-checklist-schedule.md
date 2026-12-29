@@ -61,8 +61,15 @@
 
 - `node --test packages/core/src/__tests__/club-start-steps.test.mjs`: 10 passed.
 - `jest` club_core start checklist service + lib tests and the activities rule test: all passed.
-- `yarn verify`: see below.
-- Integration tests: see below.
+- `yarn verify`: all 28 steps passed.
+- `yarn guard`: no blocking findings.
+- `yarn test:integration:vereino --filter ISSUE-2096`: 1 passed (4.5 min).
+- `--filter ISSUE-1843`: 3 passed (TEST-CS05 widget with the fold after a weekly series, TEST-CS02, TEST-CS03; 8.9 min).
+- `--filter ISSUE-1844`: 1 passed (6.5 min).
+- `--filter ISSUE-1845`: first run failed —
+  `expect(first.items.filter((line) => line.required)).toHaveLength(8)` / `Received length: 9` (a hard-coded required
+  count the first edit missed); fixed to 9, rerun: 1 passed (5.0 min). A grep for other `8` counts in the start
+  checklist tests found none.
 
 ## Open problems / next steps
 

@@ -80,7 +80,7 @@ test('TEST-CS04 the optional fees and online payment lines turn done without mov
         hintKey: 'payments.startChecklist.steps.online_payment.hint',
       }),
     ])
-    expect(first.items.filter((line) => line.required)).toHaveLength(8)
+    expect(first.items.filter((line) => line.required)).toHaveLength(9)
     expect(first).toMatchObject({ requiredDone: 0, requiredTotal: 9, complete: false })
 
     // Fees: one fee of a group.
