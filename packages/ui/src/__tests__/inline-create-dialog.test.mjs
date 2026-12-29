@@ -230,6 +230,34 @@ test('the form shows field errors, the problem and the saving state', () => {
   )
 })
 
+test('the notice renders under the fields from the typed values, before the problem (#2098)', () => {
+  const seen = []
+  const notice = (values) => {
+    seen.push(values)
+    return h('p', { 'data-testid': 'owner-notice' }, `Maybe ${values.name}`)
+  }
+  const html = renderToStaticMarkup(
+    h(InlineCreateFormView, { ...viewProps({ values: { name: 'Gmina' }, problem: 'Taken' }), notice }),
+  )
+  assert.deepEqual(seen, [{ name: 'Gmina' }])
+  assert.match(html, /<\/div><p data-testid="owner-notice">Maybe Gmina<\/p><p id="owner-problem"/)
+  const stateful = renderToStaticMarkup(
+    h(InlineCreateForm, {
+      id: 'owner',
+      fields,
+      initialValues: { name: 'Gmina' },
+      labels,
+      testId: 'owner-create',
+      notice,
+      onCreate: async () => ({ value: 'x', label: 'x' }),
+      onCreated: noop,
+      onOpenChange: noop,
+      describeError: () => ({ message: 'x' }),
+    }),
+  )
+  assert.match(stateful, /<p data-testid="owner-notice">Maybe Gmina<\/p>/)
+})
+
 test('the stateful form starts from the prefilled values', () => {
   const html = renderToStaticMarkup(
     h(InlineCreateForm, {
