@@ -241,6 +241,13 @@ e-mail counts once, by the link. An account activated without a link (the first 
 invite", a social sign-in) counts as the first e-mail. If these counts are not enough, a persisted "activated via"
 column is the next step; it needs a migration and the owner's approval.
 
+**How many declared in Vereino** (the second half of A01; #2097): the club's administrator (or the section's
+coordinator) opens **Declarations in Vereino** (`/backend/activities/reports/declaration-share`, or More on the phone)
+for the weeks after the invitation. Under the section table, **Declarations in Vereino by group** shows the invited
+group's own row: the same counts as the section (answered in the app or by a personal link before the start, staff
+entries never count), only for groups that had a completed session in the period; the API carries them as `groups`
+under each section of `GET /api/activities/reports/declaration-share`. Counts only, never a name.
+
 ## A run that stopped halfway
 
 `status: "incomplete"` (exit 1) names the `step` that failed (`tenant` — the platform setup after the tenant and

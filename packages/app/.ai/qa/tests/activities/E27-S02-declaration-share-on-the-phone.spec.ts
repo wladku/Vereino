@@ -15,7 +15,8 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // reach): the academy (A) a match, the pool (B) a pool class, the tennis section (C) a match. A coordinator of A and B
 // gets the rows of A and B with the administrator's numbers, never C — not with a forged `sectionId` either — and the
 // coordinator of A gets A only. A coach has no More entry and the page refuses, naming who sees the report. The page
-// at 375 px: cards per section, 44 px targets, loading, error and empty states, English and Polish, no names.
+// at 375 px: cards per section, 44 px targets, loading, error and empty states, English and Polish, no names. Each card
+// lists its groups with a completed session and their overall share (#2097).
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
@@ -213,6 +214,13 @@ test('E27-S02 a section coordinator sees the declaration share of their own sect
     )
     await expect(page.getByTestId(`club-declaration-share-absence-${family.pool}`)).toHaveText(
       uiText('activities.reports.declarationShare.noAbsences', { exact: true }),
+    )
+    // #2097: each card lists its groups with a completed session, with the group's overall share.
+    await expect(page.getByTestId(`club-declaration-share-group-${family.academy}-${family.zaki}`)).toContainText(
+      uiText('activities.reports.declarationShare.headlineValue', { params: { declared: 2, total: 3, percent: 67 } }),
+    )
+    await expect(page.getByTestId(`club-declaration-share-group-${family.pool}-${family.poolGroup}`)).toContainText(
+      uiText('activities.reports.declarationShare.headlineValue', { params: { declared: 1, total: 1, percent: 100 } }),
     )
     await expect(page.getByTestId('club-declaration-share-period')).toContainText(calendarDate(-27))
     const main = page.locator('main')

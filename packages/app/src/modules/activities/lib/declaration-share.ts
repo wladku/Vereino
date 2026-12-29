@@ -1,5 +1,6 @@
-// The share of attendance declarations made in Vereino, per section (product brief Goals — the primary metric; D21;
-// E27-S01, #818; owner decision 2026-11-26 on the issue). Pure: the service reads the `done` sessions, their
+// The share of attendance declarations made in Vereino, per section and, under each section, per group (product brief
+// Goals — the primary metric; D21; E27-S01, #818; owner decision 2026-11-26 on the issue; the group breakdown is the
+// second half of the brief's A01 test, #2097). Pure: the service reads the `done` sessions, their
 // participants and their attendance rows, and this file counts them.
 //
 // - `confirm` kinds: the participants who answered themselves (`source` `app` or `link`, `declaration_status` `final`,
@@ -57,9 +58,10 @@ export type ShareAttendance = {
   source: DeclarationSource
 }
 
-/** One `done` session: its section, its kind, its start, its roster participants and its live attendance rows. */
+/** One `done` session: its section and group, its kind, its start, its roster participants and its attendance rows. */
 export type ShareSession = {
   sectionId: string
+  groupId: string
   kind: DeclarationKind
   startAt: Date
   /** The group's participants on the session date (only `confirm` sessions need them). */
@@ -110,24 +112,53 @@ function add(a: ShareCounts, b: ShareCounts): ShareCounts {
 
 const ZERO: ShareCounts = { declared: 0, total: 0 }
 
+type ShareTotals = Omit<SectionShare, 'sectionId'>
+
+function emptyTotals(): ShareTotals {
+  return { sessions: 0, confirm: ZERO, absence: ZERO, headline: ZERO }
+}
+
+function addSession(totals: ShareTotals, session: ShareSession): void {
+  const counted = countSession(session)
+  totals.sessions += 1
+  totals.confirm = add(totals.confirm, counted.confirm)
+  totals.absence = add(totals.absence, counted.absence)
+  totals.headline = add(totals.confirm, totals.absence)
+}
+
 /** The share of every section of `sectionIds`, in that order; sessions of other sections are ignored. */
 export function sectionShares(sectionIds: readonly string[], sessions: readonly ShareSession[]): SectionShare[] {
   const bySection = new Map<string, SectionShare>(
-    sectionIds.map((sectionId) => [
-      sectionId,
-      { sectionId, sessions: 0, confirm: ZERO, absence: ZERO, headline: ZERO },
-    ]),
+    sectionIds.map((sectionId) => [sectionId, { sectionId, ...emptyTotals() }]),
   )
   for (const session of sessions) {
     const share = bySection.get(session.sectionId)
-    if (!share) continue
-    const counted = countSession(session)
-    share.sessions += 1
-    share.confirm = add(share.confirm, counted.confirm)
-    share.absence = add(share.absence, counted.absence)
-    share.headline = add(share.confirm, share.absence)
+    if (share) addSession(share, session)
   }
   return [...bySection.values()]
+}
+
+export type GroupShare = SectionShare & { groupId: string }
+
+/**
+ * The share of every group that ran a counted session, under its section (#2097): the same rules as `sectionShares`,
+ * so a section's groups add up to the section row. Only sections of `sectionIds`; a group without a session of the
+ * period has no row. In the order of the first session of each group; the caller sorts by name.
+ */
+export function groupShares(sectionIds: readonly string[], sessions: readonly ShareSession[]): GroupShare[] {
+  const reach = new Set(sectionIds)
+  const byGroup = new Map<string, GroupShare>()
+  for (const session of sessions) {
+    if (!reach.has(session.sectionId)) continue
+    const key = `${session.sectionId}|${session.groupId}`
+    let share = byGroup.get(key)
+    if (!share) {
+      share = { sectionId: session.sectionId, groupId: session.groupId, ...emptyTotals() }
+      byGroup.set(key, share)
+    }
+    addSession(share, session)
+  }
+  return [...byGroup.values()]
 }
 
 /** The share as a whole percent (half up), or null when there is nothing to divide by. */

@@ -3,7 +3,8 @@
 // #819): the numbers of the panel report (E27-S01, #818) for the caller's reach, one card per section — a coordinator
 // their sections, the administrator every section — from the same `GET /api/activities/reports/declaration-share`, so
 // both see the same numbers for the same period. The period is the last 28 days (default), a month or a range of up to
-// 12 months. Counts and percentages only, no names. States: loading, error with retry, refusal naming who sees the
+// 12 months. Each card lists its groups that had a completed session with their overall share (#2097). Counts and
+// percentages only, no names of persons. States: loading, error with retry, refusal naming who sees the
 // report (a coach, E20-S10), no sections, an invalid range. Reached from More → Declarations in Vereino.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -69,6 +70,23 @@ function SectionCard({ row, t }: { row: DeclarationShareRow; t: Translate }) {
           </div>
         ))}
       </dl>
+      {row.groups && row.groups.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <h3 className="text-muted-foreground text-xs">{t(`${prefix}.columns.group`)}</h3>
+          <dl className="flex flex-col gap-1">
+            {row.groups.map((group) => (
+              <div
+                key={group.groupId}
+                className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm"
+                data-testid={`club-declaration-share-group-${row.sectionId}-${group.groupId}`}
+              >
+                <dt>{group.groupName || t(`${prefix}.groupRemoved`)}</dt>
+                <dd className="tabular-nums">{declarationShareText(t, 'headline', group)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
     </li>
   )
 }
