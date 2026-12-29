@@ -399,6 +399,8 @@ export type AttendanceList = {
   mayCancel: boolean
   /** Who closed the session and when (#1582); null while open or when not recorded. */
   closedBy?: ClosedBy | null
+  /** "Remind who has not answered" (#2101): when it was sent (once per session) and whether it is offered now. */
+  familyReminder?: { sentAt: string | null; offered: boolean }
   timeZone: string
   rows: AttendanceRow[]
 }
@@ -447,6 +449,18 @@ export async function saveAttendance(
     ),
   )
   return call.result ?? null
+}
+
+export type RemindUnansweredAnswer = { sent: boolean; unanswered: number; recipients: number; sentAt: string | null }
+
+/** "Remind who has not answered" (#2101): e-mails the personal link to the session's unanswered families, once. */
+export async function remindUnanswered(id: string, errorMessage: string): Promise<RemindUnansweredAnswer> {
+  const call = await apiCallOrThrow<RemindUnansweredAnswer>(
+    `/api/activities/occurrences/${encodeURIComponent(id)}/remind-unanswered`,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+    { errorMessage },
+  )
+  return call.result ?? { sent: false, unanswered: 0, recipients: 0, sentAt: null }
 }
 
 // --- The match squad (`GET`, `PUT /api/activities/occurrences/{id}/squad`, match call-up spec phase 1, #1927) ---

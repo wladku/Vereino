@@ -20,6 +20,8 @@
 // the red ones (the marks of the hidden rows stay as they are). Sign-up form spec DD-J12 (#801): below the list the
 // spot `vereino:club:occurrence:attendance:extra` lets another module add a block about the session (`enrolment`'s
 // "Trial participants" card); the context names the session only, and the widget reads and saves its own data.
+// #2101: before the start of a `confirm` session, "Remind who has not answered" e-mails the families without an answer
+// their personal declaration link, once per session; the list then says when the reminder was sent.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -75,6 +77,7 @@ import {
   CALENDAR_QUERY_KEY,
   CLUB_CALENDAR_HREF,
   errorText,
+  remindUnanswered,
   saveAttendance,
   summaryLine,
   useAttendanceList,
@@ -257,6 +260,74 @@ function Attendance({ id, selfPersonId }: { id: string; selfPersonId: string }) 
     <SectionVocabularyScope call={apiCall} sectionId={query.data.list.occurrence.sectionId}>
       <AttendanceSheet id={id} list={query.data.list} selfPersonId={selfPersonId} />
     </SectionVocabularyScope>
+  )
+}
+
+/**
+ * "Remind who has not answered" (#2101): the personal declaration link to the families of the participants without an
+ * answer, once per session and after a confirmation; afterwards the list says when it was sent.
+ */
+function FamilyReminder({ id, list, onSent }: { id: string; list: AttendanceList; onSent: (message: string) => void }) {
+  const t = useVocabularyT(useT())
+  const locale = useLocale()
+  const queryClient = useQueryClient()
+  const { confirm, ConfirmDialogElement } = useConfirmDialog()
+  const [busy, setBusy] = React.useState(false)
+  const reminder = list.familyReminder
+  if (!reminder) return null
+  if (reminder.sentAt) {
+    return (
+      <p className="text-muted-foreground text-sm" data-testid="club-attendance-reminded">
+        {t('activities.club.attendance.remind.sentAt', {
+          at: formatDeadline(new Date(reminder.sentAt), locale, list.timeZone),
+        })}
+      </p>
+    )
+  }
+  if (!reminder.offered) return null
+  const remind = async () => {
+    const confirmed = await confirm({
+      title: t('activities.club.attendance.remind.confirmTitle'),
+      text: t('activities.club.attendance.remind.confirmText', {
+        count: list.unansweredCount ?? list.summary.unanswered,
+      }),
+      confirmText: t('activities.club.attendance.remind.confirm'),
+      cancelText: t('activities.common.cancel'),
+    })
+    if (!confirmed) return
+    setBusy(true)
+    try {
+      const answer = await remindUnanswered(id, t('activities.club.attendance.remind.error'))
+      onSent(
+        answer.sent
+          ? t('activities.club.attendance.remind.done', { count: answer.recipients })
+          : t('activities.club.attendance.remind.nobody'),
+      )
+    } catch (error: unknown) {
+      flash(errorText(error, t('activities.club.attendance.remind.error')), 'error')
+    } finally {
+      setBusy(false)
+      await queryClient.invalidateQueries({ queryKey: [ATTENDANCE_LIST_QUERY_KEY, id] })
+    }
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 self-start"
+        disabled={busy}
+        aria-describedby="club-attendance-remind-hint"
+        onClick={() => void remind()}
+        data-testid="club-attendance-remind"
+      >
+        {t('activities.club.attendance.remind.button')}
+      </Button>
+      <p id="club-attendance-remind-hint" className="text-muted-foreground text-xs">
+        {t('activities.club.attendance.remind.hint')}
+      </p>
+      {ConfirmDialogElement}
+    </div>
   )
 }
 
@@ -487,6 +558,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
               })}
         </p>
       ) : null}
+      <FamilyReminder id={id} list={list} onSent={succeed} />
       {occurrence.status === 'cancelled' ? (
         <Alert style="light" status="error" data-testid="club-attendance-cancelled">
           <p className="max-w-prose">

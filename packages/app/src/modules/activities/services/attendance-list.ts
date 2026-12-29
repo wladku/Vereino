@@ -17,6 +17,7 @@ import {
   checkOffOpensAt,
   checkOffWindow,
   declarationSummary,
+  declarationWindow,
   excusedCount,
   expectationOf,
   isExcused,
@@ -32,6 +33,8 @@ import { activityOf, describeOccurrence, type CalendarOccurrenceView } from './c
 import { deadlineReached, effectiveConfirmByMinutes, listRank } from '../lib/confirm-by'
 import type { AbsenceCategory } from '../lib/absence-notices'
 import { noticesByIds } from './absence-notices'
+import { familyReminderSentAt } from './declaration-links'
+import { familyReminderOffered } from '../lib/declaration-links'
 import { attendanceSettings, consentFlags, findPersons, type ActivitiesScope } from './directory'
 import type { ClosedBy } from './substitutions'
 
@@ -78,6 +81,11 @@ export type AttendanceList = {
   mayCancel: boolean
   /** Who closed the session and when (#1582, REQ-CS05), or null. */
   closedBy: ClosedBy | null
+  /**
+   * "Remind who has not answered" (#2101): when a coach reminded the session's unanswered families (once per session),
+   * and whether the list offers the button now.
+   */
+  familyReminder: { sentAt: string | null; offered: boolean }
   timeZone: string
   rows: AttendanceListRow[]
 }
@@ -172,6 +180,7 @@ export async function readAttendanceList(
     ...declarationSummary(kind, rosterIds, attendances),
     excused: excusedCount(rosterIds, attendances, occurrence.startAt),
   }
+  const reminderSentAt = (await familyReminderSentAt(ctx.container, scope, occurrence.id))?.toISOString() ?? null
   return {
     occurrence: view,
     declarationKind: kind,
@@ -188,6 +197,15 @@ export async function readAttendanceList(
           at: occurrence.completedAt.toISOString(),
         }
       : null,
+    familyReminder: {
+      sentAt: reminderSentAt,
+      offered: familyReminderOffered({
+        kind,
+        window: declarationWindow(occurrence, now),
+        sentAt: reminderSentAt,
+        unanswered: summary.unanswered,
+      }),
+    },
     timeZone: settings.timeZone,
     rows,
   }

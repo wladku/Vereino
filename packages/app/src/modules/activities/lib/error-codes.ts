@@ -124,6 +124,11 @@ export const errorCodes = [
   // Personal declaration links (REQ-017): an unknown, malformed or foreign token answers 404 without detail; an expired
   // one the foundation's 410 `token_link_expired`.
   { code: 'declaration_link_not_found', status: 404, messageKey: 'activities.errors.declaration_link_not_found' },
+  // A coach's "Remind who has not answered" (#2101): only a planned session that has not started, of the `confirm`
+  // kind, and once per session.
+  { code: 'family_reminder_closed', status: 409, messageKey: 'activities.errors.family_reminder_closed' },
+  { code: 'family_reminder_not_confirm', status: 409, messageKey: 'activities.errors.family_reminder_not_confirm' },
+  { code: 'family_reminder_already_sent', status: 409, messageKey: 'activities.errors.family_reminder_already_sent' },
   // The personal calendar feed (calendar subscription feed spec *API*, #1827): the instance switch is off, a member
   // already has a live feed (the UI offers reissue), no live feed to change, or the perspectives are empty or unknown.
   // The feed address itself answers a bare 404 for every refusal.

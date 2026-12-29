@@ -122,6 +122,42 @@ export function reminderKey(occurrenceId: string, personId: string): string {
   return `activities:declaration-reminder:${occurrenceId}:${personId}`
 }
 
+/**
+ * The idempotency key of a coach's "Remind who has not answered" of one session (#2101): one dispatch per session, so
+ * the key is the once-per-session mark — a second request, also a parallel one, finds it and sends nothing.
+ */
+export function familyReminderKey(occurrenceId: string): string {
+  return `activities:family-reminder:${occurrenceId}`
+}
+
+export type FamilyReminderRefusal = 'family_reminder_closed' | 'family_reminder_not_confirm'
+
+/**
+ * Why a coach may not remind the families of one session (#2101), or null when they may: a cancelled, done or started
+ * session is closed for declarations, and a session of the `absence_only` kind has no "no answer" (silence means
+ * "expected", D-022).
+ */
+export function familyReminderRefusal(
+  kind: 'absence_only' | 'confirm',
+  window: 'open' | 'closed' | 'not_planned',
+): FamilyReminderRefusal | null {
+  if (window !== 'open') return 'family_reminder_closed'
+  return kind === 'confirm' ? null : 'family_reminder_not_confirm'
+}
+
+/**
+ * Whether the attendance list offers the reminder button (#2101): the session may be reminded, nobody reminded it yet,
+ * and somebody has not answered. A sent reminder shows its time instead.
+ */
+export function familyReminderOffered(state: {
+  kind: 'absence_only' | 'confirm'
+  window: 'open' | 'closed' | 'not_planned'
+  sentAt: string | null
+  unanswered: number
+}): boolean {
+  return familyReminderRefusal(state.kind, state.window) === null && state.sentAt === null && state.unanswered > 0
+}
+
 /** A session's date ("Tuesday, 3 November") and time range ("17:00–18:30") in `timeZone`, for the e-mail's `locale`. */
 export function sessionWhenLabel(
   startAt: Date,

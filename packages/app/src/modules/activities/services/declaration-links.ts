@@ -12,7 +12,14 @@ import { randomUUID } from 'node:crypto'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { addCalendarDays, calendarDateInZone, type CalendarDate, type Recipient, type Scope } from '@vereino/core'
+import {
+  addCalendarDays,
+  calendarDateInZone,
+  type ActingRole,
+  type CalendarDate,
+  type Recipient,
+  type Scope,
+} from '@vereino/core'
 import {
   contactResolver,
   foundationErrors,
@@ -27,6 +34,7 @@ import { Activity, Attendance, DeclarationToken, Occurrence } from '../data/enti
 import {
   MAX_LINKS_PER_HOUR,
   expiredLinkRequestPath,
+  familyReminderKey,
   linkExpiry,
   linkRequestOwners,
   personIdsWithEmail,
@@ -456,4 +464,138 @@ export async function sendDeclarationReminders(
     }
   }
   return counts
+}
+
+// --- A coach's "Remind who has not answered" (#2101) ---
+
+export type FamilyReminderInput = {
+  scope: ActivitiesScope
+  occurrence: Occurrence
+  /** From `authorizeScoped`: the dispatch is enqueued under the caller's grants and names them as its actor. */
+  grants: Scope
+  actor: { userId: string | null; actingRole: ActingRole }
+}
+
+export type FamilyReminderResult = {
+  /** The participants without an answer when the reminder was sent. */
+  unanswered: number
+  /** The persons sent a link (guardians, or a participant without a guardian), with or without an address. */
+  recipients: number
+  /** Null when nobody had to be reminded: nothing was written and the session may still be reminded later. */
+  dispatchId: string | null
+}
+
+/** Raised when the session's reminder key already has a dispatch. */
+export class FamilyReminderAlreadySent extends Error {}
+
+/**
+ * In the command's transaction: a personal declaration link for every family of the session's participants without an
+ * answer — the evening job's owners (`reminderOwners`): each active guardian, or the participant without one — all in
+ * ONE dispatch under the session's key (`familyReminderKey`). The dispatch key is locked and unique per organization,
+ * so of two parallel requests one writes and the other finds it: `FamilyReminderAlreadySent`, and the caller's
+ * rollback drops the links it issued. A participant who answered, also with "no", gets nothing; a person without an
+ * address is recorded as a skipped (`unreachable`) delivery. Nothing is sent before the caller commits and publishes.
+ */
+export async function enqueueFamilyReminder(
+  container: AwilixContainer,
+  tx: EntityManager,
+  input: FamilyReminderInput,
+): Promise<FamilyReminderResult> {
+  const { scope, occurrence } = input
+  const key = familyReminderKey(occurrence.id)
+  const dispatch = dispatchService(container)
+  if (await dispatch.keySentAt(key, scope)) throw new FamilyReminderAlreadySent()
+  const { participantIds, guardiansByWard } = await sessionFamilies(container, scope, occurrence, tx)
+  const declared = await tx.find(
+    Attendance,
+    { ...scope, occurrenceId: occurrence.id, deletedAt: null, declared: { $ne: 'unknown' } },
+    { fields: ['id', 'personId'] },
+  )
+  const declaredIds = new Set(declared.map((row) => row.personId))
+  const unanswered = new Set(participantIds.filter((personId) => !declaredIds.has(personId))).size
+  const owners = reminderOwners(participantIds, declaredIds, guardiansByWard)
+  if (owners.length === 0) return { unanswered, recipients: 0, dispatchId: null }
+  const contacts = await contactResolver(container).contacts(owners, {
+    container,
+    ...scope,
+    scope: input.grants,
+    em: tx,
+  })
+  const expiresAt = linkExpiry(new Date(), occurrence.endAt)
+  const facts = await sessionFacts(container, scope, occurrence, tx)
+  const vocabulary = await messageVocabulary(container, scope, { sectionId: occurrence.sectionId ?? null })
+  const recipients: Recipient[] = []
+  const secrets = new Map<string, Record<string, unknown>>()
+  for (const contact of contacts) {
+    const reason = participantIds.includes(contact.personId) ? 'participant' : 'guardian'
+    if (!contact.email || !expiresAt) {
+      recipients.push({
+        personId: contact.personId,
+        userId: null,
+        email: null,
+        locale: contact.locale,
+        reasons: [reason],
+        channels: [],
+      })
+      continue
+    }
+    const { rawToken } = await declarationLinkService(container).issue(
+      tx,
+      { guardianPersonId: contact.personId, occurrenceId: occurrence.id },
+      scope,
+      { expiresAt },
+    )
+    secrets.set(contact.personId, { token: rawToken })
+    recipients.push({
+      personId: contact.personId,
+      userId: null,
+      email: contact.email,
+      locale: contact.locale,
+      reasons: [reason],
+      channels: ['email'],
+    })
+  }
+  const enqueued = await dispatch.enqueue(
+    tx,
+    {
+      template: TEMPLATE,
+      params: {
+        occurrenceId: occurrence.id,
+        activityName: facts.activityName,
+        startAt: occurrence.startAt.toISOString(),
+        endAt: occurrence.endAt.toISOString(),
+        timeZone: facts.timeZone,
+        reminder: true,
+        confirmBy: confirmByIso(occurrence.startAt, occurrence.confirmByMinutesBefore),
+        fromCoach: true,
+      },
+      recipients,
+      source: { module: 'activities', type: 'activities:occurrence', id: occurrence.id },
+      idempotencyKey: key,
+      secrets,
+      actor: input.actor,
+      vocabulary,
+    },
+    { ...scope, scope: input.grants, em: tx },
+  )
+  if (!enqueued.created) throw new FamilyReminderAlreadySent()
+  return { unanswered, recipients: recipients.length, dispatchId: enqueued.dispatchId }
+}
+
+/** When the session's families were reminded by a coach (#2101), or null. */
+export async function familyReminderSentAt(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  occurrenceId: string,
+): Promise<Date | null> {
+  return dispatchService(container).keySentAt(familyReminderKey(occurrenceId), scope)
+}
+
+/** Publishes the reminder's dispatch after the command committed. */
+export async function publishFamilyReminder(
+  container: AwilixContainer,
+  dispatchId: string,
+  scope: ActivitiesScope,
+): Promise<void> {
+  await dispatchService(container).publish(dispatchId, scope)
 }
