@@ -54,3 +54,10 @@
 - Undo of very large imports (thousands of rows) may need batched history checks or a job; not seen with real club sizes yet.
 
 - P50 (bank statement import undo) stays on request, as the analysis recommends.
+
+## Base merge (cezar run a54c364f, 2026-12-29)
+
+- Trigger: merge train marked the PR `merge-train-conflict` (DIRTY). Worked on a detached HEAD at `origin/feat/issue-2102-undo-committed-people-import`.
+- Merged `origin/main` (c4a4e4b7e) in; one conflict in `BACKWARD_COMPATIBILITY.md` (this PR's #2102 entry and main's #2096 entry at the same place), resolved by keeping both. People i18n catalogs auto-merged (valid JSON).
+- `yarn verify`: all 28 steps passed. `yarn guard`: no blocking findings. `yarn test:integration:vereino --filter ISSUE-2102`: 2 passed (3.7m).
+- No open review findings on the PR; no code change beyond the merge.
