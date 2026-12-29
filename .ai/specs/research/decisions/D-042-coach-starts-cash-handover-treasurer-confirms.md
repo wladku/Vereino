@@ -45,12 +45,13 @@ supersedes: the one-sided handover of B-33 (payments spec REQ-033, #118) as the 
 | Data model | status of `payments_cash_handovers` (pending, confirmed, rejected, withdrawn), who started it, when it was sent and decided, the rejection reason; how pending payments are reserved. Migration: Ask First. |
 | Notifications | which channel for the coach and the confirmers (in-app and e-mail proposed) |
 | Coordinators | whether a coordinator who collects cash uses the same handover; proposed yes, since they hold `payments.groups.collect` |
-| Old pending handovers | a reminder after some days, and what the dashboard shows |
+| Old pending handovers | settled: the confirmers are reminded once a handover has waited more than 3 days (owner decision on #2053, 2026-12-27; built in #2077), and the Today row "Handovers to confirm" adds "n waiting more than 3 days" with the same threshold (owner decision of 2026-12-28 on #2099) |
 
 ## Applied in
 
 - The product brief: row D42.
 - A story for the payments spec amendment and build.
+- Old pending handovers: the reminder (#2053) and the Today row's "n waiting more than 3 days" (#2099).
 
 **To change:** a superseding record approved by the owner.
 
