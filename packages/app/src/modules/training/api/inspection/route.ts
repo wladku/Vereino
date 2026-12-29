@@ -23,7 +23,7 @@ const querySchema = z.object({
   groupId: z.uuid().optional(),
   month: z
     .string()
-    .refine(isCalendarMonth, { message: 'month must be YYYY-MM' })
+    .refine(isCalendarMonth, { error: 'month must be YYYY-MM' })
     .optional()
     .describe('The calendar month, `YYYY-MM`; the club’s current month by default'),
   sheets: z.enum(['0', '1']).optional().describe('`1` adds the outlines in the print layout'),

@@ -2,8 +2,8 @@
 // deleted record, a link from another club. One look for every such page: the page's back link, one `h1` naming what is
 // missing (so a screen reader user lands on a page with a heading), and the page's sentence in a warning alert. The
 // texts come in from the module's catalog; the test id sits on the alert, which holds only the sentence.
-import * as React from 'react'
 import { Alert } from '@open-mercato/ui/primitives/alert'
+import type * as React from 'react'
 
 export type MemberNotFoundProps = {
   /** The page heading, e.g. "Session not found". */
