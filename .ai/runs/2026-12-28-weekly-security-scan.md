@@ -38,9 +38,18 @@ Check every week what no other check sees: the running staging and the finished 
 - `actionlint`, `ci-runners:check`, `secrets:check`, `spec-changelogs:check`, `dockerfiles:check`: passed.
 - Not run locally: the full `yarn verify`, the build of the app image, and the upload to code scanning.
 
+## Merge train failure (2026-12-29)
+
+The train marked the PR `merge-train-failed` (`merge-train/verdict` failure on head `497871bb`). Batch run 52397242723 failed only in `integration (shard 4/12)`, and no test in it failed: `73 passed (50.0m)`, `4 did not run`, then `Timed out waiting 3000s for the test suite to run` (the Playwright 50-minute cap). The PR touches no app code or integration test.
+
+Cause: slow runners at that hour, not the PR. `main` run 52397161499 on `8b5dab768` (docs-only on top of the green `c8fd466d5`) hit the same cap in shards 1, 2, 3, 4 and 5 (62–72 job minutes; shard 4 `45 passed (50.0m)`, `32 did not run`). The green `main` run 52375999004 a little earlier ran the same 77 shard-4 tests in 31.7 minutes. Several PR runs started between 22:26 and 01:00 failed the same way. Same symptom as #1868 (closed), but without a stale shard plan behind it.
+
+Action: merged `main` into the branch (no conflict) and pushed this new commit, so the train tries the PR again. Nothing in the PR changed.
+
 ## Open problems
 
 - The workflow can run only from `main`, so its first real run is after the merge.
+- If shards keep hitting the 50-minute cap on `main`, reopen #1868 or file a new CI issue.
 
 ## Next steps
 
