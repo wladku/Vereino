@@ -11,11 +11,11 @@
 # and refuses a build where the argument and the context disagree. The Dockerfile uses no `RUN --mount` other than
 # `type=cache`, because Railway rejects every other mount type (`yarn dockerfiles:check`). Without the context the stage
 # below yields an empty folder and every other stage does exactly what it did before.
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS enterprise-source
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS enterprise-source
 
 RUN mkdir -p /enterprise
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 
 ARG ENTERPRISE_REF=
 # `true` only in the Railway staging image (#1729): build without a registered Enterprise module the package lacks.
@@ -66,13 +66,17 @@ RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
     fi
 # With the package, `enterprise-overlay.mjs` patches the app manifest, installs and checks that the lockfile resolves no
 # third-party package the public lockfile does not; the patched manifest and lockfile are kept for `COPY . .` below.
+# Without it the install is immutable: a yarn.lock that does not match the manifests stops the build. The exception is a
+# local registry (the rewrite above), whose packages have other checksums.
 RUN if [ -f /enterprise-src/package.json ]; then \
       mv /enterprise-src packages/enterprise \
       && node scripts/enterprise-overlay.mjs \
       && mkdir -p /enterprise-overlay \
       && cp packages/app/package.json yarn.lock /enterprise-overlay/; \
+    elif grep -Eq '^checksumBehavior: update' .yarnrc.yml; then \
+      yarn install --no-immutable; \
     else \
-      yarn install; \
+      yarn install --immutable; \
     fi
 # What the runner needs of the package: its manifest and sources (an empty folder in a public build).
 RUN mkdir -p /enterprise-image \
@@ -98,7 +102,7 @@ RUN if [ -d /enterprise-overlay ]; then \
 RUN yarn generate
 RUN NODE_ENV=production yarn build
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS dev
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS dev
 
 ENV NODE_ENV=development \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -128,7 +132,8 @@ RUN if grep -Eq 'http://(localhost|127\\.0\\.0\\.1):' .yarnrc.yml; then \
       fi; \
       mv .yarnrc.yml.container .yarnrc.yml; \
     fi
-RUN yarn install
+# Immutable except with a local registry, as in the builder stage.
+RUN if grep -Eq '^checksumBehavior: update' .yarnrc.yml; then yarn install --no-immutable; else yarn install --immutable; fi
 
 COPY . .
 
@@ -143,7 +148,7 @@ RUN chmod +x /app/docker/scripts/mcp-entrypoint.sh
 EXPOSE 3000 4101
 CMD ["/bin/sh", "/app/docker/scripts/dev-entrypoint.sh"]
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 
 ARG CONTAINER_PORT=3000
 ARG DOCUMENTS_COLLAB_PORT=4101

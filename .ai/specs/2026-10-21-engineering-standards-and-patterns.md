@@ -3,7 +3,7 @@
 **Date**: 2026-10-21
 **Status**: In progress — open criteria tracked in #855 and #856, and the release-tag half of ENG-AC-12 in the owner's release PR #732 (close-out round 2, #1875)
 
-> Related: product spec `.ai/specs/2026-10-20-vereino-club-management.md` (the "club spec"); research inputs `.ai/specs/research/engineering-standards/a-platform-conventions.md` ("research A"), `b-ecosystem-practices.md` ("research B"), `c-domain-concerns.md` ("research C"); run log `.ai/runs/2026-10-21-engineering-standards.md`.
+> Related: product spec `.ai/specs/implemented/2026-10-20-vereino-club-management.md` (the "club spec"); research inputs `.ai/specs/research/engineering-standards/a-platform-conventions.md` ("research A"), `b-ecosystem-practices.md` ("research B"), `c-domain-concerns.md` ("research C"); run log `.ai/runs/2026-10-21-engineering-standards.md`.
 >
 > Identifiers in this spec use their own prefixes so they never clash with the club spec: goals `ENG-01…`, decisions `ADR-001…`, standards `S1…S19` with rules `S1.1…`, pin rules `P1…`, journeys `EJ-01…`, tests `ENG-TEST-01…`, acceptance criteria `ENG-AC-01…`, questions `ENG-Q-01…`. References such as `DD-35`, `V-5`, `Q-019` or `TEST-007` point into the club spec.
 

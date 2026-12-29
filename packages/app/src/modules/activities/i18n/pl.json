@@ -262,6 +262,8 @@
   "activities.club.session.calledUpEmpty": "Nie pokazujemy innych dzieci: ich opiekunowie nie wyrazili zgody.",
   "activities.club.session.cancel": "Odwołaj termin",
   "activities.club.session.cancelHint": "Termin się nie odbędzie. Wszyscy, których dotyczy, dostaną powiadomienie.",
+  "activities.club.recovery.cancelled": "Odwołany przez pomyłkę? Koordynator albo administrator klubu może go przywrócić.",
+  "activities.club.recovery.closed": "Zamknięty przez pomyłkę? Koordynator albo administrator klubu może go ponownie otworzyć.",
   "activities.club.session.notHeld": "Termin się nie odbył",
   "activities.club.session.notHeldHint": "Termin się skończył, ale się nie odbył. Nikt nie dostanie powiadomienia.",
   "activities.club.session.closed": "Deklaracje zamknięte: termin już się rozpoczął.",
@@ -2244,5 +2246,8 @@
   "activities.fixtures.undo.done": "Import został cofnięty.",
   "activities.fixtures.undo.blocked": "Tego importu nie można już cofnąć: dodany mecz ma już deklaracje, obecność lub wynik albo przeniesiony mecz nie jest już zaplanowany. Nic nie zmieniono.",
   "activities.fixtures.undo.failed": "Nie udało się cofnąć importu. Spróbuj ponownie.",
-  "activities.fixtures.history.line": "Twój ostatni import, {when}: dodane {created}, już wpisane {adopted}, przeniesione {moved}."
+  "activities.fixtures.history.line": "Twój ostatni import, {when}: dodane {created}, już wpisane {adopted}, przeniesione {moved}.",
+  "activities.startChecklist.steps.schedule.title": "Plan treningów",
+  "activities.startChecklist.steps.schedule.hint": "Dodaj stałą aktywność każdej aktywnej grupie, zanim zaprosisz rodziny, aby ich kalendarz nie był pusty.",
+  "activities.startChecklist.steps.schedule.extra.0": "Aktywności"
 }

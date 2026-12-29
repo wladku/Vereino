@@ -23,6 +23,7 @@ export {
 } from '#src/bank-statement'
 export * from '#src/birth-date'
 export * from '#src/club-accent'
+export * from '#src/club-help'
 export * from '#src/club-milestones'
 export * from '#src/club-start-steps'
 export * from '#src/calendar'

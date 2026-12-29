@@ -99,7 +99,9 @@ test('TEST-L01 the account state and the invitation sent again', async ({ page, 
     expect(invited.account).toMatchObject({ state: 'invited', email: kasia.email })
     expect(invited.account?.invitedAt).toBeTruthy()
     expect(invited.account?.lastSignInAt).toBeNull()
-    await expect.poll(() => resetLinks(kasia.email).length).toBeGreaterThan(0)
+    // The first invitation carries a personal link too (#2049), never a platform reset link.
+    await expect.poll(() => personalLinks(kasia.email).length).toBeGreaterThan(0)
+    expect(resetLinks(kasia.email)).toHaveLength(0)
     const before = personalLinks(kasia.email).length
 
     // Send again: 200, a new personal link valid 7 days in a new e-mail, and the new link leads to setting a password.

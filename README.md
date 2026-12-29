@@ -86,7 +86,7 @@ scripts/                repository and agent tooling (lessons check, skills, har
 docker*, Dockerfile     local infrastructure and the production image
 ```
 
-The first Vereino modules (`club_core`, `people`, `groups`, `activities`, `communication`, `payments`, `facilities`) are specified in [`.ai/specs/2026-10-20-vereino-club-management.md`](.ai/specs/2026-10-20-vereino-club-management.md).
+The first Vereino modules (`club_core`, `people`, `groups`, `activities`, `communication`, `payments`, `facilities`) are specified in [`.ai/specs/implemented/2026-10-20-vereino-club-management.md`](.ai/specs/implemented/2026-10-20-vereino-club-management.md).
 
 ## Getting started
 

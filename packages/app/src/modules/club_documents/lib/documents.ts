@@ -22,6 +22,13 @@ export const NOTE_MAX = 200
 /** The scope of a document as stored: the ids that fit its kind, the others null. */
 export type DocumentScope = { scopeKind: ScopeKind; sectionId: string | null; groupId: string | null }
 
+/** `text` without the trailing characters in `chars`; linear, where `/[ \t]+$/` is quadratic on a long inner run. */
+function trimEndOf(text: string, chars: string): string {
+  let end = text.length
+  while (end > 0 && chars.includes(text[end - 1])) end -= 1
+  return text.slice(0, end)
+}
+
 /**
  * The body as stored, hashed, printed and shown (DD-PD08): line ends folded to `\n`, trailing spaces of each line and
  * blank lines around the text removed. Null for a body that is empty after that.
@@ -31,8 +38,8 @@ export function normalizeBody(body: string | null | undefined): string | null {
   const lines = body
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((line) => line.replace(/[ \t]+$/, ''))
-  const text = lines.join('\n').replace(/^\n+/, '').replace(/\n+$/, '')
+    .map((line) => trimEndOf(line, ' \t'))
+  const text = trimEndOf(lines.join('\n').replace(/^\n+/, ''), '\n')
   return text.length > 0 ? text : null
 }
 

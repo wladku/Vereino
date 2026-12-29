@@ -304,7 +304,7 @@ const SECOND_FACTOR_USAGE =
  * `foundation second-factor reset|end-sessions` (staff second factor spec *API, Command, and Error Contracts*,
  * *Rollout*; DD-2F07, Q-2F05; #736). Shell only.
  * - `reset --tenant --org --email --note`: the operator's reset, for the last administrator of a club or the platform
- *   super-admin: the command `foundation.second_factor.reset` with a system actor in the named club. Prints the counts;
+ *   super-admin: the command `foundation.second_factor.reset` with a system actor in the named club. Prints the counts and whether a sign-in pause was lifted;
  *   exit 1 when the user is not found.
  * - `end-sessions --tenant --org`: ends the sessions of every user of the club holding the requirement (the release
  *   step right after the ACL sync).
@@ -355,7 +355,7 @@ const secondFactor: ModuleCli = {
         ctx: jobCommandContext(container, scope),
       })
     process.stdout.write(
-      `${JSON.stringify({ userId: result.userId, unlinked: result.unlinked, sessionsEnded: true })}\n`,
+      `${JSON.stringify({ userId: result.userId, unlinked: result.unlinked, sessionsEnded: true, pauseLifted: result.pauseLifted })}\n`,
     )
   },
 }

@@ -73,10 +73,32 @@ describe('the template file', () => {
       expect(row.error).toBeNull()
       expect(row.group).toBe(rows[1][IMPORT_TEMPLATE_FIELDS.indexOf('group')])
       expect(row.persons.guardian1?.email).toBe(rows[1][IMPORT_TEMPLATE_FIELDS.indexOf('guardian1.email')])
+      expect(row.persons.guardian2?.email).toBe(rows[1][IMPORT_TEMPLATE_FIELDS.indexOf('guardian2.email')])
 
       const [plan] = planImport([row], { byIdentity: new Map(), persons: new Map() }, new Map(), options)
       expect(plan.classification).toBe('new')
       expect(plan.group).toBe(row.group)
+      expect(plan.persons).toHaveLength(3)
+    },
+  )
+
+  it.each(Object.keys(CATALOGS))(
+    'in %s imports a row whose second guardian columns are empty as a child with one guardian, without an error',
+    (locale) => {
+      const rows = importTemplateRows(catalogText(CATALOGS[locale]))
+      const example = rows[1].map((cell, index) => (IMPORT_TEMPLATE_FIELDS[index].startsWith('guardian2.') ? '' : cell))
+      const read = readCsv(importTemplateCsv([rows[0], example]))
+      if (!read.ok) throw new Error(read.problem)
+
+      const mapping = suggestMapping(read.sheet.header)
+      const options = { header: read.sheet.header, mapping, date1904: false, today: '2026-12-20' as const }
+      const row = normalizeImportRow(read.sheet.rows[0], options)
+      expect(row.error).toBeNull()
+      expect(row.persons.guardian1).toBeDefined()
+      expect(row.persons.guardian2).toBeUndefined()
+
+      const [plan] = planImport([row], { byIdentity: new Map(), persons: new Map() }, new Map(), options)
+      expect(plan.classification).toBe('new')
       expect(plan.persons).toHaveLength(2)
     },
   )

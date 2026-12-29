@@ -164,6 +164,10 @@ test('E03-S04 the coach on a phone: expectations before the start, check-off fro
     await expect(page).toHaveURL(/\/club$/)
     await page.goto(`/club/occurrences/${sessionId}/attendance`)
     await expect(page.getByTestId('club-attendance-done')).toBeVisible()
+    // #2094 (P41): who reopens a session closed by mistake (a coach cannot).
+    await expect(page.getByTestId('club-attendance-done-recovery')).toHaveText(
+      uiText('activities.club.recovery.closed', { exact: true }),
+    )
     await expect(page.getByRole('radio')).toHaveCount(0)
     await expect(row(family.elder.firstName).getByTestId('club-attendance-actual')).toHaveText(LATE)
     const closed = await readAttendanceList(request, coachToken, sessionId)

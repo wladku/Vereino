@@ -2,7 +2,7 @@
 
 This file is the subject the personas walk. It is an excerpt of two specs (UI and journeys, edge cases, decisions in play), written as what a person in the club would meet. It holds no product goals, assumptions or hypotheses.
 
-Sources: `.ai/specs/2026-12-19-vereino-club-start-checklist.md` (E54; journeys J-CS01…J-CS03, UI contracts, DD-CS01…DD-CS07, risks) and `.ai/specs/2026-12-19-vereino-family-invitations-after-import.md` (E53; journeys J-FI01…J-FI04, UI contracts, DD-FI01…DD-FI10, risks). The example club is the fictional KS Victoria.
+Sources: `.ai/specs/2026-12-19-vereino-club-start-checklist.md` (E54; journeys J-CS01…J-CS03, UI contracts, DD-CS01…DD-CS07, risks) and `.ai/specs/implemented/2026-12-19-vereino-family-invitations-after-import.md` (E53; journeys J-FI01…J-FI04, UI contracts, DD-FI01…DD-FI10, risks). The example club is the fictional KS Victoria.
 
 ## Part A — The club administrator sets up KS Victoria (desktop, the club's panel)
 

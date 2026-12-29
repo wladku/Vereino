@@ -110,13 +110,13 @@ Send the administrator, in Polish and English as they prefer:
 ## 5. The club's first steps (the administrator, with the operator on call)
 
 The administrator sees these steps on the panel dashboard in the widget **Start of the club** (`club_core`, spec
-`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`), in this order: steps 2–10 as one line each, with its state
-(done, to do, could not check) and a link to its page. Nobody ticks anything: each line reads the club's data, so a
-step done elsewhere (an operator import, a group copied from last season) counts at once. Fees (step 6) and online
-payment (step 7) are marked optional; once every other line is done the widget folds to "<club> is set up", with
-"Show steps" to open the list again. A club with the `payments` module off has no fees or online payment line. When the
-administrator asks what is missing, ask which line reads "to do". The widget shows the minimum each step needs; the
-text below is the full reference.
+`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`), in this order: steps 2–10, 4a and 5a as one line each,
+with its state (done, to do, could not check) and a link to its page. Nobody ticks anything: each line reads the club's
+data, so a step done elsewhere (an operator import, a group copied from last season) counts at once. Families invited
+(step 5a), fees (step 6) and online payment (step 7) are marked optional; once every other line is done the widget folds
+to "<club> is set up", with "Show steps" to open the list again. A club with the `payments` module off has no fees or
+online payment line. When the administrator asks what is missing, ask which line reads "to do". The widget shows the
+minimum each step needs; the text below is the full reference.
 
 1. **Set the password** from the invitation link and sign in; the panel opens at `/backend`.
 2. **Club settings** (`/backend/club/settings`): short name, bank account (26 digits, shown to payers), contact
@@ -125,6 +125,14 @@ text below is the full reference.
    (`/backend/groups/seasons`); check the PZPN age categories (`/backend/groups/age-categories`).
 4. **Groups** (`/backend/groups/groups`): one group per team or training group, with its age category. Create the
    groups **before** the import, so the import's `group` column finds them.
+
+**4a. Training schedule** (required line of the widget, catalogue position 4.5, owned by `activities`; #2096). The
+line is done once the club has an active group and **each** active group has a planned series: a regular activity
+(**Classes** › **Activities** › **New activity**, `/backend/activities/activities/create`) that has not ended. A
+one-off event (a tournament, a match) does not count. Plan the schedule before the families are invited (step 5a): a
+guardian who activates the account into an empty calendar does not come back. The form previews the sessions of the
+next 16 weeks and their place conflicts before saving; a group's coordinator can add the series too (coordinator
+guide, day 3).
 5. **Import the families from the club's spreadsheet** (D23; club spec REQ-036; #28), `/backend/people/imports`:
    - the file is CSV or XLSX, at most 5 MB and 1,000 rows, one row per participant, with the participant and up to
      two guardians in columns: first name, last name, birth date, PESEL, the club's own identifier, e-mail, phone —
@@ -135,6 +143,48 @@ text below is the full reference.
    - commit. People, guardianships and group memberships are created; each can be undone on its own record. The
      staged rows and the file are deleted 30 days after the commit (`people:purge-import-rows`);
    - re-importing the same sheet with the identifier column matches the people instead of creating them twice.
+
+**5a. Families invited** (optional line of the widget, catalogue position 5.5; family invitations spec
+`.ai/specs/2026-12-19-vereino-family-invitations-after-import.md`, E53; #1936, #2047, #2048, #2049). The line is done
+once at least one family of a current participant has an invited or active account.
+
+- **Before the send: the board announces the move to the app.** Ask the administrator whether the club's board (or
+  coaches) has told the families that the club now uses Vereino, where the schedule, absences and club messages will
+  be, and that an e-mail from the club ("KS Victoria invites you to Vereino") is coming. Families who get an
+  unannounced e-mail ignore it or take it for spam. The announcement is the club's own message (a meeting, the
+  parents' group chat, a letter); Vereino sends nothing for it. Do not send until the administrator confirms it went
+  out (walkthrough K3 of `.ai/analysis/synthetic-walkthroughs/2026-12-22-onboarding-e53-e54-session-001/report.md`).
+- **The bulk send**, **Invite families** (`/backend/people/invitations`, menu **Invitations**; also the "Invite
+  families" button after an import commit): choose the whole club, sections or groups. The tabs sort the guardians of
+  the children in groups: **Will be invited**, **No e-mail**, **No birth date**, **Shared e-mail**, **Already invited**,
+  **Already joined**. Each tab says what to fix and each held-back guardian has a **What to fix** link to the
+  Details or Account tab of their person page; once fixed, the guardian moves to **Will be invited**. **Preview the
+  e-mail** shows the invitation as the guardians get it. **Send invitations (N)** asks to confirm, then sends with a
+  progress line and ends with "Invited: N. Failed: M."; each failure names its reason and the fix. Guardians already
+  invited or joined get nothing, so a stopped send is safely sent again. At most 50 guardians go per call (the page
+  splits the send) and a club has an hourly limit ("Too many invitations this hour"): a larger club finishes after the
+  minutes the page names. A coordinator can also invite their section's families from the phone (**Invite families**
+  on `/club/invitations`); guardians with children in another section or with a staff role are left to the club office.
+- **The link lifetime.** The first invitation e-mail carries a personal link to set the password, valid **7 days**
+  (#2049); a link sent again (**Send the invitation again** on the guardian's Account tab), a coach's link or QR code,
+  and the reminder's link are 7 days too. Only the administrator's own and the operator's invitations keep 48 hours.
+- **The counter.** "**{joined} of {families} families have an account**" ("Have an account") on the invitations page,
+  the dashboard widget **Families with an account** (per group: with an account, invited, not invited yet, without an
+  e-mail) and the club's group pages (#2048). A family counts once, also with two children; it counts as having an
+  account, not as coming to training. Check it with the administrator a few days after the send.
+- **The reminder.** The daily club job `people:invitation-reminders` (18:00 club time) sends **one** reminder e-mail,
+  with a fresh 7-day link, to a guardian who has not set a password N days after the invitation (club setting
+  *Reminder to families who have not joined* on `/backend/club/settings`, default 5, 0 = none). A guardian with a
+  link staff handed over or a password setup under way is not reminded; nobody gets a second reminder. The job sends
+  only where `VEREINO_INVITATION_REMINDERS=on` (`deploy.md`, *Variables*; staging on, production unset until Q-FI06
+  is answered); elsewhere it only counts. After the reminder window, record the result with *How the families
+  activated their accounts* below.
+- **Help pages.** The administrator's step is
+  [`administrator-first-evening.md` §8](../help/en/administrator-first-evening.md#8-invite-the-families)
+  ([pl](../help/pl/administrator-first-evening.md#8-zaproś-rodziny)); send the families the guardian's guide
+  ([`guardian-first-sign-in.md`](../help/en/guardian-first-sign-in.md),
+  [pl](../help/pl/guardian-first-sign-in.md)) with the announcement or right after the send.
+
 6. **Fees** (`/backend/payments/fees`) and discounts, if the club collects fees through Vereino; the first charges
    are generated at 06:00 club time by the first daily run on or after the generation day (default the 1st) once the
    fees exist. A run before that (no fee schedules
@@ -168,6 +218,36 @@ text below is the full reference.
    then at the club address.
 10. **The first coach signs in** from their invitation and sees their groups on the phone. Onboarding is complete;
    close the club's onboarding issue with the date.
+
+## How the families activated their accounts
+
+After the club has invited its families (and the reminder job has run), the operator records how many activated an
+account and through which channel (product brief A01; gap analysis round 3, P27; #2050):
+
+```bash
+yarn mercato people invitations status --tenant <tenantId> --org <organizationId>
+```
+
+Shell only and read only; it prints one JSON line of counts, never a name, e-mail or id:
+
+| Key | Counts |
+|---|---|
+| `invited` | every family contact with an invited or active account (the sum of the five below) |
+| `activatedFirstEmail` | active, no personal invitation link ever used |
+| `activatedReminderLink` | active, the most recently used link came from the reminder job |
+| `activatedStaffLink` | active, the most recently used link was taken by staff (a coach's link or a re-send) |
+| `stillInvited` | invited, with a live password-setup link or an unexpired, unrevoked personal link |
+| `expired` | invited, every link has ended |
+
+The family contacts are those of the panel's "joined" counter: the active guardians of every current participant of a
+group, or the participant without one; each counts once, also a guardian of two children. Contacts without an account
+or with a blocked one are not counted.
+
+**Limits.** No column records how an account was activated (no migration, by the owner's decision): the channel is read
+from the personal invitation links the person used. An account that opened a link but set the password from the first
+e-mail counts once, by the link. An account activated without a link (the first e-mail, the platform's "Resend
+invite", a social sign-in) counts as the first e-mail. If these counts are not enough, a persisted "activated via"
+column is the next step; it needs a migration and the owner's approval.
 
 ## A run that stopped halfway
 
