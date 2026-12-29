@@ -2,6 +2,7 @@
 // created, read from its rows' results (ids only), and why it cannot be undone. The undo removes only what the import
 // created — the persons, the family links and the group memberships — and only while none of the created persons has
 // anything outside the import; the persons it matched or updated are never touched. One reason stops the whole undo.
+import { editedSinceCreated } from '@vereino/core'
 
 /** The part of a committed row the undo reads (`people_import_rows.result` and the membership outcome). */
 export type UndoRowInput = {
@@ -98,12 +99,12 @@ export type CreatedPersonFacts = {
   departureRequests: number
   /** Live family links of the person the import did not create. */
   otherGuardianships: number
-  /** A family link of the import touching the person that was changed since (consents given or ended). */
+  /** A family link of the import touching the person that was changed since (consents, an end date or an edit). */
   changedImportGuardianship: boolean
   consentEvents: number
   /** Another committed import wrote the person too (matched or updated them). */
   inOtherImport: boolean
-  /** A membership the import created for the person was used since (`groups`), so `groups` refuses its removal. */
+  /** A membership the import created for the person was used or edited since (`groups`). */
   membershipInUse: boolean
   /** The person has a group membership the import did not create, now or ever. */
   otherMemberships: boolean
@@ -151,12 +152,15 @@ export function undoReasons(
 }
 
 /**
- * A live family link of the import is changed when it holds consents or has an end date: the import writes neither, so
- * someone decided something on it since. A link removed since (the undo of its own entry) is simply gone.
+ * A live family link of the import is changed when it holds consents, has an end date or was edited since (relation,
+ * primary payer, start): the import writes none of these later, so someone decided something on it. A link removed
+ * since (the undo of its own entry) is simply gone.
  */
 export function importGuardianshipChanged(row: {
   consents?: Record<string, unknown> | null
   validTo?: string | null
+  createdAt?: Date | null
+  updatedAt?: Date | null
 }): boolean {
-  return Boolean(row.validTo) || Object.keys(row.consents ?? {}).length > 0
+  return Boolean(row.validTo) || Object.keys(row.consents ?? {}).length > 0 || editedSinceCreated(row)
 }

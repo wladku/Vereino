@@ -41,6 +41,16 @@
 - `yarn qa-texts:check`: 0 problems.
 - Screenshots (375 px) from the page test: the confirmation, the refusal with its reason, the undone import; the first confirmation read "1 family links", so the text now lists the counts after colons in both languages.
 
+## Review round (fresh subagent review of PR #2113)
+
+- **Fixed:** an edited family link of the import (relation, primary payer, start) was removed without a reason; a link or membership of the import edited after its creation (`updated_at` more than 1 s after `created_at`, `editedSinceCreated` in `@vereino/core` `row-edits.ts`, shared by `people` and `groups`, which may not import each other) now stops the undo (`guardianship_changed`, `membership_in_use`), texts updated in both languages.
+- **Fixed:** the audit undo of a nested `groups.memberships.delete` could bring back a membership of a person the undo deleted; `restoreMembership` now refuses a removed row whose person is no longer live (422 `groups_reference_invalid`).
+- Both covered in `ISSUE-2102-import-undo` (edited link listed; audit restore refused with 422, roster stays empty). The first run failed (`guardianship_changed` missing: the test edited the link less than 1 s after its creation, inside the tolerance); the test now waits 1.5 s before the edit.
+- Checks after the fixes: `yarn verify` 28/28 passed; `yarn test:integration:vereino --filter ISSUE-2102` 2 passed (3.7m).
+- **Left as is:** a very large import is undone in one long transaction without a progress job (consistent on timeout: everything rolls back); an `undone` import that matched a person still counts as `other_import` for an earlier import, because its updates to that person stay.
+
 ## Open problems / next steps
+
+- Undo of very large imports (thousands of rows) may need batched history checks or a job; not seen with real club sizes yet.
 
 - P50 (bank statement import undo) stays on request, as the analysis recommends.

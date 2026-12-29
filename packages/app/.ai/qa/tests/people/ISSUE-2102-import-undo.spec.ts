@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
+import { undoByToken } from '@open-mercato/core/helpers/integration/undoHarness'
 import { getAuthToken } from '../_fixtures/auth'
 import { expectNoPageOverflow, prepareForAccessibilityScan, scanInColorSchemes } from '../_fixtures/axe'
 import { OPTIMISTIC_LOCK_HEADER, actionLogs, birthDateTurning, call, createClub, createPerson } from '../_fixtures/club'
@@ -16,7 +17,7 @@ import {
   type ImportView,
   type SheetCell,
 } from '../_fixtures/imports'
-import { createGuardianship, guardianships } from '../_fixtures/people'
+import { actionLogEntries, createGuardianship, guardianships, updateGuardianship } from '../_fixtures/people'
 import { uiText } from '../_fixtures/ui-text'
 
 // ISSUE-2102 (gap analysis round 4, P49): "Undo import" takes a committed people import back as a whole — the persons,
@@ -166,6 +167,29 @@ test('ISSUE-2102 the undo removes what the import created and keeps matched pers
     expect((await current(request, token, second.id)).status).toBe('committed')
     for (const id of secondIds.created) expect(await personStatus(request, token, id)).toBe(200)
     expect((await guardianships(request, token, `wardPersonId=${tomasz}`)).items).toHaveLength(2)
+    // The import's own link to Tomasz is edited (primary payer): a decision made after the import, listed too.
+    const importLink = (await guardianships(request, token, `wardPersonId=${tomasz}`)).items.find(
+      (item) => item.guardianPersonId !== uncle,
+    )
+    expect(importLink).toBeTruthy()
+    // An edit counts only more than EDIT_TOLERANCE_MS (1 s) after the link's creation: a person edits it later, the
+    // test may be faster.
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    const edited = await updateGuardianship(
+      request,
+      token,
+      { id: String(importLink?.id), isPrimaryPayer: !importLink?.isPrimaryPayer },
+      importLink?.updatedAt,
+    )
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200)
+    const blockedAgain = await undoNow(request, token, second.id)
+    expect(blockedAgain.status, JSON.stringify(blockedAgain.body)).toBe(409)
+    expect(blockedAgain.body?.reasons).toEqual(
+      expect.arrayContaining([
+        { code: 'guardianships', personId: tomasz, rowNo: 2 },
+        { code: 'guardianship_changed', personId: tomasz, rowNo: 2 },
+      ]),
+    )
 
     // Another club's import answers like an unknown one.
     const foreign = await previewImport(
@@ -210,6 +234,14 @@ test('ISSUE-2102 the undo removes what the import created and keeps matched pers
       (item) => item.commandId === 'groups.memberships.delete',
     )
     expect(removal).toBeTruthy()
+    // Undoing that removal from the audit log is refused: its person is gone, and nothing comes back.
+    const removalEntry = (await actionLogEntries(request, token, membership[0].id)).find(
+      (item) => item.commandId === 'groups.memberships.delete',
+    )
+    expect(removalEntry?.undoToken).toBeTruthy()
+    const restore = await undoByToken(request, token, String(removalEntry?.undoToken))
+    expect(restore.status(), await restore.text()).toBe(422)
+    expect((await roster(request, token, orliki)).items).toEqual([])
 
     // A second undo is refused.
     const again = await undoNow(request, token, first.id)

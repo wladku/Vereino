@@ -10,6 +10,7 @@
 // reports as never used, may go) and whether the person has any other membership; `removeImportedMemberships` then
 // removes the import's memberships through `groups.memberships.delete`, nested in the undo's transaction.
 import type { CommandBus } from '@open-mercato/shared/lib/commands'
+import { editedSinceCreated } from '@vereino/core'
 import type {
   ImportMembershipOutcome,
   ImportUndoMembershipFacts,
@@ -109,6 +110,10 @@ export const membershipImporter: MembershipImporter = {
       }
       // A membership of the import removed since (the undo of its own entry) is gone already.
       if (row.deletedAt) continue
+      if (editedSinceCreated(row)) {
+        facts.usedMemberships.push({ membershipId: row.id, personId: row.personId })
+        continue
+      }
       let used: boolean | null = null
       if (row.validFrom <= today && usage) {
         try {

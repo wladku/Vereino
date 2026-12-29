@@ -208,7 +208,8 @@ async function buildMembershipLog(result: MembershipCommandResult, labelKey: str
 
 /**
  * Undo of an update, an end or a remove: restores the previous role and period (and a removed row), refusing a restore
- * that would overlap a membership written since.
+ * that would overlap a membership written since, and a removed row whose person is no longer a live person of the club
+ * (422 `groups_reference_invalid`, #2102).
  */
 async function restoreMembership(
   ctx: CommandRuntimeContext,
@@ -226,6 +227,13 @@ async function restoreMembership(
     role: before.role,
   }
   await assertNoOverlap(em, key, { validFrom: before.validFrom, validTo: before.validTo }, row.id)
+  // A removed row comes back only for a live person of the club: the undo of a people import (#2102) removes the
+  // memberships it created and then the persons, so restoring one would leave a membership of a deleted person.
+  if (removed) {
+    const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+    const persons = await findPersons(ctx.container, scope, [row.personId], em)
+    if (!persons.has(row.personId)) await groupsErrors.throw('groups_reference_invalid', { field: 'personId' })
+  }
   row.role = before.role
   row.validFrom = before.validFrom
   row.validTo = before.validTo

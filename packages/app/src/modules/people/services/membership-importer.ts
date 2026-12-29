@@ -58,7 +58,7 @@ export type MembershipImporter = {
   ): Promise<ImportMembershipRun>
   /**
    * The undo of an import (#2102), read-only: which memberships the import created (`membershipIds`) were used since,
-   * so `groups.memberships.delete` would refuse them, and which of the created persons (`personIds`) have any other
+   * so `groups.memberships.delete` would refuse them, or edited since (period, role, a move), and which of the created persons (`personIds`) have any other
    * membership, now or removed (what the `groups` departure contributor counts as history). Reads with the caller's
    * `ctx.transactionalEm`. Optional, so a hook without it keeps working: the undo then treats the created persons'
    * memberships as history.

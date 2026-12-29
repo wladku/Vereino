@@ -153,3 +153,13 @@ describe('importGuardianshipChanged', () => {
     expect(importGuardianshipChanged({ consents: {}, validTo: '2026-12-31' })).toBe(true)
   })
 })
+
+describe('importGuardianshipChanged after an edit', () => {
+  const created = new Date('2026-12-01T10:00:00.000Z')
+
+  it('makes a family link of the import a changed one', () => {
+    expect(
+      importGuardianshipChanged({ consents: {}, validTo: null, createdAt: created, updatedAt: new Date('2026-12-02') }),
+    ).toBe(true)
+  })
+})
