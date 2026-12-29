@@ -104,3 +104,54 @@ export function matchDuplicateCandidates(
     (a, b) => REASON_ORDER.indexOf(a.reason) - REASON_ORDER.indexOf(b.reason) || (a.personId < b.personId ? -1 : 1),
   )
 }
+
+/** The most persons the "possible duplicate" warning of a hand-made person lists (#2098). */
+export const DUPLICATE_PREVIEW_LIMIT = 10
+
+/** The shortest normalised phone number the warning compares; a shorter one is still being typed. */
+const PREVIEW_MIN_PHONE_DIGITS = 9
+
+function trimmedText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/**
+ * The query of the "possible duplicate" warning (#2098) from the values of a person form being filled in, or null while
+ * nothing could match yet: a name match needs both names and a whole birth date, a contact match an e-mail with an `@`
+ * or a phone of at least 9 digits. A partly typed date, e-mail or phone is left out, so the warning never asks early.
+ */
+export function duplicatePreviewQuery(values: Readonly<Record<string, unknown>>): DuplicateQuery | null {
+  const firstName = trimmedText(values.firstName)
+  const lastName = trimmedText(values.lastName)
+  const birthDate = trimmedText(values.birthDate)
+  const email = trimmedText(values.email)
+  const phone = trimmedText(values.phone)
+  const query: DuplicateQuery = {
+    firstName,
+    lastName,
+    ...(isCalendarDate(birthDate) && firstName !== '' && lastName !== '' ? { birthDate } : {}),
+    ...(email.includes('@') ? { email } : {}),
+    ...(normalizePhone(phone).length >= PREVIEW_MIN_PHONE_DIGITS ? { phone } : {}),
+  }
+  return query.birthDate || query.email || query.phone ? query : null
+}
+
+/** One person of the warning with every reason it matched, in reason order. */
+export type DuplicatePreviewPerson = { personId: string; reasons: DuplicateReason[] }
+
+/**
+ * The candidates grouped by person (#2098): one entry per person with its reasons, ordered by each person's first
+ * reason as `matchDuplicateCandidates` orders them, and cut to `limit` persons.
+ */
+export function groupDuplicateCandidates(
+  candidates: readonly DuplicateCandidate[],
+  limit: number = DUPLICATE_PREVIEW_LIMIT,
+): DuplicatePreviewPerson[] {
+  const byPerson = new Map<string, DuplicatePreviewPerson>()
+  for (const candidate of candidates) {
+    const entry = byPerson.get(candidate.personId)
+    if (entry) entry.reasons.push(candidate.reason)
+    else byPerson.set(candidate.personId, { personId: candidate.personId, reasons: [candidate.reason] })
+  }
+  return [...byPerson.values()].slice(0, limit)
+}

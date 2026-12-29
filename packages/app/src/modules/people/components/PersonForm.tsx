@@ -6,7 +6,8 @@
 // of birth is a native date input (typed or pasted, `dd.mm.rrrr` in a Polish browser) bounded to the last 120 years.
 // The external id (an import identifier for a person without a PESEL, #28) is an identifier like the PESEL: the API
 // returns it only with `people.pesel.view`, so the field is shown — and sent — only then (people life-cycle spec
-// REQ-L12, #304); another person's id answers 409 `external_id_duplicate`, shown on the field.
+// REQ-L12, #304); another person's id answers 409 `external_id_duplicate`, shown on the field. The create form warns,
+// never blocks, when the club may already have the person (`DuplicateWarning`, #2098).
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { CrudForm, type CrudField, type CrudFormGroup } from '@open-mercato/ui/backend/CrudForm'
@@ -17,6 +18,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { birthDateBounds, birthDateProblem, errorCodeOf, type BirthDateProblem } from '@vereino/core'
 import { clubToday, dateField, useClubTimeZone, useClubToday } from '@vereino/ui'
 import { PERSONS_HREF, personRecordHref, textOrNull, type PersonDetail, type Translate } from './client-helpers'
+import { DuplicateWarning } from './DuplicateWarning'
 
 const ENTITY_ID = 'people:person'
 // What the date input stores for a partly typed date; `birthDateProblem` reports it as malformed.
@@ -37,7 +39,15 @@ type PersonFormValues = {
   updatedAt?: string | null
 }
 
-function usePersonFields(t: Translate, withPesel: boolean) {
+/** The create form's "possible duplicate" warning (#2098): no input of its own, it reads the other fields' values. */
+const DUPLICATE_WARNING_FIELD: CrudField = {
+  id: 'duplicates',
+  label: '',
+  type: 'custom',
+  component: ({ values }) => <DuplicateWarning values={values ?? {}} />,
+}
+
+function usePersonFields(t: Translate, withPesel: boolean, withDuplicateWarning = false) {
   const today = useClubToday()
   const fields = React.useMemo<CrudField[]>(() => {
     const list: CrudField[] = [
@@ -102,8 +112,9 @@ function usePersonFields(t: Translate, withPesel: boolean) {
         description: t('people.persons.fields.externalId.help'),
       })
     }
+    if (withDuplicateWarning) list.push(DUPLICATE_WARNING_FIELD)
     return list
-  }, [t, withPesel, today])
+  }, [t, withPesel, withDuplicateWarning, today])
   const groups = React.useMemo<CrudFormGroup[]>(
     () => [
       {
@@ -114,6 +125,8 @@ function usePersonFields(t: Translate, withPesel: boolean) {
           'firstName',
           'lastName',
           'birthDate',
+          // Right under the fields it reads, so a phone shows it next to what was typed.
+          ...(withDuplicateWarning ? ['duplicates'] : []),
           'preferredLocale',
           'pesel',
           ...(withPesel ? ['externalId'] : []),
@@ -122,7 +135,7 @@ function usePersonFields(t: Translate, withPesel: boolean) {
       { id: 'contact', title: t('people.persons.groups.contact'), column: 2, fields: ['email', 'phone'] },
       { id: 'internal', title: t('people.persons.groups.internal'), column: 2, fields: ['notes'] },
     ],
-    [t, withPesel],
+    [t, withPesel, withDuplicateWarning],
   )
   return { fields, groups }
 }
@@ -165,7 +178,7 @@ export function PersonCreateForm({ withPesel }: { withPesel: boolean }) {
   const t = useT()
   const timeZone = useClubTimeZone()
   const router = useRouter()
-  const { fields, groups } = usePersonFields(t, withPesel)
+  const { fields, groups } = usePersonFields(t, withPesel, true)
   return (
     <CrudForm<PersonFormValues>
       title={t('people.persons.create.title')}
