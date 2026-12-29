@@ -3,19 +3,23 @@
 // scalar ids. Names, e-mail and phone are encrypted without a lookup hash (no new hash column, DD-J11), so this service
 // narrows by the plain `birth_date` (name match) or by adulthood and a present e-mail or phone (contact match), reads
 // those rows decrypted and leaves the comparison to `lib/duplicate-candidates.ts`. It returns ids and reasons only.
+// `previewDuplicates` (#2098) adds the names a person form's "possible duplicate" warning shows.
 import type { AwilixContainer } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { Person } from '../data/entities'
 import {
+  DUPLICATE_PREVIEW_LIMIT,
   adultBirthDateCutoff,
+  groupDuplicateCandidates,
   matchDuplicateCandidates,
   normalizeEmail,
   normalizePhone,
   type DuplicateCandidate,
   type DuplicateCandidateRow,
   type DuplicateQuery,
+  type DuplicateReason,
 } from '../lib/duplicate-candidates'
 import { clubToday, type ClubScope } from './club-clock'
 
@@ -102,4 +106,58 @@ export function createDuplicateCandidates(container: AwilixContainer): Duplicate
       return matchDuplicateCandidates(query, rows, today)
     },
   }
+}
+
+/** One person of the "possible duplicate" warning (#2098): what the panel shows, never contact data. */
+export type DuplicatePreviewItem = {
+  id: string
+  firstName: string
+  lastName: string
+  birthDate: string | null
+  leftOn: string | null
+  reasons: DuplicateReason[]
+}
+
+/**
+ * The "possible duplicate" warning of a person added by hand (#2098, `POST /api/people/persons/duplicates`): the
+ * candidates of `query` in the club that `canRead` keeps (the caller's record scope), grouped per person, at most
+ * `DUPLICATE_PREVIEW_LIMIT`, with the names, birth date and last day read decrypted in the same scope.
+ */
+export async function previewDuplicates(
+  container: AwilixContainer,
+  scope: ClubScope,
+  query: DuplicateQuery,
+  canRead: (personId: string) => boolean,
+): Promise<DuplicatePreviewItem[]> {
+  const scoped = { tenantId: scope.tenantId, organizationId: scope.organizationId }
+  const candidates = await createDuplicateCandidates(container).candidates(scoped, query)
+  const persons = groupDuplicateCandidates(
+    candidates.filter((candidate) => canRead(candidate.personId)),
+    DUPLICATE_PREVIEW_LIMIT,
+  )
+  if (persons.length === 0) return []
+  const em = container.resolve<EntityManager>('em').fork()
+  const rows = await findWithDecryption(
+    em,
+    Person,
+    { id: { $in: persons.map((person) => person.personId) }, ...scoped, deletedAt: null, anonymizedAt: null },
+    { fields: ['id', 'firstName', 'lastName', 'birthDate', 'leftOn'] },
+    scoped,
+  )
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  return persons.flatMap((person) => {
+    const row = byId.get(person.personId)
+    return row
+      ? [
+          {
+            id: row.id,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            birthDate: row.birthDate ?? null,
+            leftOn: row.leftOn ?? null,
+            reasons: person.reasons,
+          },
+        ]
+      : []
+  })
 }
