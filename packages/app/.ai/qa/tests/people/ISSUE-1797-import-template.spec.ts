@@ -5,13 +5,15 @@ import { prepareForAccessibilityScan, scanBlockingViolations } from '../_fixture
 import { createClub } from '../_fixtures/club'
 import { create as createStructure, signInBrowser } from '../_fixtures/club-structure'
 import { createGroup, roster } from '../_fixtures/groups'
-import { getImport, importAction, importRows, type ImportView } from '../_fixtures/imports'
+import { getImport, importAction, importRows, uploadImport, type ImportView } from '../_fixtures/imports'
+import { guardianships } from '../_fixtures/people'
 import { uiText } from '../_fixtures/ui-text'
 
 // #1797: the upload screen names the useful columns (the group and the PESEL among them) and offers a template file.
 // A file made from the template maps every column, the group included, with no manual step, so its child goes
 // straight into the group at the commit. A sheet without a group column shows the hint that children can go into
-// groups; the template's own upload does not.
+// groups; the template's own upload does not. Since #2095 the template also has the second guardian's columns: its
+// example maps and imports both guardians, and a row with those columns empty imports one guardian without an error.
 test.describe.configure({ timeout: 300_000 })
 
 const GROUP = 'Orliki U8'
@@ -25,6 +27,10 @@ const TEMPLATE_FIELDS = [
   'guardian1.lastName',
   'guardian1.email',
   'guardian1.phone',
+  'guardian2.firstName',
+  'guardian2.lastName',
+  'guardian2.email',
+  'guardian2.phone',
   'group',
 ]
 
@@ -100,6 +106,39 @@ test('ISSUE-1797 import template: the upload screen names the columns, the templ
     const members = await roster(request, token, groupId)
     expect(members.status).toBe(200)
     expect(members.items).toHaveLength(1)
+
+    // Both guardians of the template's example are created and linked to the child.
+    const family = await guardianships(request, token, `personId=${members.items[0].personId ?? ''}`)
+    expect(family.status).toBe(200)
+    expect(family.items).toHaveLength(2)
+
+    // Negative: the same row with the second guardian's columns left empty has no second guardian and no error.
+    const single = cells.map((cell, index) => (TEMPLATE_FIELDS[index].startsWith('guardian2.') ? '' : cell))
+    single[TEMPLATE_FIELDS.indexOf('participant.externalId')] = 'PRZYKLAD-2'
+    single[TEMPLATE_FIELDS.indexOf('participant.firstName')] = 'Ola'
+    const uploaded = await uploadImport(
+      request,
+      token,
+      {
+        name: 'jeden-rodzic.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(`\uFEFF${header}\r\n${single.join(';')}\r\n`, 'utf8'),
+      },
+      Object.fromEntries(TEMPLATE_FIELDS.map((field, index) => [field, index])),
+    )
+    expect(uploaded.status, JSON.stringify(uploaded.body)).toBe(201)
+    const [singleRow] = await importRows(request, token, uploaded.body?.id as string)
+    expect(singleRow.errorCode).toBeNull()
+    expect(singleRow.values?.persons.guardian1).toBeTruthy()
+    expect(singleRow.values?.persons.guardian2 ?? null).toBeNull()
+    const cancelled = await importAction(
+      request,
+      token,
+      uploaded.body?.id as string,
+      'cancel',
+      uploaded.body?.updatedAt ?? null,
+    )
+    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200)
   } finally {
     await club.cleanup()
   }
