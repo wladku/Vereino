@@ -217,7 +217,7 @@ read 2026-11-25. The ASVS is © OWASP Foundation under CC BY-SA 4.0; this file c
 
 | Req | L | Topic | Vereino control and evidence | State | Owner |
 |---|---|---|---|---|---|
-| V8.1.1 | 1 | Documented function and data access rules | Actor/feature/scope table in `.ai/specs/2026-10-20-vereino-club-management.md` *Users, Permissions, and Scope* (DD-06); feature ids in each `packages/app/src/modules/<id>/acl.ts`; S8.3 | met | — |
+| V8.1.1 | 1 | Documented function and data access rules | Actor/feature/scope table in `.ai/specs/implemented/2026-10-20-vereino-club-management.md` *Users, Permissions, and Scope* (DD-06); feature ids in each `packages/app/src/modules/<id>/acl.ts`; S8.3 | met | — |
 | V8.1.2 | 2 | Documented field-level read/write rules | Club spec names some field limits (PESEL only with `people.pesel.view`, treasurer sees name and payer code only, maintenance planner no personal data); no per-field read/write matrix | partial | #743 |
 | V8.2.1 | 1 | Functions need explicit permission | Route `metadata` `requireFeatures` (S8.3, feature ids, no role names); e.g. `TEST-S01` 403 without `foundation.identity.self`; gap: no route-by-route insufficient-feature inventory (A-2) | partial | #743 |
 | V8.2.2 | 1 | Object-level access, no IDOR | Cross-club: `ISSUE-628-cross-club-isolation` (club B id answers 404); in-club record scope: `people.scopeService`, `TEST-F02-record-scope`; gap: in-club scope tests not inventoried for every module | partial | #743 |

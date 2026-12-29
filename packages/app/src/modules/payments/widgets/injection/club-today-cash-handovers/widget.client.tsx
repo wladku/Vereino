@@ -4,7 +4,9 @@
 // with the number of pending handovers and their total ("Nothing to confirm" when none waits). The spot does not
 // enforce the widget's `features`, so the platform feature check runs first: a caller without `payments.cash.settle`
 // (a coach, a guardian) makes no read and sees no row. A refused read hides the row; any other failure keeps the link
-// with the plain description. The load error keeps its status off `status`, so the query cache's global 403 handler
+// with the plain description. Since #2099 (D-042's dashboard point, owner decision of 2026-12-28) a second line says
+// how many have waited more than `HANDOVER_REMINDER_DAYS` (the reminder's threshold); with none the row is unchanged.
+// The load error keeps its status off `status`, so the query cache's global 403 handler
 // shows no "Access denied" toast for a row that simply stays hidden (#483).
 import * as React from 'react'
 import Link from 'next/link'
@@ -13,7 +15,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { grantsFeature } from '@vereino/ui'
 import { formatZloty } from '../../../lib/charge-ledger'
-import { pendingSummary } from '../../../lib/cash-handovers'
+import { HANDOVER_REMINDER_DAYS, pendingSummary, pendingWaitingLongCount } from '../../../lib/cash-handovers'
 
 const ROW_CLASS = 'border-b last:border-b-0'
 const LINK_CLASS =
@@ -32,7 +34,7 @@ export default function ClubTodayCashHandoversWidget() {
   const query = useQuery({
     queryKey: ['payments-cash-custody', 'today-row'],
     retry: false,
-    queryFn: async (): Promise<{ count: number; total: number } | null> => {
+    queryFn: async (): Promise<{ count: number; total: number; waitingLong: number } | null> => {
       const check = await apiCall<{ granted?: unknown[] }>('/api/auth/feature-check', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -40,12 +42,16 @@ export default function ClubTodayCashHandoversWidget() {
       })
       const granted = check.ok && Array.isArray(check.result?.granted) ? check.result.granted.map(String) : []
       if (!grantsFeature(granted, SETTLE_FEATURE)) return null
-      const call = await apiCall<{ items: { amount: number }[]; total: number }>(
+      const call = await apiCall<{ items: { amount: number; sentAt: string | null }[]; total: number }>(
         '/api/payments/cash-handovers?status=pending&pageSize=100',
         { headers: { 'x-om-forbidden-redirect': '0' } },
       )
       if (!call.ok || !call.result) throw new HandoversLoadError(call.status)
-      return { ...pendingSummary(call.result.items), count: call.result.total }
+      return {
+        ...pendingSummary(call.result.items),
+        count: call.result.total,
+        waitingLong: pendingWaitingLongCount(call.result.items, new Date()),
+      }
     },
   })
   if (query.isPending || query.data === null) return null
@@ -64,6 +70,11 @@ export default function ClubTodayCashHandoversWidget() {
               ? t('payments.cashHandovers.tile.none')
               : t('payments.cashHandovers.tile.state', { count: summary.count, total: formatZloty(summary.total) })}
         </span>
+        {summary && summary.count > 0 && summary.waitingLong > 0 ? (
+          <span className="max-w-prose text-sm font-semibold" data-testid="club-tile-cash-handovers-waiting-long">
+            {t('payments.cashHandovers.tile.overdue', { count: summary.waitingLong, days: HANDOVER_REMINDER_DAYS })}
+          </span>
+        ) : null}
       </Link>
     </li>
   )

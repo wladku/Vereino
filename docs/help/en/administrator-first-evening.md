@@ -35,7 +35,16 @@ Add the current or the next season (`/backend/groups/seasons`). Check the age ca
 Create one group per team or training group (`/backend/groups/groups`), with its age category, for example "U11
 Orlik". Create all groups **before** the import: the import finds a child's group by its name.
 
-## 6. Families: import the spreadsheet
+## 6. The training schedule
+
+For each active group add its regular training: **Classes** › **Activities** › **New activity**
+(`/backend/activities/activities/create`), for example "U11 Orlik training, every Tuesday 17:00–18:30, Victoria
+Stadium, pitch 2". Before saving you see the sessions of the next 16 weeks and their conflicts. A one-off tournament
+or match does not count. Do this **before** you invite the families: a parent who signs in sees the club's calendar,
+and an empty one gives them no reason to come back. The step is done once every active group has a regular
+activity.
+
+## 7. Families: import the spreadsheet
 
 On **Families — import the spreadsheet** (`/backend/people/imports`):
 
@@ -50,20 +59,20 @@ On **Families — import the spreadsheet** (`/backend/people/imports`):
 Uploading the same sheet again with the identifier column matches the people instead of creating them twice. You can
 also add a child by hand on **People**.
 
-## 7. Invite the families
+## 8. Invite the families
 
 After the import, **Invite families** (`/backend/people/invitations`) sends the club's invitation e-mail to the
 guardians of the children in groups, in one step. Choose the whole club, sections or groups, check the tabs (no
 e-mail, no birth date, shared e-mail, already invited) and send. Guardians who are already invited or have joined get
 nothing. Send the families the [guardian's guide](guardian-first-sign-in.md).
 
-## 8. Fees and online payment (optional)
+## 9. Fees and online payment (optional)
 
 If the club collects fees through Vereino, add the fees and discounts (`/backend/payments/fees`). The first charges
 are made on the generation day (the 1st of the month unless you change it). Card and BLIK payments need the club's
 own Stripe account (`/backend/payments/online`); the page explains which keys to copy.
 
-## 9. Coaches
+## 10. Coaches
 
 For each coach:
 
@@ -76,7 +85,7 @@ For each coach:
 If a coach did not get the e-mail or it expired, **Send the invitation again** on the same tab sends a new personal
 link, valid for 7 days. Send the coaches the [coach's guide](coach-at-training.md).
 
-## 10. Publish the club page
+## 11. Publish the club page
 
 On **Publication** (`/backend/club/publication`) switch on **Publish the club page** and the blocks you want, then
 **Save publication**. The page is then at the club's address and families can find the club.

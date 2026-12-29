@@ -1,6 +1,6 @@
 # Vereino — product brief
 
-- Date: 2026-11-26 (refresh of 2026-10-23)
+- Date: 2026-11-26 (refresh of 2026-10-23); counts, decision summary and "Next" refreshed 2026-12-28 (#2056)
 - Mode: own, with the first prospective-club conversation; Owner: Władek Kuć (product owner); Pass: full (refresh)
 - Evidence basis:
   - two conversations with the academy coordinator, a club insider outside the founding team (an online call cut short, then a phone call; automatic transcripts);
@@ -10,7 +10,7 @@
   - the club's internal knowledge from the founders' meeting;
   - the Orlik regulations;
   - a competitor benchmark of 13 products checked by an agent on 2026-10-23, not yet re-checked by a human, and the earlier ProTrainUp benchmark of 2026-09-30;
-  - forty-five decision records;
+  - seventy-two public decision records (D-001…D-073; D-072 is in the private repository);
   - since the 2026-11-26 refresh: the owner's note of the first presentation to a prospective club. The listener was a coach of a single-section youth football club; it was online, about 45 minutes, a demo on the fictional example club. The owner led it, so it is one account given during a sales demo, not a neutral interview.
   
   The co-founder's account is tagged `[INTERVIEW]` because it is a real guardian's own experience. Note that `research/README.md` reserves that tag for people outside the team.
@@ -26,15 +26,15 @@
   - `coordinator interview note (not public)`;
   - `founders' meeting note (not public)`;
   - `coordinator interview note (not public)`;
-  - `research/decisions/D-001…D-063`;
+  - `research/decisions/D-001…D-073` (72 records; D-072 is in the private repository);
   - `first-club meeting note (not public)`;
   - `research/2026-10-23-benchmark-competitors.md` (13 products) and `business case (not public)` (revised 2026-10-23);
   - `research/2026-10-23-benchmark-sportbm.md` (screens of another club's app);
-  - `.ai/specs/2026-10-20-vereino-club-management.md` (phases 1–3; phase 1 ready), `.ai/specs/implemented/2026-10-27-vereino-club-payments.md` (phase 4) and `.ai/specs/implemented/2026-10-27-vereino-facilities.md` (phase 5) — split by D28.
+  - `.ai/specs/implemented/2026-10-20-vereino-club-management.md` (phases 1–3; phase 1 ready), `.ai/specs/implemented/2026-10-27-vereino-club-payments.md` (phase 4) and `.ai/specs/implemented/2026-10-27-vereino-facilities.md` (phase 5) — split by D28.
 
 ## Decision summary
 
-**Current decision (agreed 2026-11-26):** with the 1.0 scope built, the next work is reaching guardians, adding photos and graphics to club events (D44), and making Vereino an installable web app with the club's name and logo (D45). The public club page stays a simple club card; it is not meant to replace a website builder. The earlier holds on the treasurer's work (A02) and on substitution and coach-settlement automation (A05) no longer apply: the owner released them on 2026-11-04 and 2026-11-19 (D30, D37), and that work is built.
+**Current decision (agreed 2026-11-26, summary refreshed 2026-12-28):** with the 1.0 scope built, the work chosen on 2026-11-26 was reaching guardians, adding photos and graphics to club events (D44), and making Vereino an installable web app with the club's name and logo (D45). Both are built. The decisions since then (D46–D73) add features around the club's weekly work; none of them changes the open question of whether guardians use Vereino (A01). The public club page stays a simple club card; it is not meant to replace a website builder. The earlier holds on the treasurer's work (A02) and on substitution and coach-settlement automation (A05) no longer apply: the owner released them on 2026-11-04 and 2026-11-19 (D30, D37), and that work is built.
 
 **What the evidence shows.** The October material is unchanged (Problems): two guardians, two conversations with an academy coordinator and the board's knowledge. Guardians learn about friendlies and tournaments from the group chat, and the coordinator needs the number of children beforehand.
 
@@ -57,14 +57,15 @@ The owner draws two conclusions from this one conversation. First, contact with 
 - **Android app on Google Play (D55).** The installed web app is packaged for Google Play as one Android app for all clubs, with no second code base; push comes from D53. The App Store stays out because of its yearly cost and native-feature bar; iPhone users keep the installed web app. The store's rules bring account deletion in the app, a public privacy policy and a demo club for review.
 - **Grants (D56).** Grant settlement becomes a Vereino module (decided 2026-12-08, E41). One register holds grants from every source: municipalities, ministry programmes, PZPN and foundations or sponsors. The first version assigns costs, or parts of them, to grants and budget lines, and blocks claiming the same amount twice. It also produces a statement per grant with an export, including the participants and attendance from Vereino. The owner decided without the D18 evidence, so A10 stays an accepted risk. The shop stays a non-goal (N07).
 - **Absence and injury notices (D59).** A guardian, or an adult member, reports from the phone that a participant will miss one session, a range of dates or sessions until further notice, with a category (injury, illness or other) and a short note, never a diagnosis (decided 2026-12-09, E44). The coach sees the child as excused in the attendance list with the category; the section coordinator sees open injuries per group; attendance counts an excused absence correctly. Open-source core. The category is health data, so the legal basis and retention go to the lawyer list.
+- **Later decisions (D60–D73), in short.** For the operator: usage statistics per club (D60), a stop criterion (D61) and a CRM (D62), with the operator's tools moved to the private repository under the core's new source-available licence (D63). For clubs: skill assessment (D64, Enterprise), section wording for roles (D65), participation declarations in the app (D66), a host venue view (D67, Enterprise), attendance statistics for the coach and the guardian (D68), an exercise library for outlines (D69), a municipality view (D70, Enterprise), the coach's match call-up (D71) and season plans with an inspection pack for outlines (D73). The rows are in *Decisions*.
 
 **What remains uncertain.**
 - Whether guardians will use Vereino at all (A01, A07) is still untested. The new work lowers the effort to start, but it does not show that parents will declare attendance there. The only outside coach so far expects they will not.
-- Photos of children on events follow the guardian's image consent (Q19, answered 2026-11-26). The consent text still needs the lawyer before real club data (D35 lawyer items); the design needs a spec.
-- The pilot club is still to be chosen (Q18). Four clubs said they are interested. A second presentation is planned for 2026-11-27, and the others are postponed, not withdrawn. Their problems are not yet recorded (Collection plan).
+- Photos of children on events follow the guardian's image consent (Q19, answered 2026-11-26), and they are built (`.ai/specs/implemented/2026-11-26-vereino-event-photos-and-image-consent.md`). The consent text still needs the lawyer before real club data (D35 lawyer items).
+- The pilot club is still to be chosen (Q18). Four clubs said they are interested. A second presentation was planned for 2026-11-27; no note of it is in this brief yet. The others were postponed, not withdrawn. Their problems are not yet recorded (Collection plan).
 - No step yet tests whether invited guardians then declare attendance in Vereino (A01). The coach's prediction is the main evidence against it.
 
-**Next.** File the D44 and D45 stories with `om-backlog` (dry run first). Record the 2026-11-27 meeting, and refresh this brief when the other clubs' accounts are in.
+**Next.** Choose the pilot club (Q18) and record the prospective clubs' own accounts, including the 2026-11-27 presentation if it took place (Collection plan); refresh this brief when they are in. At the first club that invites its families, run the A01 test and split activation by channel with the counts-only activation report (#2050), as the onboarding walkthrough asks (*Hypotheses to test*). Answer the grant settlement spec's open questions (D56, Q-G01, Q-G12, Q-G13), and send the lawyer batch (D35 items, the Q19 consent text, D63), which also gates the Google Play release (D55).
 
 ## Vision
 
@@ -183,7 +184,7 @@ Checking SportBM's public page and pricing, and ProTrainUp's facilities module i
 
 ## Scope
 
-- **Now (1.0):** the Must set of the club specifications (REQ-001…REQ-039 with Must priority), delivered in five phases: phases 1–3 in `.ai/specs/2026-10-20-vereino-club-management.md`, phase 4 in `.ai/specs/implemented/2026-10-27-vereino-club-payments.md`, phase 5 in `.ai/specs/implemented/2026-10-27-vereino-facilities.md` (D28). Since D28 the facility module no longer requires payments.
+- **Now (1.0):** the Must set of the club specifications (REQ-001…REQ-039 with Must priority), delivered in five phases: phases 1–3 in `.ai/specs/implemented/2026-10-20-vereino-club-management.md`, phase 4 in `.ai/specs/implemented/2026-10-27-vereino-club-payments.md`, phase 5 in `.ai/specs/implemented/2026-10-27-vereino-facilities.md` (D28). Since D28 the facility module no longer requires payments.
   - The 1.0 scope is D01 as extended by D13, D17 and D23: people and roles, sections and groups, activities and calendars, attendance, substitutions, announcements, fees with online payment, facility and bookings, public club page, cash and bank reconciliation, order campaigns, treasurer role, a bilingual interface, and facility maintenance planned in the facility calendar (D17); D27 adds sign-in with Google and Facebook for account holders as Should.
   - Added by D23: bulk import of people from a spreadsheet and a guardians' contact list for coaches (Must); integration with PZPN / Łączy nas piłka and an hours report for the school halls the club rents (Should).
   - Club settings with defaults (D22): the age for a child's own account (16), who pays the online payment commission (the club), the sibling discount, the coach settlement model, the attendance declaration model, whether guardians see other children called up, and the sales document for order campaigns (none).

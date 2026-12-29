@@ -108,7 +108,7 @@ test('TEST-2F03 Google signs a treasurer in, Facebook does not; the reset remove
       },
     )
     expect(reset.status, JSON.stringify(reset.body)).toBe(200)
-    expect(reset.body).toEqual({ ok: true, unlinked: 2, sessionsEnded: true })
+    expect(reset.body).toEqual({ ok: true, unlinked: 2, sessionsEnded: true, pauseLifted: false })
     expect(probeLink('google', subject).count).toBe(0)
     expect(probeLink('facebook', facebookSubject).count).toBe(0)
     expect((await call(api, 'GET', STAFF_API, googleToken)).status).toBe(401)

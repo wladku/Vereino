@@ -8,6 +8,7 @@ import { signInBrowser } from '../_fixtures/club-structure'
 import { awaitEmails, getThread, listThreads } from '../_fixtures/communication'
 import { addMembership } from '../_fixtures/groups'
 import { actionLogEntries } from '../_fixtures/people'
+import { uiText } from '../_fixtures/ui-text'
 
 // Issue #139 (README M-04, M-05, F-05; club spec REQ-009, R01; foundation III REQ-M07): a coach cancels a session from
 // the phone (375 px) and the section's coordinator is told. Marek, the coach of Żaki, cancels from M-04 with "Pitch
@@ -97,6 +98,10 @@ test('ISSUE-139 a coach cancels from the phone, the coordinator is told in the a
     // Żaki's three participants, the two guardians and Krystyna, the section's coordinator.
     expect(cancelled.notified).toBe(6)
     await expect(page.getByTestId('club-session-cancelled')).toContainText('Pitch closed')
+    // #2094 (P41): the coach is told who restores a session cancelled by mistake (a coach cannot).
+    await expect(page.getByTestId('club-session-cancelled-recovery')).toHaveText(
+      uiText('activities.club.recovery.cancelled', { exact: true }),
+    )
 
     // R01: the audit entry records the coach role (read by the club administrator with the tenant-wide audit view).
     await setRoleAclFeatures(request, club.superToken, {
@@ -183,6 +188,9 @@ test('ISSUE-139 a coach cancels from the phone, the coordinator is told in the a
     const own = await cancelInDialog(page, secondId, 'Brak sędziego')
     expect(own).toMatchObject({ status: 'cancelled', actingRole: 'coach' })
     await expect(page.getByTestId('club-attendance-cancelled')).toContainText('Brak sędziego')
+    await expect(page.getByTestId('club-attendance-cancelled-recovery')).toHaveText(
+      uiText('activities.club.recovery.cancelled', { exact: true }),
+    )
     await expect(page.getByTestId('club-attendance-cancel-section')).toHaveCount(0)
 
     // Marek is told (the subscriber ran); Krystyna, who cancelled, gets no notice about her own cancellation.

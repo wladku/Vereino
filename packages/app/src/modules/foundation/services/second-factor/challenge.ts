@@ -20,6 +20,7 @@ import {
   codeEmailCopy,
   failedCodesKey,
   failedCodesLockKey,
+  failureCap,
   parseChallengeMarker,
   recentFailures,
   type ChallengeMarker,
@@ -158,6 +159,35 @@ export async function recordFailedCode(
     throw new SecondFactorUnavailable('failure store unavailable')
   }
   return { reached: next.reached, retryAt: next.retryAt }
+}
+
+/**
+ * Clears the account's wrong-code times (DD-2F05 as changed by #2100: the second-factor reset lifts the pause). Runs
+ * inside the reset's write transaction `tx` and takes the account's advisory lock on it, so a wrong code counted in
+ * parallel lands either before the clear or after it, never in between. Returns whether the account was paused at
+ * `now`. Throws `SecondFactorUnavailable` when the lock or the store fails: the reset then rolls back and changes
+ * nothing (fail closed).
+ */
+export async function clearFailures(
+  container: AwilixContainer,
+  tx: EntityManager,
+  userId: string,
+  now: number,
+): Promise<{ paused: boolean }> {
+  try {
+    await tx.execute('select pg_advisory_xact_lock(hashtextextended(?, 0))', [failedCodesLockKey(userId)])
+  } catch (error: unknown) {
+    reportSecondFactor('foundation.second_factor.unavailable', { step: 'failures_lock', err: error })
+    throw new SecondFactorUnavailable('failure lock unavailable')
+  }
+  const paused = failureCap(await readFailures(container, userId, now)).blocked
+  try {
+    await runWithCacheTenant(null, () => cacheOf(container).delete(failedCodesKey(userId)))
+  } catch (error: unknown) {
+    reportSecondFactor('foundation.second_factor.unavailable', { step: 'failures_clear', err: error })
+    throw new SecondFactorUnavailable('failure store unavailable')
+  }
+  return { paused }
 }
 
 /** Ends the challenged platform session; a failure is reported (the session cannot be refreshed without its token). */

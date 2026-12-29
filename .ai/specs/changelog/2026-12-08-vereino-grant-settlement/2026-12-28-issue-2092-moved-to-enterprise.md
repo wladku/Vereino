@@ -1,0 +1,1 @@
+| 2026-12-28 | Close-out round 4 (#2092, gap analysis round 4 P39): the "Moved to Enterprise (D-063)" banner, as on the usage statistics and CRM specs — epic E41 #1344 closed on 2026-12-19 as built in the Enterprise package, PR #1361 closed unmerged. No decision changed; the spec stays here as history. |

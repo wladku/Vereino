@@ -7,7 +7,7 @@
 
 ## TLDR
 
-A section coordinator of KS Victoria types the spring round of every football team into the calendar by hand today. That is about 10–15 matches a team (gap analysis P9, `.ai/analysis/2026-12-19-gap-analysis.md`). This spec closes REQ-039 of the club spec (`.ai/specs/2026-10-20-vereino-club-management.md`) in the format the owner decided after V-14 (#593, 2026-11-24 and 2026-11-26; kept by E58 #1779 on 2026-12-19).
+A section coordinator of KS Victoria types the spring round of every football team into the calendar by hand today. That is about 10–15 matches a team (gap analysis P9, `.ai/analysis/2026-12-19-gap-analysis.md`). This spec closes REQ-039 of the club spec (`.ai/specs/implemented/2026-10-20-vereino-club-management.md`) in the format the owner decided after V-14 (#593, 2026-11-24 and 2026-11-26; kept by E58 #1779 on 2026-12-19).
 
 - **Two sources, no sync:**
   - a **template** (CSV or XLSX) that the coordinator fills in, with columns for date, time, home, away and optional venue and round;
@@ -512,14 +512,14 @@ Unit tests (100 % of `activities/lib/fixture-import.ts`, `fixture-paste.ts` and 
 
 ## Acceptance Criteria
 
-- [ ] **AC-FI01** — The KS Victoria football coordinator imports a template of a team's future fixtures and every kept row becomes a `match` session of that team with date, time, opponent, home place or typed venue, and `is_away` for away rows.
-- [ ] **AC-FI02** — Re-importing the same file creates nothing and changes nothing; a file with a changed time moves only that session and its families get the existing moved notice.
-- [ ] **AC-FI03** — A fixture overlapping a facility booking, another session or the place's capacity is listed in the preview as a conflict and is not created; a conflict appearing before the commit fails the commit with nothing written.
-- [ ] **AC-FI04** — An opponent spelled with other letter case or without diacritics is matched to the existing external team; a new opponent is created once per import.
+- [x] **AC-FI01** — The KS Victoria football coordinator imports a template of a team's future fixtures and every kept row becomes a `match` session of that team with date, time, opponent, home place or typed venue, and `is_away` for away rows. — evidence: #1862; `activities/TEST-054-fixture-template-import`, `TEST-FI01-fixture-xlsx-rows-and-opponents`, `TEST-FI04-fixture-import-phone-ui`.
+- [x] **AC-FI02** — Re-importing the same file creates nothing and changes nothing; a file with a changed time moves only that session and its families get the existing moved notice. — evidence: #1862; `activities/TEST-054-fixture-template-import` (re-import unchanged; a moved kick-off updates the session and sends the moved notice).
+- [x] **AC-FI03** — A fixture overlapping a facility booking, another session or the place's capacity is listed in the preview as a conflict and is not created; a conflict appearing before the commit fails the commit with nothing written. — evidence: #1862; `activities/TEST-FI01-fixture-xlsx-rows-and-opponents`, `TEST-FI03-fixture-commit-conflict`.
+- [x] **AC-FI04** — An opponent spelled with other letter case or without diacritics is matched to the existing external team; a new opponent is created once per import. — evidence: #1862; `activities/TEST-FI01-fixture-xlsx-rows-and-opponents`.
 - [ ] **AC-FI05** — A pasted "Mecze" list gives the same preview as the equivalent template.
-- [ ] **AC-FI06** — A match postponed by the portal is moved on re-import and not added again.
+- [x] **AC-FI06** — A match postponed by the portal is moved on re-import and not added again. — evidence: #1862; `activities/TEST-FI06-fixture-postponed-match`.
 - [x] **AC-FI07** — An import is undone while its new matches have no attendance, declarations or score; otherwise undo is refused and nothing changes. — evidence: #1870, `TEST-FI07-fixture-import-undo`
-- [ ] A coach, a coordinator of another section, and a user of another club cannot preview or commit (403, 403 `scope_denied`, 404).
+- [x] A coach, a coordinator of another section, and a user of another club cannot preview or commit (403, 403 `scope_denied`, 404). — evidence: #1862; `activities/TEST-FI02-fixture-import-scope` and the `ISSUE-628` isolation inventory.
 - [ ] Every listed surface matches its recorded reference and uses the canonical shell and components, shared API helpers and semantic tokens, with complete loading, empty, error, conflict, keyboard, accessibility, responsive, light-mode and dark-mode states.
 - [ ] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes.
 
