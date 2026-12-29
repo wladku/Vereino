@@ -3,6 +3,8 @@
 **Date**: 2026-12-08
 **Status**: Draft — spec story #1345 (epic #1344, decision D-056). Waits for the owner's answers to the Open Questions and the Ask First approvals (Q-G01, Q-G12, Q-G13) on the spec PR.
 
+> **Moved to Enterprise (D-063, owner decision of 2026-12-19 on epic #1344).** Grant settlement is built in the Vereino Enterprise package, outside this repository; epic E41 #1344 closed on 2026-12-19 and the owner-answers PR #1361 was closed unmerged (D-063). The public side is limited to the module id `grant_settlement` in the `enterprise-switch` block of `packages/app/src/modules.ts`. The open questions and Ask First items below are not answered here, and the status line above records the state of 2026-12-08, not pending work. This spec stays here as history and is not extended in the public repository.
+
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
 ## TLDR
