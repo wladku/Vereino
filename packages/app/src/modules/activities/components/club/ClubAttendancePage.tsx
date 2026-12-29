@@ -315,7 +315,7 @@ function FamilyReminder({ id, list, onSent }: { id: string; list: AttendanceList
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full self-start whitespace-normal text-left"
+        className="h-auto min-h-11 max-w-full self-start text-left whitespace-normal"
         disabled={busy}
         aria-describedby="club-attendance-remind-hint"
         onClick={() => void remind()}

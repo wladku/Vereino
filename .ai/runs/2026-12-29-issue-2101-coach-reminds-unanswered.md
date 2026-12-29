@@ -58,3 +58,13 @@ for a past or cancelled one. Approved on the issue (Ask First): one new command 
 ## Open problems / next steps
 
 - Owner: confirm that "families who opted out of reminders" needs nothing today (no e-mail opt-out exists), or name the opt-out meant.
+
+## CI fix run (PR #2114, 2026-12-29)
+
+- Trigger: required check `integration (shard 7/12)` failed (run 52430929188, job 162191510366, 47m).
+- Failures read from the job log: (1) `ISSUE-136-gathering-time` failed both attempts at its 320 px check: `page wider than 320 px by 17 px: button[data-testid="club-attendance-remind"] right=337 "Przypomnij tym, którzy nie odpowiedzieli"` — a real defect of this PR (the new remind button kept the platform `whitespace-nowrap`); (2) `TEST-FI04-fixture-import-phone-ui` failed once on `toBeFocused()` of the `fixtures-done` heading and passed on retry (reported `flaky`; area not touched by this PR).
+- Fix: the remind button gets `h-auto min-h-11 max-w-full whitespace-normal text-left` (lesson `button-label-nowrap-overflows-on-ci-fonts`, second occurrence, promoted to an `AGENTS.md` rule).
+- Merged `origin/main` (no conflicts); `yarn generate` + `yarn typecheck` clean.
+- `yarn test:integration:vereino --filter ISSUE-136` — `3 passed (4.5m)`.
+- `yarn test:integration:vereino --filter ISSUE-2101` — `1 passed (3.1m)`.
+- `yarn verify` — all 28 step(s) passed.
