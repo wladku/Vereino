@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { createActivity, juneThirtiethNextYear } from '../_fixtures/activities'
 import { getAuthToken } from '../_fixtures/auth'
 import { expectNoPageOverflow, scanInColorSchemes } from '../_fixtures/axe'
 import {
@@ -27,7 +28,9 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // the `payments` lines (fees, online payment) are on the list too, marked optional, and the widget folds while both
 // are still open (AC-CS04): ten lines, eight of them required. Since #1936 the optional `families_invited` line (E53)
 // follows `families`, with its "after the import" hint, and stays open in the fold: eleven lines. Since #1877 the widget links the how-to guides of
-// `docs/help/` in the page's language, in a new tab, folded or not.
+// `docs/help/` in the page's language, in a new tab, folded or not. Since #2096 the required `schedule` line
+// (`activities`) follows `groups` and links the new activity form: twelve lines, nine required; the fold needs a
+// weekly series for the group.
 test.describe.configure({ timeout: 480_000 })
 
 const STEPS = [
@@ -35,6 +38,7 @@ const STEPS = [
   'structure',
   'season',
   'groups',
+  'schedule',
   'families',
   'families_invited',
   'fees',
@@ -82,9 +86,21 @@ async function stepsUnderTheirTags(page: Page): Promise<(string | null)[]> {
 
 async function finishSetUp(request: APIRequestContext, club: Club, token: string, slug: string): Promise<void> {
   const section = await createStructure(request, token, 'sections', { name: 'Akademia' })
-  await createStructure(request, token, 'places', { name: 'Orlik', kind: 'pitch' })
+  const place = await createStructure(request, token, 'places', { name: 'Orlik', kind: 'pitch' })
   await createSeason(request, token, { name: 'Sezon bieżący', startsOn: calendarDate(-30), endsOn: calendarDate(300) })
   const group = await createGroup(request, token, { sectionId: section, name: 'Żaki', kind: 'team' })
+  // Schedule: a weekly series for the group (#2096).
+  const today = calendarDate()
+  await createActivity(request, token, {
+    groupId: group,
+    name: 'Trening Żaków',
+    type: 'training',
+    placeId: place,
+    recurrenceRule: `FREQ=WEEKLY;BYDAY=TU;UNTIL=${juneThirtiethNextYear(today).until}`,
+    startsOn: today,
+    startTime: '17:00',
+    endTime: '18:30',
+  })
   // Families: a child in the group; coaches: a coach of the group who signed in (#1844).
   const child = await createPerson(request, token, {
     firstName: 'Ola',
@@ -130,7 +146,7 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     const token = await getAuthToken(request, club.tenant.email, password)
     await page.setViewportSize({ width: 1280, height: 900 })
 
-    // A fresh club: eight open lines in runbook order, the widget in the first layout.
+    // A fresh club: twelve open lines in runbook order, the widget in the first layout.
     await openDashboard(page)
     const widget = page.getByTestId('club-start-checklist')
     await expect(widget.locator('li[data-testid^="club-start-step-"]')).toHaveCount(STEPS.length)
@@ -140,7 +156,7 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
     expect(keys).toEqual(STEPS.map((key) => `club-start-step-${key}`))
     for (const key of STEPS) await expect(stepLine(page, key)).toHaveAttribute('data-state', 'open')
     await expect(page.getByTestId('club-start-checklist-progress')).toContainText(
-      uiText('club_core.startChecklist.progress', { params: { done: '0', total: '8' } }),
+      uiText('club_core.startChecklist.progress', { params: { done: '0', total: '9' } }),
     )
     // The optional lines carry the "Optional" tag; the required ones do not (AC-CS04, #1845).
     for (const key of OPTIONAL) {
@@ -152,6 +168,12 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
       'href',
       '/backend/payments/online',
     )
+    // The schedule line opens the new activity form and also links the activities list (#2096).
+    await expect(stepLine(page, 'schedule').getByRole('link').first()).toHaveAttribute(
+      'href',
+      '/backend/activities/activities/create',
+    )
+    await expect(stepLine(page, 'schedule').locator('a[href="/backend/activities/activities"]')).toBeVisible()
     // The badge text is part of the link's name (never the colour alone).
     await expect(stepLine(page, 'settings').getByRole('link').first()).toContainText(
       uiText('club_core.startChecklist.state.open'),
@@ -190,6 +212,9 @@ test('TEST-CS05 the start checklist widget on the administrator dashboard', asyn
         )
         await expect(stepLine(page, 'season')).toContainText(
           uiTextIn(locale, 'groups.startChecklist.steps.season.hint'),
+        )
+        await expect(stepLine(page, 'schedule')).toContainText(
+          uiTextIn(locale, 'activities.startChecklist.steps.schedule.hint'),
         )
         await expect(stepLine(page, 'families')).toContainText(
           uiTextIn(locale, 'people.startChecklist.steps.families.hint'),

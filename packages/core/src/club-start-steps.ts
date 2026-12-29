@@ -5,7 +5,7 @@
 // the owning modules never import `club_core` (and `club_core` never imports them): the shape of `usage-metrics.ts`.
 
 /** The modules that may own a start step, in the order the route asks them. */
-export const CLUB_START_MODULES = ['club_core', 'groups', 'people', 'payments'] as const
+export const CLUB_START_MODULES = ['club_core', 'groups', 'activities', 'people', 'payments'] as const
 export type ClubStartModule = (typeof CLUB_START_MODULES)[number]
 
 export type ClubStartStepKey =
@@ -13,6 +13,7 @@ export type ClubStartStepKey =
   | 'structure'
   | 'season'
   | 'groups'
+  | 'schedule'
   | 'families'
   | 'families_invited'
   | 'fees'
@@ -59,7 +60,8 @@ function step(
 }
 
 /**
- * The ten start steps of `docs/ops/clubs.md` §5, in the runbook's order, and E53's `families_invited` at 5.5 (#1936).
+ * The ten start steps of `docs/ops/clubs.md` §5, in the runbook's order, E53's `families_invited` at 5.5 (#1936) and
+ * the training schedule at 4.5 (#2096: each active group has a planned series, before the families are invited).
  * Families invited, fees and online payment are optional.
  */
 export const CLUB_START_STEPS: readonly ClubStartStep[] = [
@@ -67,6 +69,9 @@ export const CLUB_START_STEPS: readonly ClubStartStep[] = [
   step('structure', 'club_core', 2, true, '/backend/club/sections', ['/backend/club/places']),
   step('season', 'groups', 3, true, '/backend/groups/seasons', ['/backend/groups/age-categories']),
   step('groups', 'groups', 4, true, '/backend/groups/groups'),
+  step('schedule', 'activities', 4.5, true, '/backend/activities/activities/create', [
+    '/backend/activities/activities',
+  ]),
   step('families', 'people', 5, true, '/backend/people/imports'),
   step('families_invited', 'people', 5.5, false, '/backend/people/invitations'),
   step('fees', 'payments', 6, false, '/backend/payments/fees'),
