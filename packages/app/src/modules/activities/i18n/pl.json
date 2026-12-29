@@ -262,6 +262,8 @@
   "activities.club.session.calledUpEmpty": "Nie pokazujemy innych dzieci: ich opiekunowie nie wyrazili zgody.",
   "activities.club.session.cancel": "Odwołaj termin",
   "activities.club.session.cancelHint": "Termin się nie odbędzie. Wszyscy, których dotyczy, dostaną powiadomienie.",
+  "activities.club.recovery.cancelled": "Odwołany przez pomyłkę? Koordynator albo administrator klubu może go przywrócić.",
+  "activities.club.recovery.closed": "Zamknięty przez pomyłkę? Koordynator albo administrator klubu może go ponownie otworzyć.",
   "activities.club.session.notHeld": "Termin się nie odbył",
   "activities.club.session.notHeldHint": "Termin się skończył, ale się nie odbył. Nikt nie dostanie powiadomienia.",
   "activities.club.session.closed": "Deklaracje zamknięte: termin już się rozpoczął.",

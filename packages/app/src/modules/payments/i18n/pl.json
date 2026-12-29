@@ -1118,6 +1118,8 @@
   "payments.coach.cash.hide": "Ukryj dowody wpłaty",
   "payments.coach.cash.help": "Gotówka przyjęta od rodziców jest już zapisana przy dzieciach; przekaż ją skarbnikowi.",
   "payments.coach.cash.done": "Przyjęto {amount} gotówką za {child} — dowód wpłaty {receipt}",
+  "payments.coach.cash.wrongReceipt": "Złe dziecko albo kwota? Poproś skarbnika o storno dowodu wpłaty {receipt}.",
+  "payments.coach.cash.wrongHelp": "Złe dziecko albo kwota? Poproś skarbnika o storno tego dowodu wpłaty.",
   "payments.coach.cash.recordedDue": "Zapisano gotówkę za {child}. Zostało do zapłaty: {amount}.",
   "payments.coach.cash.recordedPaid": "Zapisano gotówkę za {child}. Wszystko opłacone.",
   "payments.coach.cash.notify": "Wyślij każdemu płatnikowi potwierdzenie e-mailem",

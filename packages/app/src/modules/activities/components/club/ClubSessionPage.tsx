@@ -497,6 +497,12 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
               ? t('activities.occurrences.cancelled.reason', { reason: occurrence.cancelReason })
               : t('activities.occurrences.cancelled.title')}
           </p>
+          {/* #2094 (P41): the reader who runs the session learns who can restore it; members need no such line. */}
+          {coachEntry ? (
+            <p className="max-w-prose text-sm" data-testid="club-session-cancelled-recovery">
+              {t('activities.club.recovery.cancelled')}
+            </p>
+          ) : null}
         </Alert>
       ) : null}
       {/* #1469: the reader who runs the session gets "Running the session" first, so the attendance list is on the
