@@ -40,7 +40,7 @@ export function isCalendarDate(value: unknown): value is string {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
-const calendarDate = z.string().refine(isCalendarDate, { message: 'Expected a calendar date YYYY-MM-DD' })
+const calendarDate = z.string().refine(isCalendarDate, { error: 'Expected a calendar date YYYY-MM-DD' })
 const theme = z.string().trim().min(PLAN_LIMITS.theme.min).max(PLAN_LIMITS.theme.max)
 const goal = z.string().trim().max(PLAN_LIMITS.goal)
 const note = z.string().trim().max(PLAN_LIMITS.note)

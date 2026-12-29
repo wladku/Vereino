@@ -3,7 +3,8 @@
 **Date**: 2026-12-26
 **Status**: Implemented — approved by the owner on #2021, 2026-12-26 (Ask First items AF-1…AF-4 approved, the seven "Design choices to confirm" accepted).
 
-> Use `om-spec-writing` for every change to this file. This spec is design-only: nothing is built in its PR.
+> Use `om-spec-writing` for every change to this file. Every phase is built; the accepted requirements are archived in
+> `.ai/specs/capabilities/training-outlines.md`.
 
 Extends: .ai/specs/2026-11-23-vereino-training-outlines-and-medical-expiry.md
 Extends: .ai/specs/2026-12-17-vereino-exercise-library-for-outlines.md
@@ -18,7 +19,8 @@ repository). Code read for this spec: `training` (`Outline`, `acl.ts`, the print
 
 ## 📝 TLDR
 
-*Proposed, not built.* Three additions to the training outlines, in the order they ship:
+Built in three phases (#2026 PR #2032, #2027 PR #2034, #2028 PR #2038; fixes #2035 PR #2036 and #2042 PR #2044). Three
+additions to the training outlines, in the order they shipped:
 
 1. **Inspection pack** — for one group and one month, a phone view and one printable page that list every session with
    its outline (or a clear "no outline"), so a coach shows the outlines on the phone or on paper printed from the same

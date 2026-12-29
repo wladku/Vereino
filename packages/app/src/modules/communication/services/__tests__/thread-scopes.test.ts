@@ -17,7 +17,7 @@ import {
 
 const PERSON = '00000000-0000-4000-8000-00000000000a'
 const SECTION = '00000000-0000-4000-8000-0000000000aa'
-const CTX = { tenantId: 't', organizationId: 'o', em: {} as EntityManager }
+const CTX = { tenantId: 't', organizationId: 'o', em: {} as unknown as EntityManager }
 
 function provider(overrides: Partial<ThreadScopeProvider> = {}): ThreadScopeProvider {
   return {
