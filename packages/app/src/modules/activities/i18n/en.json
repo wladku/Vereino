@@ -2244,5 +2244,8 @@
   "activities.fixtures.undo.done": "The import was undone.",
   "activities.fixtures.undo.blocked": "This import cannot be undone any more: a match it added already has declarations, attendance or a score, or a match it moved is no longer planned. Nothing was changed.",
   "activities.fixtures.undo.failed": "The import could not be undone. Try again.",
-  "activities.fixtures.history.line": "Your last import, {when}: {created} added, {adopted} already typed in, {moved} moved."
+  "activities.fixtures.history.line": "Your last import, {when}: {created} added, {adopted} already typed in, {moved} moved.",
+  "activities.startChecklist.steps.schedule.title": "Training schedule",
+  "activities.startChecklist.steps.schedule.hint": "Add a regular activity for each active group before inviting the families, so their calendar is not empty.",
+  "activities.startChecklist.steps.schedule.extra.0": "Activities"
 }

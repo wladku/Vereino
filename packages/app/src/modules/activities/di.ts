@@ -2,7 +2,7 @@ import { asFunction, asValue } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AppContainer } from '@open-mercato/shared/lib/di/container'
 import { registerNotificationTypes } from '@open-mercato/core/modules/notifications/lib/notification-type-registry'
-import { audienceProviderToken, clubMilestonesToken, clubUsageCountsToken } from '@vereino/core'
+import { audienceProviderToken, clubMilestonesToken, clubStartStepsToken, clubUsageCountsToken } from '@vereino/core'
 import {
   createTokenLinkService,
   declareClubJobs,
@@ -40,6 +40,7 @@ import { ACTIVITIES_PUBLIC_SCHEDULE, createPublicSchedule } from './services/pub
 import { ACTIVITIES_SCHEDULE_DIRECTORY, createScheduleDirectory } from './services/schedule-directory'
 import { ACTIVITIES_SEASON_CONTRIBUTOR, seasonContribution } from './services/season-rollover'
 import { ACTIVITIES_SHARE_TEXT, createShareText } from './services/share-text'
+import { createActivitiesStartStepsContributor } from './services/start-steps-contributor'
 import { activitiesUsageContributor } from './services/usage-contributor'
 import { activitiesMilestonesContributor } from './services/milestones-contributor'
 import {
@@ -150,6 +151,9 @@ export function register(container: AppContainer) {
     // `clubMilestones.activities` (#1950): the start of the club's first session with attendance, for a consumer that
     // reads it with `hasRegistration`. The instant only; stateless, in the caller's `em`.
     [clubMilestonesToken('activities')]: asValue(activitiesMilestonesContributor),
+    // `clubStartSteps.activities` (club start checklist spec DD-CS02; #2096): the training schedule step of the "Start of
+    // the club" widget, each active group with a planned series. A boolean only; in the caller's `em`.
+    [clubStartStepsToken('activities')]: asFunction(() => createActivitiesStartStepsContributor(container)).scoped(),
     [audienceProviderToken('activity')]: asValue(activityAudienceProvider),
     [audienceProviderToken('occurrence')]: asValue(occurrenceAudienceProvider),
     // `.proxy()` resolves `em` by property name, which survives bundler renaming under CLASSIC injection.

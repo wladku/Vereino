@@ -110,7 +110,7 @@ Send the administrator, in Polish and English as they prefer:
 ## 5. The club's first steps (the administrator, with the operator on call)
 
 The administrator sees these steps on the panel dashboard in the widget **Start of the club** (`club_core`, spec
-`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`), in this order: steps 2–10 and 5a as one line each,
+`.ai/specs/implemented/2026-12-19-vereino-club-start-checklist.md`), in this order: steps 2–10, 4a and 5a as one line each,
 with its state (done, to do, could not check) and a link to its page. Nobody ticks anything: each line reads the club's
 data, so a step done elsewhere (an operator import, a group copied from last season) counts at once. Families invited
 (step 5a), fees (step 6) and online payment (step 7) are marked optional; once every other line is done the widget folds
@@ -125,6 +125,14 @@ minimum each step needs; the text below is the full reference.
    (`/backend/groups/seasons`); check the PZPN age categories (`/backend/groups/age-categories`).
 4. **Groups** (`/backend/groups/groups`): one group per team or training group, with its age category. Create the
    groups **before** the import, so the import's `group` column finds them.
+
+**4a. Training schedule** (required line of the widget, catalogue position 4.5, owned by `activities`; #2096). The
+line is done once the club has an active group and **each** active group has a planned series: a regular activity
+(**Classes** › **Activities** › **New activity**, `/backend/activities/activities/create`) that has not ended. A
+one-off event (a tournament, a match) does not count. Plan the schedule before the families are invited (step 5a): a
+guardian who activates the account into an empty calendar does not come back. The form previews the sessions of the
+next 16 weeks and their place conflicts before saving; a group's coordinator can add the series too (coordinator
+guide, day 3).
 5. **Import the families from the club's spreadsheet** (D23; club spec REQ-036; #28), `/backend/people/imports`:
    - the file is CSV or XLSX, at most 5 MB and 1,000 rows, one row per participant, with the participant and up to
      two guardians in columns: first name, last name, birth date, PESEL, the club's own identifier, e-mail, phone —
@@ -172,8 +180,8 @@ once at least one family of a current participant has an invited or active accou
   is answered); elsewhere it only counts. After the reminder window, record the result with *How the families
   activated their accounts* below.
 - **Help pages.** The administrator's step is
-  [`administrator-first-evening.md` §7](../help/en/administrator-first-evening.md#7-invite-the-families)
-  ([pl](../help/pl/administrator-first-evening.md#7-zaproś-rodziny)); send the families the guardian's guide
+  [`administrator-first-evening.md` §8](../help/en/administrator-first-evening.md#8-invite-the-families)
+  ([pl](../help/pl/administrator-first-evening.md#8-zaproś-rodziny)); send the families the guardian's guide
   ([`guardian-first-sign-in.md`](../help/en/guardian-first-sign-in.md),
   [pl](../help/pl/guardian-first-sign-in.md)) with the announcement or right after the send.
 

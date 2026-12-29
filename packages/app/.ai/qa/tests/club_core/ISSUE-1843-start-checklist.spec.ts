@@ -14,6 +14,8 @@ import { publish, putSettings } from '../_fixtures/publication'
 // import half and the coach lines are TEST-CS04, `ISSUE-1844-start-checklist-people.spec.ts`).
 // Since phase 3 (#1845) the optional `payments` lines (fees, online payment) read open here too; they never count in
 // the 8 required steps (TEST-CS04 payments part, `ISSUE-1845-start-checklist-payments.spec.ts`).
+// Since #2096 the required `activities` line `schedule` follows `groups` and reads open here: 9 required steps
+// (`ISSUE-2096-start-checklist-schedule.spec.ts`).
 // TEST-CS06 (a throwing contributor) is a unit test of the service (`club_core/services/__tests__/start-checklist.test.ts`):
 // the harness has no hook that overrides a DI token in the running app.
 test.describe.configure({ timeout: 360_000 })
@@ -25,6 +27,7 @@ const ALL_STEPS = [
   'structure',
   'season',
   'groups',
+  'schedule',
   'families',
   'families_invited',
   'fees',
@@ -83,7 +86,7 @@ test('TEST-CS02 the phase 1 steps turn done one by one after the actions on thei
     const body = await checklist(request, token)
     expect(body.items.map((line) => line.key)).toEqual(ALL_STEPS)
     expect(body.items.map((line) => line.state)).toEqual(ALL_STEPS.map(() => 'open'))
-    expect(body).toMatchObject({ requiredDone: 0, requiredTotal: 8, complete: false })
+    expect(body).toMatchObject({ requiredDone: 0, requiredTotal: 9, complete: false })
     const first = { ...body, items: phaseOne(body) }
     expect(first.items.map((line) => line.href)).toEqual([
       '/backend/club/settings',
@@ -132,7 +135,7 @@ test('TEST-CS02 the phase 1 steps turn done one by one after the actions on thei
     await publish(request, token, `cs02-${club.tenant.tenantId.slice(0, 8)}`, [])
     const last = await checklist(request, token)
     expect(phaseOne(last).map((line) => line.state)).toEqual(PHASE_ONE.map(() => 'done'))
-    expect(last).toMatchObject({ requiredDone: 5, requiredTotal: 8, complete: false })
+    expect(last).toMatchObject({ requiredDone: 5, requiredTotal: 9, complete: false })
 
     // Families without an import: a child in a group today (Q-CS02, #1844).
     const child = await createPerson(request, token, {
