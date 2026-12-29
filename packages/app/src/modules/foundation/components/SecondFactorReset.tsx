@@ -73,13 +73,20 @@ export function SecondFactorReset({ url, open, onOpenChange }: Props) {
     setPending(true)
     setError(null)
     try {
-      const call = await apiCall<{ code?: string }>('/api/foundation/second-factor/reset', {
+      const call = await apiCall<{ code?: string; pauseLifted?: boolean }>('/api/foundation/second-factor/reset', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ userId, note: note.trim() }),
       })
       if (call.ok) {
-        flash(t('foundation.secondFactor.reset.success'), 'success')
+        flash(
+          t(
+            call.result?.pauseLifted
+              ? 'foundation.secondFactor.reset.successPauseLifted'
+              : 'foundation.secondFactor.reset.success',
+          ),
+          'success',
+        )
         close()
         await queryClient.invalidateQueries({ queryKey: ['foundation-identity-links', url] })
         return
