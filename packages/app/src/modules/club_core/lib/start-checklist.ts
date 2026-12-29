@@ -8,6 +8,7 @@ import type {
   ClubStartModuleOutcome,
   ClubStartState,
 } from '@vereino/core'
+import { clubHelpIndexHref } from '@vereino/core'
 
 /** Each contributor's time limit (DD-CS06): past it, the module's lines read `unknown`. */
 export const CLUB_START_CONTRIBUTOR_TIMEOUT_MS = 3000
@@ -92,16 +93,15 @@ export function startExtraLinkKey(labelKey: string, index: number): string {
   return `${labelKey.replace(/\.title$/, '')}.extra.${String(index)}`
 }
 
-/** The help pages for the people who run a club (`docs/help/`, #1877; owner decision on #1859: Markdown, no route). */
-export const CLUB_HELP_BASE = 'https://github.com/wladku/Vereino/blob/main/docs/help'
+/** The help pages for the people who run a club (`docs/help/`, #1877; `@vereino/core` `club-help.ts` since #2051). */
+export { CLUB_HELP_BASE } from '@vereino/core'
 
 /**
  * The help index in the user's language: `pl` for any Polish locale (`pl`, `pl-PL`), English for every other one,
- * the two languages the guides are written in. Links the index, never a guide, so guides can be renamed freely.
+ * the two languages the guides are written in. Links the index, never a guide, so the widget names no guide file.
  */
 export function clubHelpHref(locale: unknown): string {
-  const language = typeof locale === 'string' && /^pl(?:[-_]|$)/i.test(locale.trim()) ? 'pl' : 'en'
-  return `${CLUB_HELP_BASE}/${language}/README.md`
+  return clubHelpIndexHref(locale)
 }
 
 /** The club name of the folded line: the short name, or null for the generic text (spec *UI*, Localization). */

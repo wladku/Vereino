@@ -126,6 +126,34 @@ export function confirmRefusal(input: {
   return null
 }
 
+/**
+ * A pending handover is reminded to its confirmers once it has waited more than this many days since it was sent
+ * (owner decision on #2053, 2026-12-27; D-042 left the reminder open).
+ */
+export const HANDOVER_REMINDER_DAYS = 3
+
+const DAY_MS = 86_400_000
+
+/** The instant a pending handover must have been sent before to be due its reminder at `now`: N whole days back. */
+export function handoverReminderCutoff(now: Date, days: number = HANDOVER_REMINDER_DAYS): Date {
+  return new Date(now.getTime() - days * DAY_MS)
+}
+
+/**
+ * The handovers due their reminder at `now`: pending and sent more than N days before (a handover sent exactly N days
+ * ago waits one more run). A confirmed, rejected or withdrawn handover, and one never sent, is never due.
+ */
+export function handoversDueReminder<T extends { status: CashHandoverStatus; sentAt: Date | null }>(
+  handovers: readonly T[],
+  now: Date,
+  days: number = HANDOVER_REMINDER_DAYS,
+): T[] {
+  const cutoff = handoverReminderCutoff(now, days).getTime()
+  return handovers.filter(
+    (handover) => handover.status === 'pending' && handover.sentAt !== null && handover.sentAt.getTime() < cutoff,
+  )
+}
+
 /** The pending handovers' count and total (the Today row "Handovers to confirm", M-18a). */
 export function pendingSummary(handovers: readonly { amount: number }[]): { count: number; total: number } {
   return { count: handovers.length, total: handovers.reduce((sum, handover) => sum + handover.amount, 0) }

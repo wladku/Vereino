@@ -2,7 +2,7 @@
 
 This file lists the **protected contract surfaces** of this repository: what counts as a breaking change, and what a breaking change must do before it merges. Review skills check diffs against it; implementation skills warn when a change violates it.
 
-**Scope and precedence.** This file covers surfaces that Vereino owns or that Vereino tooling, CI and deployment depend on. Open Mercato's own surfaces are governed by `.ai/guides/upstream/BACKWARD_COMPATIBILITY.md` (shipped by `create-mercato-app@0.9.0`, see `.ai/guides/upstream/manifest.json`); where the two disagree, the upstream file wins for `@open-mercato/*` surfaces. Normative sources: engineering standards S1.3, S3.7, S5.4, S6.9, S6.10, ADR-013, ADR-021 (`.ai/specs/2026-10-21-engineering-standards-and-patterns.md`), and the club spec's *Architecture → Compatibility* (`.ai/specs/2026-10-20-vereino-club-management.md`).
+**Scope and precedence.** This file covers surfaces that Vereino owns or that Vereino tooling, CI and deployment depend on. Open Mercato's own surfaces are governed by `.ai/guides/upstream/BACKWARD_COMPATIBILITY.md` (shipped by `create-mercato-app@0.9.0`, see `.ai/guides/upstream/manifest.json`); where the two disagree, the upstream file wins for `@open-mercato/*` surfaces. Normative sources: engineering standards S1.3, S3.7, S5.4, S6.9, S6.10, ADR-013, ADR-021 (`.ai/specs/2026-10-21-engineering-standards-and-patterns.md`), and the club spec's *Architecture → Compatibility* (`.ai/specs/implemented/2026-10-20-vereino-club-management.md`).
 
 ## Project stage (2026-10-21)
 

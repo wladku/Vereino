@@ -28,7 +28,7 @@
 | R03 | Open Mercato 0.9.0 installed UI (AppShell, `CrudForm`, `DataTable`, tokens, Lucide icons) | platform Vereino builds on | `packages/app/src/app/globals.css`; `node_modules/@open-mercato/ui`; ENG-TEST-25 axe scan (PR #50); lesson `platform-crudform-labels-axe-baseline` | 2026-10-29 |
 | R04 | GOV.UK Design System — error message, error summary, button | public design system | https://design-system.service.gov.uk/components/error-message/ · https://design-system.service.gov.uk/components/button/ | 2026-10-29 |
 | R05 | Platform guidelines — Apple HIG accessibility, Android accessibility help, Material navigation bar | platform design guidelines | https://developer.apple.com/design/human-interface-guidelines/accessibility · https://support.google.com/accessibility/android/answer/7101858 · https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md | 2026-10-29 |
-| R06 | Club brand: club and section logos (REQ-028), a possible club accent colour later | product requirement | `.ai/specs/2026-10-20-vereino-club-management.md` → REQ-028 | 2026-10-29 |
+| R06 | Club brand: club and section logos (REQ-028), a possible club accent colour later | product requirement | `.ai/specs/implemented/2026-10-20-vereino-club-management.md` → REQ-028 | 2026-10-29 |
 | R07 | Vereino clickable mockup and its generic-look audit | own artefact | `docs/ux-concept/mockups/`; PR #46 | 2026-10-27 |
 
 ## Decisions

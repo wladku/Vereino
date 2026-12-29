@@ -8,6 +8,10 @@ Krótkie przewodniki dla osób, które prowadzą klub. Każdy to jedno zadanie d
   termin.
 - [Pierwsze logowanie opiekuna](guardian-first-sign-in.md) — ustaw hasło z zaproszenia, zobacz terminy dziecka i zgłoś
   nieobecność. Wyślij tę stronę rodzinom.
+- [Pierwszy miesiąc skarbnika](treasurer-first-month.md) — cenniki i zniżki, należności miesiąca, wyciągi bankowe
+  i gotówka od trenerów.
+- [Pierwszy tydzień koordynatora](coordinator-launch-week.md) — grupy Twojej sekcji, trenerzy, terminy i rodziny,
+  które jeszcze nie dołączyły.
 
 Przykłady pochodzą z przykładowego klubu **KS Victoria**. Słowa w Twoim klubie mogą się różnić: klub może na przykład
 nazywać trenerów „instruktorami”.

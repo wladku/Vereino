@@ -17,6 +17,11 @@ export const PAYMENTS_CLUB_JOBS: readonly ClubJobDeclaration[] = [
     description: 'Remind the payers of overdue charges.',
   },
   {
+    key: 'payments:cash-handover-reminders',
+    schedule: { dailyAt: '09:00' },
+    description: 'Remind the confirmers of cash handovers pending for more than three days.',
+  },
+  {
     key: 'payments:reconcile-checkouts',
     schedule: { everyMinutes: 15 },
     description: 'Book late online captures and expire stale checkouts.',

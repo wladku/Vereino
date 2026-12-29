@@ -4,19 +4,30 @@
 // handover was confirmed, rejected (with the reason, by e-mail) or settled without them (the one-sided fallback). Sent
 // after the command committed, like `people`'s departure notices; the key `payments:cash-handover:{id}:{step}` is the
 // "sent" marker, so a retried call sends nothing twice. A failed notice is logged and never undoes the handover.
+// The daily job `payments:cash-handover-reminders` (#2053) reminds the confirmers of a handover still pending after
+// `HANDOVER_REMINDER_DAYS`, once: its key `payments:cash-handover:{id}:reminder` is the marker, so no column is needed.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { resolveMembers, type DispatchService } from '@/modules/foundation'
+import { CashHandover } from '../data/entities'
 import {
   CASH_HANDOVER_CONFIRMED_TEMPLATE,
   CASH_HANDOVER_REJECTED_TEMPLATE,
+  CASH_HANDOVER_REMINDER_TEMPLATE,
   CASH_HANDOVER_SENT_TEMPLATE,
   CASH_HANDOVER_SETTLED_TEMPLATE,
   type CashHandoverDecisionParams,
   type CashHandoverParams,
+  type CashHandoverReminderParams,
 } from '../emails/templates'
-import { handoverConfirmerIds } from '../lib/cash-handovers'
+import {
+  HANDOVER_REMINDER_DAYS,
+  handoverConfirmerIds,
+  handoverReminderCutoff,
+  handoversDueReminder,
+} from '../lib/cash-handovers'
 import { clubClock, findPersons, handoverConfirmerRoles, type PaymentsScope } from './directory'
 
 const logger = createLogger('payments').child({ component: 'cash-handover-notices' })
@@ -53,7 +64,7 @@ async function send(
   scope: PaymentsScope,
   notice: {
     template: string
-    params: CashHandoverParams | CashHandoverDecisionParams
+    params: CashHandoverParams | CashHandoverDecisionParams | CashHandoverReminderParams
     personIds: readonly string[]
     handoverId: string
     key: string
@@ -146,4 +157,74 @@ export async function notifyHandoverOutcome(
     logger.warn('The cash handover notice to the collector failed', { ...scope, handoverId: handover.id, err: error })
     return 0
   }
+}
+
+export type HandoverReminderCounts = {
+  /** Pending handovers sent more than `HANDOVER_REMINDER_DAYS` ago. */
+  due: number
+  /** Handovers reminded by this run (a new dispatch each). */
+  reminded: number
+  /** Handovers already reminded, or without a reachable confirmer: nothing sent now. */
+  skipped: number
+  /** Handovers whose reminder failed; the next run tries again. */
+  failed: number
+}
+
+export type HandoverRemindersRun = { days: number; counts: HandoverReminderCounts }
+
+/**
+ * The daily reminder (#2053): every handover of the club pending for more than `HANDOVER_REMINDER_DAYS` is reminded
+ * to the club administrators and treasurers of the day (never its collector), once — the dispatch key is the marker,
+ * so a later run, a retried run or a concurrent one sends nothing again. A confirmed, rejected or withdrawn handover
+ * is never read. Each handover's failure is logged and counted; the others still go out.
+ */
+export async function remindPendingHandovers(
+  container: AwilixContainer,
+  scope: PaymentsScope,
+  now: Date,
+): Promise<HandoverRemindersRun> {
+  const days = HANDOVER_REMINDER_DAYS
+  const counts: HandoverReminderCounts = { due: 0, reminded: 0, skipped: 0, failed: 0 }
+  const em = container.resolve<EntityManager>('em').fork()
+  const rows = await findWithDecryption(
+    em,
+    CashHandover,
+    { ...scope, deletedAt: null, status: 'pending' as const, sentAt: { $lt: handoverReminderCutoff(now, days) } },
+    { orderBy: { sentAt: 'asc', id: 'asc' } },
+    scope,
+  )
+  const due = handoversDueReminder(
+    rows.map((row) => ({ row, status: row.status, sentAt: row.sentAt ?? null })),
+    now,
+    days,
+  )
+  counts.due = due.length
+  if (due.length === 0) return { days, counts }
+  const { today } = await clubClock(container, scope, now)
+  const roles = await handoverConfirmerRoles(container, scope, today)
+  for (const { row } of due) {
+    try {
+      const personIds = handoverConfirmerIds({ ...roles, collectorPersonId: row.collectorPersonId })
+      const sent = await send(container, scope, {
+        template: CASH_HANDOVER_REMINDER_TEMPLATE,
+        params: {
+          handoverId: row.id,
+          number: row.number,
+          amount: row.amount,
+          paymentCount: row.paymentIds.length,
+          collectorName: await nameOf(container, scope, row.collectorPersonId),
+          days,
+        },
+        personIds,
+        handoverId: row.id,
+        key: `payments:cash-handover:${row.id}:reminder`,
+      })
+      if (sent > 0) counts.reminded += 1
+      else counts.skipped += 1
+    } catch (error: unknown) {
+      counts.failed += 1
+      logger.warn('The cash handover reminder failed', { ...scope, handoverId: row.id, err: error })
+    }
+  }
+  return { days, counts }
 }
