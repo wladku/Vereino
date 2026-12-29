@@ -179,6 +179,6 @@ export function copyableSquad(
 ): { personIds: string[]; leftOut: number } {
   const personIds = uniqueIds(candidateIds)
     .filter((id) => members.has(id))
-    .sort()
+    .sort((a, b) => Number(a > b) - Number(a < b))
   return { personIds, leftOut: members.size - personIds.length }
 }
