@@ -159,6 +159,21 @@ export function pendingSummary(handovers: readonly { amount: number }[]): { coun
   return { count: handovers.length, total: handovers.reduce((sum, handover) => sum + handover.amount, 0) }
 }
 
+/**
+ * How many of the pending handovers (the confirmers' queue, `sentAt` as the API's ISO text) have waited more than N
+ * days at `now`: the Today row's "n waiting more than 3 days" (#2099; D-042's dashboard point, owner decision of
+ * 2026-12-28). The same threshold and boundary as the reminder: one sent exactly N days ago is not counted yet; one
+ * never sent, or with an unreadable time, never is.
+ */
+export function pendingWaitingLongCount(
+  handovers: readonly { sentAt: string | null }[],
+  now: Date,
+  days: number = HANDOVER_REMINDER_DAYS,
+): number {
+  const cutoff = handoverReminderCutoff(now, days).getTime()
+  return handovers.filter((handover) => handover.sentAt !== null && Date.parse(handover.sentAt) < cutoff).length
+}
+
 /** A cash payment still held by its collector. */
 export type HeldPayment = {
   id: string

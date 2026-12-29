@@ -15,6 +15,7 @@ import {
   handoversDueReminder,
   nextHandoverNumber,
   pendingSummary,
+  pendingWaitingLongCount,
   type HandoverCandidate,
   type HeldPayment,
 } from '../cash-handovers'
@@ -230,5 +231,35 @@ describe('handover reminders (#2053)', () => {
   it('takes another threshold', () => {
     const recent = sent('2026-12-27T07:00:00.000Z')
     expect(handoversDueReminder([recent], now, 1)).toEqual([recent])
+  })
+})
+
+describe('pendingWaitingLongCount (#2099)', () => {
+  const now = new Date('2026-12-28T08:00:00.000Z')
+  const row = (sentAt: string | null) => ({ sentAt })
+
+  it('counts the handovers sent more than three days ago, with the reminder boundary', () => {
+    expect(
+      pendingWaitingLongCount(
+        [
+          row('2026-12-25T07:59:59.999Z'),
+          row('2026-12-20T10:00:00.000Z'),
+          row('2026-12-25T08:00:00.000Z'),
+          row('2026-12-27T10:00:00.000Z'),
+          row(null),
+          row('not a time'),
+        ],
+        now,
+      ),
+    ).toBe(2)
+  })
+
+  it('is 0 when none waited that long or none is pending', () => {
+    expect(pendingWaitingLongCount([row('2026-12-25T08:00:00.000Z'), row('2026-12-28T07:00:00.000Z')], now)).toBe(0)
+    expect(pendingWaitingLongCount([], now)).toBe(0)
+  })
+
+  it('takes another threshold', () => {
+    expect(pendingWaitingLongCount([row('2026-12-27T07:00:00.000Z')], now, 1)).toBe(1)
   })
 })
