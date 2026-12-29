@@ -64,8 +64,8 @@ test('TEST-SQ02 guardians see their own child called up or not; the R15 list hol
 
     // Before any send: no status, and the R15 list is the whole group's consenting families.
     const before = await entry(family.guardian.token, 'guardian', match.session)
-    expect(statusOf(before.persons as PersonWithCallUp[], younger)).toBeNull()
-    expect(statusOf(before.persons as PersonWithCallUp[], elder)).toBeNull()
+    expect(statusOf(before.persons, younger)).toBeNull()
+    expect(statusOf(before.persons, elder)).toBeNull()
     const theirsBefore = await entry(family.other.guardian.token, 'guardian', match.session)
     expect(theirsBefore.calledUpChildren?.map((child) => child.personId).sort()).toEqual([younger, elder].sort())
 
@@ -74,21 +74,21 @@ test('TEST-SQ02 guardians see their own child called up or not; the R15 list hol
 
     // After the send: own statuses in the calendar and the session read.
     const ours = await entry(family.guardian.token, 'guardian', match.session)
-    expect(statusOf(ours.persons as PersonWithCallUp[], younger)).toBe(true)
-    expect(statusOf(ours.persons as PersonWithCallUp[], elder)).toBe(false)
+    expect(statusOf(ours.persons, younger)).toBe(true)
+    expect(statusOf(ours.persons, elder)).toBe(false)
     expect(ours.calledUpChildren?.map((child) => child.personId)).toEqual([otherChild])
     const theirs = await entry(family.other.guardian.token, 'guardian', match.session)
-    expect(statusOf(theirs.persons as PersonWithCallUp[], otherChild)).toBe(true)
+    expect(statusOf(theirs.persons, otherChild)).toBe(true)
     // The left-out elder never appears in the other family's list.
     expect(theirs.calledUpChildren?.map((child) => child.personId)).toEqual([younger])
     const item = await readCalendarItem(request, family.other.guardian.token, match.session.id, 'as=guardian')
     expect(item.status, JSON.stringify(item.body)).toBe(200)
     expect(item.body?.calledUpChildren?.map((child) => child.personId)).toEqual([younger])
     const self = await entry(family.elder.token, 'self', match.session)
-    expect(statusOf(self.persons as PersonWithCallUp[], elder)).toBe(false)
+    expect(statusOf(self.persons, elder)).toBe(false)
     // A training carries no status.
     const trainingEntry = await entry(family.guardian.token, 'guardian', training.session)
-    expect(statusOf(trainingEntry.persons as PersonWithCallUp[], younger)).toBeNull()
+    expect(statusOf(trainingEntry.persons, younger)).toBeNull()
 
     // The guardian's session page on a phone: one chip per own child.
     await signInBrowser(page, request, club, family.guardian.userId, family.guardian.email)
