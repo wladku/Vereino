@@ -142,7 +142,7 @@
     "react-big-calendar": "^1.20.0",
     "react-dom": "19.2.8",
     "react-email": "^6.11.8",
-    "react-is": "19.2.8",
+    "react-is": "19.3.1",
     "reflect-metadata": "^0.2.2",
     "remark-gfm": "^4.0.1",
     "resend": "^6.24.0",
