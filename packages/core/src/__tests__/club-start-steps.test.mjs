@@ -13,7 +13,7 @@ import {
 const done = { done: true }
 const open = { done: false }
 
-test('the catalogue holds the ten runbook steps and families invited in order, each owned by a known module', () => {
+test('the catalogue holds the ten runbook steps, the schedule and families invited in order, each owned by a known module', () => {
   assert.deepEqual(
     CLUB_START_STEPS.map((entry) => entry.key),
     [
@@ -21,6 +21,7 @@ test('the catalogue holds the ten runbook steps and families invited in order, e
       'structure',
       'season',
       'groups',
+      'schedule',
       'families',
       'families_invited',
       'fees',
@@ -35,7 +36,7 @@ test('the catalogue holds the ten runbook steps and families invited in order, e
     positions,
     [...positions].sort((a, b) => a - b),
   )
-  assert.equal(new Set(CLUB_START_STEPS.map((entry) => entry.key)).size, 11)
+  assert.equal(new Set(CLUB_START_STEPS.map((entry) => entry.key)).size, 12)
   for (const entry of CLUB_START_STEPS) {
     assert.ok(CLUB_START_MODULES.includes(entry.module), entry.key)
     assert.ok(entry.href.startsWith('/backend/'), entry.key)
@@ -55,6 +56,7 @@ test('every module has its token and its own steps', () => {
   assert.deepEqual(CLUB_START_MODULES.map(clubStartStepsToken), [
     'clubStartSteps.club_core',
     'clubStartSteps.groups',
+    'clubStartSteps.activities',
     'clubStartSteps.people',
     'clubStartSteps.payments',
   ])
@@ -65,6 +67,10 @@ test('every module has its token and its own steps', () => {
   assert.deepEqual(
     stepsOfModule(CLUB_START_STEPS, 'groups').map((entry) => entry.key),
     ['season', 'groups'],
+  )
+  assert.deepEqual(
+    stepsOfModule(CLUB_START_STEPS, 'activities').map((entry) => entry.key),
+    ['schedule'],
   )
 })
 
@@ -175,6 +181,7 @@ test('optional open steps never block completion; open required steps do', () =>
   const all = {
     club_core: { status: 'answered', steps: { settings: done, structure: done, club_page: done } },
     groups: { status: 'answered', steps: { season: done, groups: done } },
+    activities: { status: 'answered', steps: { schedule: done } },
     people: {
       status: 'answered',
       steps: { families: done, families_invited: open, coaches: done, first_coach_sign_in: done },
@@ -182,16 +189,16 @@ test('optional open steps never block completion; open required steps do', () =>
     payments: { status: 'answered', steps: { fees: open, online_payment: open } },
   }
   const folded = foldClubStartAnswers(CLUB_START_STEPS, all)
-  assert.equal(folded.items.length, 11)
-  assert.equal(folded.requiredTotal, 8)
-  assert.equal(folded.requiredDone, 8)
+  assert.equal(folded.items.length, 12)
+  assert.equal(folded.requiredTotal, 9)
+  assert.equal(folded.requiredDone, 9)
   assert.equal(folded.complete, true)
   const withOpen = foldClubStartAnswers(CLUB_START_STEPS, {
     ...all,
     people: { status: 'answered', steps: { families: done, coaches: open, first_coach_sign_in: done } },
   })
   assert.equal(withOpen.items.find((item) => item.key === 'coaches').state, 'open')
-  assert.equal(withOpen.requiredDone, 7)
+  assert.equal(withOpen.requiredDone, 8)
   assert.equal(withOpen.complete, false)
 })
 
@@ -227,6 +234,54 @@ test('families invited sits at 5.5, right after families, and never blocks compl
     ],
   )
   assert.deepEqual(result.dropped, [])
+})
+
+test('the schedule sits at 4.5, after groups and before families invited, and is required (#2096)', () => {
+  const entry = CLUB_START_STEPS.find((item) => item.key === 'schedule')
+  assert.deepEqual(entry, {
+    key: 'schedule',
+    module: 'activities',
+    position: 4.5,
+    required: true,
+    href: '/backend/activities/activities/create',
+    extraHrefs: ['/backend/activities/activities'],
+    labelKey: 'activities.startChecklist.steps.schedule.title',
+    hintKey: 'activities.startChecklist.steps.schedule.hint',
+  })
+  const base = {
+    groups: { status: 'answered', steps: { season: done, groups: done } },
+    people: {
+      status: 'answered',
+      steps: {
+        families: done,
+        families_invited: open,
+        coaches: { applies: false },
+        first_coach_sign_in: { applies: false },
+      },
+    },
+  }
+  const scheduleOpen = foldClubStartAnswers(CLUB_START_STEPS, {
+    ...base,
+    activities: { status: 'answered', steps: { schedule: open } },
+  })
+  assert.deepEqual(
+    scheduleOpen.items.map((item) => [item.key, item.state]),
+    [
+      ['season', 'done'],
+      ['groups', 'done'],
+      ['schedule', 'open'],
+      ['families', 'done'],
+      ['families_invited', 'open'],
+    ],
+  )
+  assert.equal(scheduleOpen.complete, false)
+  // A club without `activities` (no contributor) still gets every other step (#2096 negative criterion).
+  const without = foldClubStartAnswers(CLUB_START_STEPS, base)
+  assert.deepEqual(
+    without.items.map((item) => item.key),
+    ['season', 'groups', 'families', 'families_invited'],
+  )
+  assert.equal(without.complete, true)
 })
 
 test('no outcome at all, or only optional steps: never complete', () => {

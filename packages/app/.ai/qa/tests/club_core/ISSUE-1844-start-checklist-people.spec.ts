@@ -27,7 +27,8 @@ import { csvFile, familiesCsv, getImport, importAction, importRows, previewImpor
 // unit test `club_core/services/__tests__/start-checklist.test.ts` (no hook overrides a DI token in the running app).
 // Since #1936 the optional `families_invited` line (E53, catalogue position 5.5) follows `families`: it stays open after
 // the import and while a child in the group has a guardian without an account, and turns done once the bulk invitation
-// (`POST /api/people/invitations/bulk`) sends that guardian's invitation; it never counts in the 8 required steps.
+// (`POST /api/people/invitations/bulk`) sends that guardian's invitation; it never counts in the required steps (9 since
+// the `schedule` line of #2096).
 test.describe.configure({ timeout: 360_000 })
 
 const ROUTE = '/api/club_core/start-checklist'
@@ -60,6 +61,7 @@ test('TEST-CS04 the families, families invited, coaches and first coach sign-in 
       'structure',
       'season',
       'groups',
+      'schedule',
       'families',
       'families_invited',
       'fees',
@@ -80,7 +82,7 @@ test('TEST-CS04 the families, families invited, coaches and first coach sign-in 
       hintKey: 'people.startChecklist.steps.families_invited.hint',
     })
     expect(first.items.find((line) => line.key === 'coaches')?.href).toBe('/backend/people/persons')
-    expect(first).toMatchObject({ requiredDone: 0, requiredTotal: 8, complete: false })
+    expect(first).toMatchObject({ requiredDone: 0, requiredTotal: 9, complete: false })
 
     const section = await createStructure(request, token, 'sections', { name: 'Akademia' })
     await createSeason(request, token, {
@@ -201,7 +203,7 @@ test('TEST-CS04 the families, families invited, coaches and first coach sign-in 
     // The coach's first sign-in. The structure (no place), settings and club page are still open: 5 of 8.
     await getAuthToken(request, coach.email, password)
     expect(await peopleStates(request, token)).toEqual(['done', 'done', 'done', 'done'])
-    expect(await checklist(request, token)).toMatchObject({ requiredDone: 5, requiredTotal: 8, complete: false })
+    expect(await checklist(request, token)).toMatchObject({ requiredDone: 5, requiredTotal: 9, complete: false })
   } finally {
     await club.cleanup()
   }
