@@ -12,6 +12,10 @@
 # on a stale mirror and on a COPY source outside this directory).
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
 
+# The base image lags behind Alpine's fixes for BusyBox, and its npm is never run here (the job runs plain Node scripts):
+# take the patched packages and drop npm, so a scan reports only what this image uses (docs/ops/security-scans.md).
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 RUN apk add --no-cache postgresql17-client age rclone ca-certificates
 
 WORKDIR /backup

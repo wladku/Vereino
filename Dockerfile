@@ -170,6 +170,11 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
+# The base image lags behind Alpine's fixes for BusyBox, and its npm is never run here (Yarn and Node start everything):
+# take the patched packages and drop npm, so a scan reports only what this image uses (docs/ops/security-scans.md).
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 RUN if [ "$INSTALL_CHROMIUM" = "1" ]; then \
       apk add --no-cache ca-certificates chromium openssl; \
     else \

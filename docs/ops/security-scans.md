@@ -18,7 +18,8 @@ unfixed exploitable finding in a private security advisory, never in a public is
 ## Triage
 
 - Fix times are those of S16.3 (high 7 days, critical exploitable 48 hours).
-- A base-image finding is usually closed by Renovate's Docker digest pull request.
+- A base-image finding is usually closed by Renovate's Docker digest pull request. The app and backup images also
+  upgrade BusyBox from Alpine and remove the npm of the Node image, which they never run.
 - Dismiss an alert only with a written reason. A finding that is gone in the next run closes itself.
 - A red run means the scan did not work (staging down, an image that does not build), not that it found something.
 
