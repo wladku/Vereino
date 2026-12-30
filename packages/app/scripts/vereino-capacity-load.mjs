@@ -12,7 +12,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CAPACITY_DIR, createApi, markdownTable, parseArgs, pickWeighted, sleep, summarize } from './vereino-capacity-lib.mjs'
+import {
+  CAPACITY_DIR,
+  createApi,
+  markdownTable,
+  parseArgs,
+  pickWeighted,
+  sleep,
+  summarize,
+} from './vereino-capacity-lib.mjs'
 
 export const PEAK_DEFAULTS = {
   state: path.join(CAPACITY_DIR, 'state.json'),
