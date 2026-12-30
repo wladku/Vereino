@@ -1,6 +1,6 @@
 # Vereino help
 
-Short guides for the people who run a club. Each one is a task you can finish in one sitting.
+Short guides for the people who run a club, the families and the members who train. Each one is a task you can finish in one sitting.
 
 - [The administrator's first evening](administrator-first-evening.md) — from the invitation e-mail to a club that
   families can join.
@@ -8,6 +8,8 @@ Short guides for the people who run a club. Each one is a task you can finish in
   cancelled session, training outlines and the season plan.
 - [The guardian's first sign-in](guardian-first-sign-in.md) — set a password from the invitation, see your child's
   sessions and report an absence. Send this page to the families.
+- [If you train yourself](training-yourself.md) — for adult members and teenagers with their own account: your
+  sessions, declarations, a guardian's confirmation and absences.
 - [The treasurer's first month](treasurer-first-month.md) — fees and discounts, the month's charges, bank statements
   and cash from the coaches.
 - [The coordinator's launch week](coordinator-launch-week.md) — your section's groups, coaches, sessions and the

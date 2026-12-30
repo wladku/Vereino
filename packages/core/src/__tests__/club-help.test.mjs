@@ -1,4 +1,4 @@
-// The help links (#1877, #2051): the language of a locale, the index, and the guide for the reader's role.
+// The help links (#1877, #2051, #2134): the language of a locale, the index, and the guide for the reader's role.
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { test } from 'node:test'
@@ -32,6 +32,27 @@ test('a reader with several roles gets the first guide of the list', () => {
     clubHelpGuideHref(['treasurer', 'coordinator', 'club_admin'], 'en'),
     `${CLUB_HELP_BASE}/en/administrator-first-evening.md`,
   )
+})
+
+test('a participant without another role gets the guide for training yourself', () => {
+  assert.equal(clubHelpGuideHref(['self', 'participant'], 'en'), `${CLUB_HELP_BASE}/en/training-yourself.md`)
+  assert.equal(
+    clubHelpGuideHref(['participant', 'facility_operator'], 'pl'),
+    `${CLUB_HELP_BASE}/pl/training-yourself.md`,
+  )
+})
+
+test('the five roles keep their guides when the reader also trains', () => {
+  const guides = {
+    club_admin: 'administrator-first-evening.md',
+    coordinator: 'coordinator-launch-week.md',
+    treasurer: 'treasurer-first-month.md',
+    coach: 'coach-at-training.md',
+    guardian: 'guardian-first-sign-in.md',
+  }
+  for (const [role, file] of Object.entries(guides)) {
+    assert.equal(clubHelpGuideHref(['participant', role], 'en'), `${CLUB_HELP_BASE}/en/${file}`)
+  }
 })
 
 test('a reader without a guided role gets none', () => {
