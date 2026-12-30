@@ -37,7 +37,7 @@ Two modules (`groups`, `activities`), seven jobs across phases 2–5, four forwa
 
 - Re-documenting or wrapping the platform: the `scheduler` module's registration and workers beyond one upsert helper, `notifications` (`notifications.ts` + `notificationService`), `dictionaries` (seeded with `em`), the schedule UI family, `authorizeScoped` and the first slice's primitives.
 - The features of E03 — groups, memberships, the activity wizard, the attendance list, the contacts endpoint — stay in the club spec and in `groups`/`activities`; this spec delivers primitives and their tests, and names the story whose PR wires each one.
-- Substitutions, the "needing a coach" list, the units report and coach settlement (held back, A05): nothing is built; `CsvExport` is designed only.
+- Substitutions, the "needing a coach" list, the units report and coach settlement (held back, A05): nothing is built; `CsvExport` is designed only. Built later by `2026-12-13-vereino-coach-substitutions-and-settlement.md` (in this folder; phases 1–3, PRs #1591, #1587, #1588).
 - Live integration with PZPN / "Łączy nas piłka": V-14 is negative (HTML only, a captcha-gated internal API, terms of use that forbid database extraction); REQ-039 becomes a manual CSV/paste import inside `activities`, later.
 - Resource lanes, drag-and-drop or per-group colours in calendars: the installed family has none (`ScheduleItem.color` is never read); a wrapped `react-big-calendar` is out of scope for 1.0.
 - A new club setting for the horizon: DD-10's constant of 16 weeks stays.

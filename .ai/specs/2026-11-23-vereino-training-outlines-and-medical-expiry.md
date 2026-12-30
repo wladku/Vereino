@@ -3,7 +3,7 @@
 **Date**: 2026-11-23
 **Status**: In progress — approved by the product owner on 2026-11-24 ([owner decision on #671](https://github.com/wladku/Vereino/issues/671#issuecomment-7123134361); issue #672, epic E24 #671, decision D-038 in PR #670); open only for the exit-gate checks V-O1 and V-O2, which wait for a certified club (#671; close-out #1769)
 
-> Use om-spec-writing for the process. This spec is design-only: nothing is built in its PR.
+> Use om-spec-writing for the process.
 
 Sources: D-038 (training outlines, the shared library and the medical expiry date; PR #670), D-029 (phone first for every
 role but the administrator), D-034 and the many-clubs spec `2026-11-22-vereino-many-clubs-one-instance.md` (one tenant

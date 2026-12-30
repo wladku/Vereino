@@ -1,0 +1,1 @@
+| 2026-12-30 | Close-out round 5 (#2132, gap analysis round 5 P54): the banner "This spec is design-only: nothing is built in its PR." removed, as P39 did for the season plan spec; its phases are built (status line, E24 stories of #671 closed). Status and folder unchanged. |
