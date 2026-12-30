@@ -1089,7 +1089,7 @@
   "payments.coach.help": "Who in your groups still has fees or kit to pay. Accept cash, send reminders and hand over kit.",
   "payments.coach.loading": "Loading your groups' payments…",
   "payments.coach.errors.load": "Could not load your groups' payments.",
-  "payments.coach.noGroups": "You have no groups with payments to show.",
+  "payments.coach.noGroups": "You have no groups with payments to show. The section coordinator assigns you to groups — ask them if a group is missing.",
   "payments.coach.groups": "Groups",
   "payments.coach.groupChip": "{name} ({count})",
   "payments.coach.filter": "Show",
