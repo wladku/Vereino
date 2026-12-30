@@ -96,8 +96,22 @@ export async function createSecondClub(request: APIRequestContext, first: Club):
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The tenant id of club A when the run fixes one (#2129): `VEREINO_IT_ISOLATION_TENANT_ID`, which the runner
+ * (`scripts/vereino-ephemeral.mjs`) has already checked; undefined when unset, so the platform draws one. Only this
+ * fixture reads it, never the app.
+ */
+export function firstClubTenantId(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const value = (env.VEREINO_IT_ISOLATION_TENANT_ID ?? '').trim()
+  if (value === '') return undefined
+  if (!UUID.test(value)) throw new Error(`VEREINO_IT_ISOLATION_TENANT_ID must be a UUID (got "${value}")`)
+  return value.toLowerCase()
+}
+
 export async function createFirstClub(request: APIRequestContext): Promise<Club> {
-  return createClub(request, 'issue-628-a')
+  return createClub(request, 'issue-628-a', { tenantId: firstClubTenantId() })
 }
 
 function seedApi(request: APIRequestContext, seeded: SeededClub): SeedApi {

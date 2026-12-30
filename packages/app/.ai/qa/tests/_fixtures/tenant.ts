@@ -14,6 +14,9 @@ import {
   deleteUserIfExists,
 } from '@open-mercato/core/helpers/integration/authFixtures'
 import { expectId, readJsonSafe } from '@open-mercato/core/helpers/integration/generalFixtures'
+import { withClient } from '@open-mercato/core/helpers/integration/dbFixtures'
+import { createKmsService } from '@open-mercato/shared/lib/encryption/kms'
+import { isTenantDataEncryptionEnabled } from '@open-mercato/shared/lib/encryption/toggles'
 
 export type IsolatedTenant = {
   tenantId: string
@@ -37,6 +40,27 @@ async function createTenant(request: APIRequestContext, token: string, name: str
   return expectId(body?.id, 'Tenant creation response should include id')
 }
 
+/**
+ * A tenant under an id fixed before the run (#2129): the platform's `POST /api/directory/tenants` always draws its own
+ * id, so the row is written directly, with the data-encryption key the platform gives every new tenant (as
+ * `training library-init` does). A row left soft-deleted by an earlier attempt of the same run (a retry) is revived; its
+ * key is kept.
+ */
+async function createTenantWithId(tenantId: string, name: string): Promise<string> {
+  await withClient((client) =>
+    client.query(
+      `insert into tenants (id, name, is_active, created_at, updated_at) values ($1, $2, true, now(), now())
+       on conflict (id) do update set name = excluded.name, is_active = true, deleted_at = null, updated_at = now()`,
+      [tenantId, name],
+    ),
+  )
+  if (isTenantDataEncryptionEnabled()) {
+    const kms = createKmsService()
+    if (kms.isHealthy() && !(await kms.getTenantDek(tenantId))) await kms.createTenantDek(tenantId)
+  }
+  return tenantId
+}
+
 async function deleteTenantIfExists(request: APIRequestContext, token: string, tenantId: string | null): Promise<void> {
   if (!tenantId) return
   await apiRequest(request, 'DELETE', '/api/directory/tenants', { token, data: { id: tenantId } }).catch(
@@ -45,8 +69,13 @@ async function deleteTenantIfExists(request: APIRequestContext, token: string, t
 }
 
 // Creates a tenant with one organization and one user. Uses the superadmin account that the
-// ephemeral integration runner seeds; the created user's own credentials are returned for the test.
-export async function createIsolatedTenant(request: APIRequestContext, label: string): Promise<IsolatedTenant> {
+// ephemeral integration runner seeds; the created user's own credentials are returned for the test. With `tenantId`
+// the tenant gets that id instead of a random one (#2129).
+export async function createIsolatedTenant(
+  request: APIRequestContext,
+  label: string,
+  options: { tenantId?: string } = {},
+): Promise<IsolatedTenant> {
   const superadminToken = await getAuthToken(request, 'superadmin')
   const suffix = uniqueSuffix()
   // Not built from `suffix`: the e-mail carries it, and the password check refuses a password made of the user's own
@@ -66,7 +95,10 @@ export async function createIsolatedTenant(request: APIRequestContext, label: st
   }
 
   try {
-    tenantId = await createTenant(request, superadminToken, `Vereino IT ${label} ${suffix}`)
+    const name = `Vereino IT ${label} ${suffix}`
+    tenantId = options.tenantId
+      ? await createTenantWithId(options.tenantId, name)
+      : await createTenant(request, superadminToken, name)
     organizationId = await createOrganizationFixture(request, superadminToken, {
       name: `Vereino IT club ${suffix}`,
       tenantId,

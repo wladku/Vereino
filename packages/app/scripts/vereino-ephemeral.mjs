@@ -13,6 +13,13 @@
 // run their tests at once; `start` stays on 5001. `--shard i/n` lets CI split the suite over several jobs, each with
 // its own database and build: it sets VEREINO_SHARD, and the Playwright config runs that shard of a duration-balanced
 // plan (`vereino-shard-plan.mjs`, #1009) instead of Playwright's count-based `--shard`.
+//
+// Ids known before the app starts (#2129), so an overlaid package can prepare configuration that names them (a licence
+// for a tenant, say). Each is optional; unset or empty, the run draws a random id as before:
+//   VEREINO_OPERATOR_TENANT_ID, VEREINO_OPERATOR_ORGANIZATION_ID  the pilot register's operator scope (read by the app)
+//   VEREINO_IT_ISOLATION_TENANT_ID  the tenant of the cross-club isolation guard's first club (ISSUE-628); read only by
+//                                   this runner and the guard's fixture (`.ai/qa/tests/_fixtures/isolation/seed.ts`)
+// A value that is not a UUID, or an isolation tenant equal to the operator tenant, stops the run before PostgreSQL starts.
 import { spawn, spawnSync } from 'node:child_process'
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
@@ -133,6 +140,43 @@ export function wantsVault(env = process.env) {
   return (env.VEREINO_IT_KEY_STORE ?? '').trim() !== 'derived'
 }
 
+/** The variables of the ids a run may fix in advance (#2129); see the header of this file. */
+export const FIXED_ID_VARIABLES = {
+  operatorTenantId: 'VEREINO_OPERATOR_TENANT_ID',
+  operatorOrganizationId: 'VEREINO_OPERATOR_ORGANIZATION_ID',
+  isolationTenantId: 'VEREINO_IT_ISOLATION_TENANT_ID',
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** The UUID in `env[name]` (lower case), null when unset or empty; throws a clear message for anything else. */
+export function fixedIdFrom(env, name) {
+  const value = (env[name] ?? '').trim()
+  if (value === '') return null
+  if (!UUID.test(value)) {
+    throw new Error(`${name} must be a UUID (got "${value}"); leave it unset for a random id`)
+  }
+  return value.toLowerCase()
+}
+
+/**
+ * The operator scope and the isolation guard's first tenant of a run (#2129): the ids from the environment where set,
+ * otherwise random operator ids and no isolation tenant (the guard's fixture then lets the platform choose one).
+ */
+export function fixedIdsFromEnv(env = process.env, { random = randomUUID } = {}) {
+  const operatorTenantId = fixedIdFrom(env, FIXED_ID_VARIABLES.operatorTenantId)
+  const operatorOrganizationId = fixedIdFrom(env, FIXED_ID_VARIABLES.operatorOrganizationId)
+  const isolationTenantId = fixedIdFrom(env, FIXED_ID_VARIABLES.isolationTenantId)
+  if (isolationTenantId !== null && isolationTenantId === operatorTenantId) {
+    throw new Error(
+      `${FIXED_ID_VARIABLES.isolationTenantId} must differ from ${FIXED_ID_VARIABLES.operatorTenantId}: a club cannot live in the operator tenant`,
+    )
+  }
+  return {
+    operator: { tenantId: operatorTenantId ?? random(), organizationId: operatorOrganizationId ?? random() },
+    isolationTenantId,
+  }
+}
+
 // Environment of the ephemeral app: test-only values, never real secrets. With `keyStoreEnv` (the Vault variables of
 // `vereino-ephemeral-vault.mjs`) the app runs in `vault` mode without a derived-key fallback, as production does.
 /**
@@ -162,6 +206,7 @@ export function buildAppEnv({
     raterSecret: randomBytes(32).toString('hex'),
   },
   operator = { tenantId: randomUUID(), organizationId: randomUUID() },
+  isolationTenantId = null,
   vapid = generateVapidPair(),
 }) {
   const baseUrl = `http://127.0.0.1:${String(port)}`
@@ -225,6 +270,8 @@ export function buildAppEnv({
     VEREINO_OPERATOR_TENANT_ID: operator.tenantId,
     VEREINO_OPERATOR_ORGANIZATION_ID: operator.organizationId,
     VEREINO_PILOT_REGISTER_ALLOW_NON_PRODUCTION: '1',
+    // The isolation guard's first tenant (#2129), normalized; only the guard's fixture reads it, never the app.
+    ...(isolationTenantId === null ? {} : { [FIXED_ID_VARIABLES.isolationTenantId]: isolationTenantId }),
     // The lapse rule's switch (#1027) is on for the app, so its guards are exercised; it acts only on a club with a
     // stored lapse stage, which only TEST-PR09 creates (the fixtures' `pilot_register daily` runs it off by default).
     VEREINO_PILOT_LAPSE_RULE: 'on',
@@ -376,6 +423,7 @@ export function waitForSignal(processRef = process) {
 export async function runEphemeral({ argv, deps = {}, log = console.log }) {
   const options = parseArgs(argv)
   const {
+    env: runnerEnv = process.env,
     startDatabaseImpl = startDatabase,
     runYarnImpl = runYarn,
     startAppImpl = startApp,
@@ -390,6 +438,8 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
     image = process.env.VEREINO_IT_POSTGRES_IMAGE,
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vereino-ephemeral-')),
   } = deps
+  // Checked before anything starts, so a mistyped id costs no container or build (#2129).
+  const fixedIds = fixedIdsFromEnv(runnerEnv)
   log(`[ephemeral] starting PostgreSQL (${image ?? DEFAULT_POSTGRES_IMAGE})`)
   const database = await startDatabaseImpl({ image })
   let app = null
@@ -413,6 +463,9 @@ export async function runEphemeral({ argv, deps = {}, log = console.log }) {
       oauthFakePort: relay ? relay.port : null,
       oauthFakeTargetFile: relay ? oauthFakeTargetFile : null,
       keyStoreEnv: keyStore ? keyStore.env : null,
+      baseEnv: runnerEnv,
+      operator: fixedIds.operator,
+      isolationTenantId: fixedIds.isolationTenantId,
     })
     const steps = options.build ? [['initialize'], ['build']] : [['initialize']]
     if (options.mode === 'smoke') steps.push(SMOKE_CLI_COMMAND)
