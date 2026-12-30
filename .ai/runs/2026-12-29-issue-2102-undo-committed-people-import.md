@@ -61,3 +61,10 @@
 - Merged `origin/main` (c4a4e4b7e) in; one conflict in `BACKWARD_COMPATIBILITY.md` (this PR's #2102 entry and main's #2096 entry at the same place), resolved by keeping both. People i18n catalogs auto-merged (valid JSON).
 - `yarn verify`: all 28 steps passed. `yarn guard`: no blocking findings. `yarn test:integration:vereino --filter ISSUE-2102`: 2 passed (3.7m).
 - No open review findings on the PR; no code change beyond the merge.
+
+## Base merge (cezar run 6b930166, 2026-12-30)
+
+- Trigger: PR #2113 DIRTY again after later merges. Worked on a detached HEAD at `origin/feat/issue-2102-undo-committed-people-import`.
+- Merged `origin/main` (33f66f5aa) in; one conflict in `packages/app/src/modules/people/README.md` (the Routes row: this PR's `POST /api/people/imports/{id}/undo` and main's `POST /api/people/persons/duplicates`, #2098), resolved by keeping both. People i18n catalogs, validators and the isolation inventory auto-merged (valid JSON, no duplicate keys).
+- Checks: `yarn typecheck`, `typecheck:qa`, `contracts:check`, `route-isolation:check`, `qa-texts:check`, `format:check` passed; people and groups lib unit tests 665 passed; `yarn guard`: no blocking findings; `yarn test:integration:vereino --filter ISSUE-2102`: 2 passed (3.8m).
+- No code change beyond the merge.
