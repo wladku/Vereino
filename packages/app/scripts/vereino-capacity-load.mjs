@@ -7,22 +7,30 @@
 // NEVER against a real or dev database: only the disposable capacity stack of `docs/ops/capacity.md`.
 //
 // Usage (cwd = packages/app):
-//   node scripts/vereino-capacity-load.mjs peak --state /tmp/vereino-capacity/state.json --rps 100 --duration 300
+//   node scripts/vereino-capacity-load.mjs peak --rps 100 --duration 300
 //   DATABASE_URL=… node scripts/vereino-capacity-load.mjs burst --timeout 1800
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createApi, markdownTable, parseArgs, pickWeighted, sleep, summarize } from './vereino-capacity-lib.mjs'
+import {
+  CAPACITY_DIR,
+  createApi,
+  markdownTable,
+  parseArgs,
+  pickWeighted,
+  sleep,
+  summarize,
+} from './vereino-capacity-lib.mjs'
 
 export const PEAK_DEFAULTS = {
-  state: '/tmp/vereino-capacity/state.json',
+  state: path.join(CAPACITY_DIR, 'state.json'),
   rps: 100,
   duration: 300,
   'max-inflight': 400,
   out: '',
 }
 
-export const BURST_DEFAULTS = { timeout: 1800, interval: 2, out: '/tmp/vereino-capacity/burst.json' }
+export const BURST_DEFAULTS = { timeout: 1800, interval: 2, out: path.join(CAPACITY_DIR, 'burst.json') }
 
 const LOCK_HEADER = 'x-om-ext-optimistic-lock-expected-updated-at'
 

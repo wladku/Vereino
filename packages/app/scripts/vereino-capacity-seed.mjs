@@ -8,14 +8,14 @@
 // with `RATE_LIMIT_ENABLED=false` while seeding (thousands of sign-ins) and the queue workers running (role sync).
 //
 // Usage (cwd = packages/app): node scripts/vereino-capacity-seed.mjs --base-url http://127.0.0.1:5101 \
-//   --clubs 100 --participants 150 --groups 6 --guardians 10 --state /tmp/vereino-capacity/state.json
+//   --clubs 100 --participants 150 --groups 6 --guardians 10   (state: ~/.vereino-capacity/state.json)
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { clubDay, clubSlug, createApi, parseArgs, pool, sleep } from './vereino-capacity-lib.mjs'
+import { CAPACITY_DIR, clubDay, clubSlug, createApi, parseArgs, pool, sleep } from './vereino-capacity-lib.mjs'
 
 export const SEED_DEFAULTS = {
   'base-url': 'http://127.0.0.1:5101',
@@ -26,7 +26,7 @@ export const SEED_DEFAULTS = {
   guardians: 10,
   concurrency: 4,
   'time-zone': 'Europe/Warsaw',
-  state: '/tmp/vereino-capacity/state.json',
+  state: path.join(CAPACITY_DIR, 'state.json'),
   'super-email': '',
   'super-password': '',
   // The command that runs the app's CLI, e.g. `docker exec vereino-capacity-cli yarn` for the Docker stack.
@@ -374,7 +374,7 @@ export async function runSeed({ argv, env = process.env, deps = {} }) {
     now = () => new Date(),
     log = console.log,
     writeFile = (file, text) => {
-      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
       fs.writeFileSync(file, text, { mode: 0o600 })
     },
   } = deps

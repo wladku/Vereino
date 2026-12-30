@@ -1,6 +1,11 @@
 // Shared helpers of the capacity test (many-clubs spec TEST-M09, phase 5; #633): an HTTP client that times every
 // call, a bounded-concurrency pool, percentiles, argument parsing and the calendar dates of a club's time zone. Used by
 // `vereino-capacity-seed.mjs` and `vereino-capacity-load.mjs`; never against a real or dev database.
+import os from 'node:os'
+import path from 'node:path'
+
+/** Where the state file and the reports go by default: the user's home, not a shared `/tmp` (the state holds tokens). */
+export const CAPACITY_DIR = path.join(os.homedir(), '.vereino-capacity')
 
 /** `--key value` and `--flag` arguments over `defaults`; a number default makes the value a number. */
 export function parseArgs(argv, defaults) {

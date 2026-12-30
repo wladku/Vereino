@@ -294,12 +294,12 @@ install_node() {
   major="$(node_major)"
   index="https://nodejs.org/dist/latest-v${major}.x"
   tmp="$(mktemp -d)"
-  curl -fsSL "$index/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
+  curl --proto "=https" -fsSL "$index/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
   tarball="$(grep -oE "node-v[0-9.]+-linux-x64\.tar\.xz" "$tmp/SHASUMS256.txt" | head -n1)"
   [ -n "$tarball" ] || fail "no linux-x64 Node $major release in $index"
   if [ "$(cat "$OPT_DIR/node/.tarball" 2>/dev/null)" != "$tarball" ]; then
     log "installing $tarball"
-    curl -fsSL "$index/$tarball" -o "$tmp/$tarball"
+    curl --proto "=https" -fsSL "$index/$tarball" -o "$tmp/$tarball"
     sum="$(grep " $tarball\$" "$tmp/SHASUMS256.txt" | cut -d' ' -f1)"
     echo "$sum  $tmp/$tarball" | sha256sum --check --quiet
     rm -rf "$OPT_DIR/node"
@@ -358,7 +358,7 @@ install_runner() {
     log "installing the GitHub Actions runner $RUNNER_VERSION"
     local tmp
     tmp="$(mktemp -d)"
-    curl -fsSL -o "$tmp/runner.tar.gz" \
+    curl --proto "=https" -fsSL -o "$tmp/runner.tar.gz" \
       "https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/actions-runner-linux-x64-$RUNNER_VERSION.tar.gz"
     echo "$RUNNER_SHA256  $tmp/runner.tar.gz" | sha256sum --check --quiet
     mkdir -p "$release"

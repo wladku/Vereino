@@ -214,6 +214,7 @@ test('runPeakCli reads and writes real files by default', async (t) => {
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'peak-1000rps.json'), 'utf8')), report)
   assert.equal(console.log.mock.callCount(), 2)
   assert.equal(PEAK_DEFAULTS.rps, 100)
+  assert.equal(PEAK_DEFAULTS.state, path.join(os.homedir(), '.vereino-capacity', 'state.json'))
 })
 
 /** A fake `pg` client: the update answers `rowCount`, each poll answers the next `[due, leased]`. */
@@ -296,6 +297,7 @@ test('runBurstCli connects, runs the burst, writes the result and closes the cli
   assert.equal(result.drainedSec, 0)
   assert.deepEqual(written, [{ file: '/tmp/b.json', text: `${JSON.stringify(result, null, 2)}\n` }])
   assert.equal(BURST_DEFAULTS.interval, 2)
+  assert.equal(BURST_DEFAULTS.out, path.join(os.homedir(), '.vereino-capacity', 'burst.json'))
 })
 
 test('runBurstCli writes the result file by default and closes the client after a failure', async (t) => {
