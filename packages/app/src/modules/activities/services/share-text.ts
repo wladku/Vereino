@@ -2,8 +2,10 @@
 // link an author pastes into the group chat — in the club's language, with the activity, the date, the time, the
 // gathering time when the session has one (DD-43) and, for a cancelled session, the status — for a moved one (REQ-A09,
 // #271) the new place too —, and the public session page `/p/[clubSlug]/s/[occurrenceId]` (or the member
-// calendar when the club publishes no public page). No names, no roster, no token. `communication` resolves it with
+// calendar when the club publishes no public page). No names, no roster, no token. A session with a sent squad gives
+// the squad's size, never names (match call-up spec REQ-SQ08, #2057). `communication` resolves it with
 // `hasRegistration` after it has authorized the author's scope over the session.
+import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { clubOrigin } from '@vereino/core'
 import { renderLocalized } from '@/modules/foundation'
@@ -11,6 +13,7 @@ import type { ClubCoreSettingsService } from '../../club_core/services/settings'
 import { sessionWhen, shareTextKey, shareTextPath } from '../lib/share-text'
 import { findPlaces, type ActivitiesScope } from './directory'
 import { ACTIVITIES_SCHEDULE_DIRECTORY, type ActivitiesScheduleDirectory } from './schedule-directory'
+import { sentSquadSize } from './squads'
 
 export const ACTIVITIES_SHARE_TEXT = 'activities.shareText' as const
 
@@ -52,10 +55,14 @@ export function createShareText(container: AwilixContainer): ActivitiesShareText
         : placeId
           ? ((await findPlaces(container, scope, [placeId])).get(placeId)?.name ?? '')
           : (occurrence.venueName ?? '')
+      const squadSize =
+        occurrence.status === 'cancelled'
+          ? null
+          : await sentSquadSize(container, scope, occurrence, container.resolve<EntityManager>('em').fork())
       const text = await renderLocalized(settings.values.defaultLocale, (t, locale) => {
         const when = sessionWhen(occurrence, locale, settings.values.timezone)
         return t(
-          shareTextKey(occurrence.status, when.gatheringTime !== null, moved),
+          shareTextKey(occurrence.status, when.gatheringTime !== null, moved, squadSize !== null),
           '{activity}, {date} {time} — details: {url}',
           {
             activity: occurrence.activityName ?? '',
@@ -63,6 +70,7 @@ export function createShareText(container: AwilixContainer): ActivitiesShareText
             time: when.startTime,
             gathering: when.gatheringTime ?? '',
             place,
+            squad: squadSize ?? 0,
             url,
           },
         )

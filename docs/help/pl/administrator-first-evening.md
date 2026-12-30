@@ -10,7 +10,8 @@ Potrzebujesz: komputera, numeru konta bankowego i telefonu klubu oraz arkusza kl
 
 1. Otwórz e-mail z zaproszeniem i wybierz **Ustaw hasło**. Link jest ważny 48 godzin; jeśli wygasł, poproś osobę,
    która założyła klub, o nowy.
-2. Ustaw hasło. Otworzy się panel administracyjny z pulpitem.
+2. Ustaw hasło, a potem zaloguj się nim. Strona **Sprawdź pocztę** poprosi o sześciocyfrowy kod z e-maila: wpisz go
+   i wybierz **Zaloguj się**. Otworzy się panel administracyjny z pulpitem.
 3. Widżet **Start klubu** na pulpicie pokazuje poniższe kroki, każdy ze stanem **Do zrobienia** albo **Gotowe**.
    Kliknij krok, żeby otworzyć jego stronę. Wróć na pulpit, żeby zobaczyć, co zostało.
 

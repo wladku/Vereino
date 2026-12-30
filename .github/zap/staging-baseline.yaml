@@ -1,0 +1,39 @@
+# ZAP Automation Framework plan of the weekly passive scan of staging (`.github/workflows/security-scan.yml`,
+# docs/ops/security-scans.md). It only visits pages and reads the responses: there is no active scan job, and the
+# spider neither fills in nor submits a form, so nothing is written to staging. No sign-in: it sees what a visitor sees.
+# Only the operator host and the fictional demo club KS Victoria; pilot clubs are never added here. When staging moves
+# to another host name, change it in `urls` and `includePaths`.
+env:
+  contexts:
+    - name: staging
+      urls:
+        - https://app.staging.vereino.org/login
+        - https://victoria.staging.vereino.org/p/victoria
+      includePaths:
+        - https://app\.staging\.vereino\.org.*
+        - https://victoria\.staging\.vereino\.org.*
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: staging
+      maxDuration: 3
+      maxDepth: 5
+      threadCount: 2
+      processForm: false
+      postForm: false
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /github/workspace/zap-out
+      reportFile: zap.json

@@ -342,6 +342,17 @@
         }
       }
     },
+    "/api/people/persons/duplicates": {
+      "POST": {
+        "probe": "read",
+        "body": {
+          "firstName": "Piotr",
+          "lastName": "Bezkonta",
+          "email": "probe@example.org",
+          "phone": "600100200"
+        }
+      }
+    },
     "/api/people/persons/[id]": {
       "GET": {
         "probe": "foreign-id",

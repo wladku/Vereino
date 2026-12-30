@@ -165,3 +165,20 @@ export function squadVersionMatches(current: Date | null, expected: string | nul
   const parsed = Date.parse(expected)
   return Number.isFinite(parsed) && parsed === current.getTime()
 }
+
+// --- Copy the last squad (match call-up spec phase 3a, REQ-SQ07; #2057) ---
+
+/**
+ * What "Copy the last squad" puts into the picker: the members of the group's last sent squad who are candidates of this
+ * session (participants of its group on its date), sorted as the squad view sorts them, and how many members were left out
+ * because they are not (left the group, or not a participant on this date).
+ */
+export function copyableSquad(
+  members: ReadonlySet<string>,
+  candidateIds: readonly string[],
+): { personIds: string[]; leftOut: number } {
+  const personIds = uniqueIds(candidateIds)
+    .filter((id) => members.has(id))
+    .sort((a, b) => Number(a > b) - Number(a < b))
+  return { personIds, leftOut: members.size - personIds.length }
+}

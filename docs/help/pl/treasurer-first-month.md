@@ -6,8 +6,8 @@ administracyjny pokazuje tylko pulpit i **Finanse**; osoby, grupy i ustawienia k
 ## Zaloguj się
 
 1. Administrator klubu nadaje Ci rolę **Skarbnik** i zakłada Ci konto. Otwórz e-mail z zaproszeniem i wybierz
-   **Ustaw hasło**. Link jest ważny 48 godzin; jeśli wygasł, poproś administratora, żeby wybrał
-   **Wyślij zaproszenie ponownie**.
+   **Otwórz zaproszenie**, potem **Ustaw hasło**. Link jest ważny 7 dni; jeśli wygasł, poproś administratora, żeby
+   wybrał **Wyślij zaproszenie ponownie**.
 2. Twoja rola loguje się z drugim składnikiem: po haśle strona **Sprawdź pocztę** prosi o sześciocyfrowy kod z e-maila
    (ważny 10 minut). Wpisz go i wybierz **Zaloguj się**; **Wyślij nowy kod**, jeśli nie dotarł.
 

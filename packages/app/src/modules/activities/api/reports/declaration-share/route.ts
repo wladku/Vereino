@@ -1,6 +1,7 @@
 // `GET /api/activities/reports/declaration-share` (product brief Goals — the primary metric; D21; E27-S01, #818): per
 // section, the share of attendance declarations made in Vereino in a period — confirm-type events, training absences
-// and the headline — as counts and percentages, never names. The gate is `activities.reports.view` with the record
+// and the headline — as counts and percentages, never names of persons; under each section the same counts per group
+// (#2097). The gate is `activities.reports.view` with the record
 // scope (`services/declaration-share.ts`): the club administrator every section, a coordinator their sections.
 import { z } from 'zod'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
@@ -68,7 +69,7 @@ export const openApi: OpenApiRouteDoc = {
     GET: {
       summary: 'The share of attendance declarations made in Vereino, per section, for a period',
       description:
-        'Leading indicators (E27-S03) per section in `indicators`: accounts of guardians, attendance lists closed within 24 h, `fee`/`order` charges paid on time (null without `payments`) and sessions without a coach covered before the start. Declaration share: counts the `done` sessions whose date (in the club’s time zone) is in `from`…`to` — both or neither; without them the last 28 days up to today; at most 366 days. `confirm` kinds: participants who answered themselves (`source` `app` or `link`, `declaration_status` `final`, `declared_at` before the start) over all participants. `absence_only` kinds: actual absences reported as absence that way over all actual absences. `headline` adds both. Staff entries never count; the kind of each session is the club’s current `declaration_kinds` for its activity type; cancelled and not yet `done` sessions are left out. A section without a `done` session has `sessions` 0. With `activities.reports.view` the club administrator reads every live section and a coordinator their sections; anyone else 403. Counts only, no names. Errors: 400 `report_period_invalid`, 403 `scope_denied`, `scope_unlinked`.',
+        'Leading indicators (E27-S03) per section in `indicators`: accounts of guardians, attendance lists closed within 24 h, `fee`/`order` charges paid on time (null without `payments`) and sessions without a coach covered before the start. Declaration share: counts the `done` sessions whose date (in the club’s time zone) is in `from`…`to` — both or neither; without them the last 28 days up to today; at most 366 days. `confirm` kinds: participants who answered themselves (`source` `app` or `link`, `declaration_status` `final`, `declared_at` before the start) over all participants. `absence_only` kinds: actual absences reported as absence that way over all actual absences. `headline` adds both. Staff entries never count; the kind of each session is the club’s current `declaration_kinds` for its activity type; cancelled and not yet `done` sessions are left out. A section without a `done` session has `sessions` 0. `groups` under each section: the same counts for every group that had a `done` session of the period, by name (a removed group has an empty `groupName`); the groups of a section add up to its row. With `activities.reports.view` the club administrator reads every live section and a coordinator their sections; anyone else 403. Counts only, no names. Errors: 400 `report_period_invalid`, 403 `scope_denied`, `scope_unlinked`.',
       query: declarationShareQuerySchema,
       responses: [
         {
@@ -87,6 +88,18 @@ export const openApi: OpenApiRouteDoc = {
                 confirm: countsSchema,
                 absence: countsSchema,
                 headline: countsSchema,
+                groups: z
+                  .array(
+                    z.object({
+                      groupId: z.uuid(),
+                      groupName: z.string().describe('Empty for a group removed since'),
+                      sessions: z.number().int(),
+                      confirm: countsSchema,
+                      absence: countsSchema,
+                      headline: countsSchema,
+                    }),
+                  )
+                  .describe('Per group with a `done` session of the period (#2097), by name; counts only'),
                 indicators: z
                   .object({
                     accounts: indicatorSchema.describe(

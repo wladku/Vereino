@@ -6,7 +6,8 @@
 // and a live guardian no "Add a guardian", with the reason shown) from a chosen start date, edits the relation, payer
 // flag, start and end day (people life-cycle spec REQ-L12, #304) and the consents, and ends a guardianship (never
 // deletes it). The event photos spec (#871, BR-I05): staff never give the image consent — the editor and the add form
-// leave it out — but record a guardian's withdrawal with a note and read its history (`ImageConsentStaff`).
+// leave it out — but record a guardian's withdrawal with a note and read its history (`ImageConsentStaff`). The
+// in-place create of a person warns, never blocks, when the club may already have that person (#2098).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -53,6 +54,7 @@ import {
 import { createCrud } from '@open-mercato/ui/backend/utils/crud'
 import { imageGrantNotCounting } from '../lib/image-consent'
 import { splitPersonName } from '../lib/person-name'
+import { DuplicateWarning } from './DuplicateWarning'
 import { ImageConsentStaff } from './ImageConsentStaff'
 
 /** The consents staff set in the editor: never `image`, which only a guardian gives (BR-I05, #871). */
@@ -532,6 +534,7 @@ function AddGuardianship({
               close: t('people.picker.dialog.close'),
               required: t('people.picker.dialog.required'),
             }}
+            notice={(values) => <DuplicateWarning values={values} testId="people-guardianship-person-duplicates" />}
             onCreate={createPerson}
             onCreated={selectCreated}
             describeError={(error) => ({ message: errorMessage(error, t('people.picker.person.createFailed')) })}

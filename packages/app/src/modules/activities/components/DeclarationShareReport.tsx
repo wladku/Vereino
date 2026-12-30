@@ -2,8 +2,9 @@
 // `/backend/activities/reports/declaration-share` — "Declarations in Vereino" (product brief Goals — the primary
 // metric; D21; E27-S01, #818): per section of the caller's reach, the share of confirm-type answers and of training
 // absences declared in Vereino, and the headline, from `GET /api/activities/reports/declaration-share`. The period is
-// the last 28 days (default), a month or a range of up to 12 months. Counts and percentages only, no names; a section
-// without a completed session reads "No completed sessions", never 0 %.
+// the last 28 days (default), a month or a range of up to 12 months. Counts and percentages only, no names of persons; a
+// section without a completed session reads "No completed sessions", never 0 %. A second table splits each section by
+// the groups that had a completed session (#2097, the second half of the brief's A01 test).
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
@@ -31,15 +32,25 @@ export type PilotIndicators = {
   coverBeforeStart: Indicator
 }
 
-export type DeclarationShareRow = {
-  sectionId: string
-  sectionName: string
+/** The counts of a section row or of one of its groups. */
+export type DeclarationShareTotals = {
   sessions: number
   confirm: Counts
   absence: Counts
   headline: Counts
+}
+
+/** One group under a section (#2097); `groupName` is empty for a group removed since. */
+export type DeclarationShareGroupRow = DeclarationShareTotals & { groupId: string; groupName: string }
+
+export type DeclarationShareRow = DeclarationShareTotals & {
+  sectionId: string
+  sectionName: string
+  groups?: DeclarationShareGroupRow[]
   indicators?: PilotIndicators | null
 }
+
+type GroupTableRow = DeclarationShareGroupRow & { sectionId: string; sectionName: string }
 
 export type DeclarationShareData = {
   from: string
@@ -69,7 +80,7 @@ export type DeclarationShareKind = 'confirm' | 'absence' | 'headline'
  * The text of one share of a section row, the same on the panel table and the coordinator's phone page (E27-S02, #819):
  * a section without a completed session reads "No completed sessions", never 0 %.
  */
-export function declarationShareText(t: Translate, kind: DeclarationShareKind, row: DeclarationShareRow): string {
+export function declarationShareText(t: Translate, kind: DeclarationShareKind, row: DeclarationShareTotals): string {
   const prefix = 'activities.reports.declarationShare'
   if (kind === 'confirm') {
     if (row.sessions === 0) return t(`${prefix}.noSessions`)
@@ -100,6 +111,43 @@ function buildColumns(t: Translate): TableColumns<DeclarationShareRow> {
       accessorKey: 'sectionName',
       header: t(`${prefix}.columns.section`),
       cell: ({ row }) => <span className="font-medium">{row.original.sectionName}</span>,
+    },
+    { id: 'confirm', meta: { truncate: false }, header: t(`${prefix}.columns.confirm`), cell: cell('confirm') },
+    { id: 'absence', meta: { truncate: false }, header: t(`${prefix}.columns.absence`), cell: cell('absence') },
+    { id: 'headline', meta: { truncate: false }, header: t(`${prefix}.columns.headline`), cell: cell('headline') },
+  ]
+}
+
+/** The group rows of every section, in section order, each section's groups by name as the API sends them. */
+export function groupTableRows(items: readonly DeclarationShareRow[]): GroupTableRow[] {
+  return items.flatMap((item) =>
+    (item.groups ?? []).map((group) => ({ ...group, sectionId: item.sectionId, sectionName: item.sectionName })),
+  )
+}
+
+function buildGroupColumns(t: Translate): TableColumns<GroupTableRow> {
+  const prefix = 'activities.reports.declarationShare'
+  const cell = (kind: DeclarationShareKind): TableColumns<GroupTableRow>[number]['cell'] =>
+    function GroupShareCell({ row }) {
+      return (
+        <span
+          className="tabular-nums"
+          data-testid={`declaration-share-group-${kind}-${row.original.sectionId}-${row.original.groupId}`}
+        >
+          {declarationShareText(t, kind, row.original)}
+        </span>
+      )
+    }
+  return [
+    {
+      accessorKey: 'sectionName',
+      header: t(`${prefix}.columns.section`),
+      cell: ({ row }) => <span className="text-muted-foreground">{row.original.sectionName}</span>,
+    },
+    {
+      accessorKey: 'groupName',
+      header: t(`${prefix}.columns.group`),
+      cell: ({ row }) => <span className="font-medium">{row.original.groupName || t(`${prefix}.groupRemoved`)}</span>,
     },
     { id: 'confirm', meta: { truncate: false }, header: t(`${prefix}.columns.confirm`), cell: cell('confirm') },
     { id: 'absence', meta: { truncate: false }, header: t(`${prefix}.columns.absence`), cell: cell('absence') },
@@ -171,6 +219,8 @@ export function DeclarationShareReport() {
     enabled: !periodInvalid,
   })
   const columns = React.useMemo(() => buildColumns(t), [t])
+  const groupColumns = React.useMemo(() => buildGroupColumns(t), [t])
+  const groupRows = React.useMemo(() => groupTableRows(data?.items ?? []), [data])
   const withPayments = showsPaidOnTime(data)
   const indicatorColumns = React.useMemo(() => buildIndicatorColumns(t, withPayments), [t, withPayments])
 
@@ -276,6 +326,22 @@ export function DeclarationShareReport() {
         }
         disableRowClick
       />
+      {!periodInvalid && data && data.items.length > 0 ? (
+        <div className="flex flex-col gap-2" data-testid="declaration-share-groups">
+          <p className="text-muted-foreground text-sm">{t('activities.reports.declarationShare.groups.description')}</p>
+          <DataTable<GroupTableRow>
+            title={t('activities.reports.declarationShare.groups.title')}
+            columns={groupColumns}
+            data={groupRows}
+            emptyState={
+              <p data-testid="declaration-share-groups-empty">
+                {t('activities.reports.declarationShare.groups.empty')}
+              </p>
+            }
+            disableRowClick
+          />
+        </div>
+      ) : null}
       {!periodInvalid && data && data.items.length > 0 ? (
         <div className="flex flex-col gap-2" data-testid="pilot-indicators">
           <p className="text-muted-foreground text-sm">{t('activities.reports.pilotIndicators.description')}</p>

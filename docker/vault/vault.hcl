@@ -17,4 +17,9 @@ listener "tcp" {
   tls_disable = true
 }
 
+# Vault 2 wants a token for `vault operator generate-root`, but no root token exists between tasks (docs/ops/key-store.md,
+# *Root token for a task*): without this line nobody could administer Vault again. Two unseal shares are still needed.
+# Rekeying stays behind a token.
+enable_unauthenticated_access = ["generate-root"]
+
 # api_addr and cluster_addr come from VAULT_API_ADDR and VAULT_CLUSTER_ADDR (docker/vault/Dockerfile).

@@ -5,9 +5,8 @@ check off at the pitch.
 
 ## Before the first training: sign in
 
-1. The club sends you an invitation e-mail. Choose **Set your password** and set it. The link is valid for 48 hours;
-   if it has expired, ask the club administrator to choose **Send the invitation again** (the new link is valid for
-   7 days).
+1. The club sends you an invitation e-mail. Choose **Open the invitation**, then **Set your password**. The link is valid
+   for 7 days; if it has expired, ask the club administrator to choose **Send the invitation again**.
 2. Sign in at your club's address on your phone. Add the page to the home screen if your phone offers it: Vereino then
    opens like an app.
 3. If you are also a parent in the club, the menu has a switch **as coach** / **as member / guardian**. Choose

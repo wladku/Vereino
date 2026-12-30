@@ -15,7 +15,7 @@ A coach of KS Victoria cannot say who plays on Saturday. Vereino treats the whol
 - **Seams:** `activities` registers `lifts.calledUp` (the lifts circle of a match narrows to the squad), the calendar's `calledUpChildren` reads the squad, and in phase 2 a call-up notice `activities.called_up` is registered for the push category `attendance` through `registerPushAllowListEntry` from `activities/di.ts`. One small change lands in `lifts` itself: families who already hold a lift or a request on the session stay in its circle (DD-SQ10), otherwise narrowing would lock them out of a lift they agreed.
 - **Owned by `activities`** (two tables next to the sessions and attendance they describe, no new module).
 - **Ask First (approved 2026-12-22, PR #1886):** one migration with two tables (Q-SQ01), two routes and one command (Q-SQ02), two notification types with their push entries (Q-SQ03). Isolation probes ship with the routes.
-- **Phases:** 1 — pick the squad, see it, lifts and the calendar narrow; 2 — the call-up notice (in-app and push, no e-mail; Q-SQ03); 3 — later, not specified (reserves, copy last squad, the squad in the chat share text).
+- **Phases:** 1 — pick the squad, see it, lifts and the calendar narrow; 2 — the call-up notice (in-app and push, no e-mail; Q-SQ03); 3a — "Copy the last call-up" and the squad count in the chat share text (Q-SQ13, approved 2026-12-27 on #2057; no migration); 3 — later, not specified (reserves, guest players, flagged lifts, a merge window).
 
 ## Problem Statement
 
@@ -42,6 +42,8 @@ A coach of KS Victoria cannot say who plays on Saturday. Vereino treats the whol
 - **REQ-SQ04** — The lifts circle, the transport view and "without transport" counts of a session with a squad use the squad instead of the group (`lifts.calledUp`), and a family that already holds a lift or a request on the session keeps reaching it.
 - **REQ-SQ05** — Guardians of a called-up child, and the player with an account, get one call-up notice when the squad is sent or the child is added; when a child is removed after sending the same people get one "no longer called up" notice. In-app, and push in the `attendance` category; no e-mail (activities notices are in-app only today; Q-SQ03).
 - **REQ-SQ06** — Squads are club data: club-scoped, exported and deleted with the club, included in a person's data export, and never readable from another club.
+- **REQ-SQ07** (phase 3a) — The picker offers "Copy the last call-up": it replaces the ticks with the group's last sent squad before this session, leaves out every player who is not a candidate of this session (left the group, not a participant on its date) and tells the coach how many it left out. It sends nothing; the coach sends as before.
+- **REQ-SQ08** (phase 3a) — The group-chat share text of a session with a sent squad gives the squad's size (its members still in the group on the date), never names; a cancelled session's text, a session without a squad and the public session page stay as they are.
 
 ## Non-goals
 
@@ -51,7 +53,8 @@ A coach of KS Victoria cannot say who plays on Saturday. Vereino treats the whol
 - Squads for trainings, camps, competitions and "other" sessions (Q-SQ05).
 - Changing the declaration rules: a called-up child still declares per the club's declaration kind; a child not called up is not blocked from declaring (Q-SQ06).
 - Cancelling or flagging lifts of a child later left out: they stay as they are and stay reachable (DD-SQ10, Q-SQ08).
-- Putting the squad into the group-chat share text or the public session page.
+- Names of the squad in the group-chat share text, or anything of the squad on the public session page (the share text gives only the count, REQ-SQ08).
+- Copying a squad across groups, or from a session other than the group's last one with a sent squad.
 
 ## Proposed Solution
 
@@ -145,6 +148,12 @@ lifts circle / transport view ─ lifts.sessionParticipants ─ lifts.calledUp (
 
 ## User Journeys
 
+### Journey J-SQ05 — The coach copies last week's squad (phase 3a)
+
+1. On next Saturday's match the picker offers "Copy the last call-up (Sat, 10 Jan)", the group's last match before it with a sent squad.
+2. Tomasz taps it: the 15 of last week are ticked, one who left the group is not, and the block says "Copied 14 from the call-up of Sat, 10 Jan. Nothing is sent until you send it." and "Left out 1: no longer in this group on this date."
+3. He changes two ticks and taps "Send call-up"; from here J-SQ01 applies. The share text he posts in the chat says "called up: 14".
+
 ### Journey J-SQ01 — The coach sends the squad
 
 1. Coach Tomasz opens Saturday's match "Orlik U11 vs. Iskra" from Today; the coach block shows "Squad · not sent yet" with the group's 22 participants, each with their declaration and medical chip.
@@ -175,6 +184,7 @@ Reference: `.ai/guides/backend-ui.md` (frontend/member pages part) and the exist
 | Surface / route | Purpose and primary actions | Data source / mutations | Closest installed reference | Canonical shell / components | Required states | Requirement IDs |
 |---|---|---|---|---|---|---|
 | `/club/occurrences/[id]` coach block "Squad" | pick and send the squad | `GET …/attendance`, `GET/PUT …/squad`, medical statuses | `MatchSquad.tsx`, attendance page checklist | `Checkbox`, `Button`, `Alert`, `MedicalStatusTag`, `ErrorSummary` | loading, empty roster, error, conflict (409), closed (read-only), success | REQ-SQ01 |
+| `/club/occurrences/[id]` coach block "Squad" (phase 3a) | "Copy the last call-up" | `lastSquad` of `GET …/squad` | the "Select all who said yes" button | `Button`, a `role="status"` note | none to copy (hidden), copied, copied with players left out, closed (hidden) | REQ-SQ07 |
 | `/club/occurrences/[id]` member part | own child's status; other called-up children (R15) | `GET /api/activities/calendar/{id}` | `ClubSessionPage.tsx` called-up list | `StatusBadge` (status variant, not `brand`) | no squad (hidden), called up, not called up | REQ-SQ02, REQ-SQ03 |
 | `/club/calendar` entries | a small "Called up"/"Not called up" chip per own child on squad sessions | calendar list | calendar entry person rows | `StatusBadge` | as above | REQ-SQ02 |
 
@@ -243,7 +253,7 @@ Reference: `.ai/guides/backend-ui.md` (frontend/member pages part) and the exist
 
 | Method / command | Path / ID | Auth and feature gate | Input | Success response / event | Errors and concurrency | Requirement IDs |
 |---|---|---|---|---|---|---|
-| `GET` | `/api/activities/occurrences/{id}/squad` | auth + `activities.coach` (as `…/attendance`), session in record scope | — | `{ squad: null \| { personIds, sentAt, sentBy: { name }, updatedAt }, allowed: boolean, closed: boolean }` | 404 unknown/other club; 403 `scope_denied` out of scope in the club | REQ-SQ01 |
+| `GET` | `/api/activities/occurrences/{id}/squad` | auth + `activities.coach` (as `…/attendance`), session in record scope | — | `{ squad: null \| { personIds, sentAt, sentBy: { name }, updatedAt }, allowed: boolean, closed: boolean, lastSquad: null \| { occurrenceId, startAt, personIds, leftOut } }` (`lastSquad`, phase 3a, additive: the group's latest session starting before this one with a live sent squad, any status; its members who are candidates of this session and the number who are not; null for a session that takes no squad, is closed or has none to copy; the PUT answers the same shape) | 404 unknown/other club; 403 `scope_denied` out of scope in the club | REQ-SQ01 |
 | `PUT` | `/api/activities/occurrences/{id}/squad` | same | `{ personIds: uuid[1..60], updatedAt: string \| null }` | 200 + the GET shape; event `activities.squad.sent` | 404; 403 `scope_denied`; 409 `squad_conflict` (with current; also a concurrent first send), 409 `squad_closed`; 422 `squad_not_allowed`, `squad_empty`, `squad_too_large`, `squad_person_not_candidate` (`field: personIds`, `personIds` listed) | REQ-SQ01 |
 | command | `activities.squads.set` | via the route | as PUT + scope | squad row + members | not undoable (DD-SQ09); `buildLog` with ids only | REQ-SQ01 |
 | `GET` (changed) | `/api/activities/calendar`, `/api/activities/calendar/{id}` | unchanged | unchanged | `persons[].calledUp?: boolean \| null` added; `calledUpChildren` from the squad | unchanged | REQ-SQ02, REQ-SQ03 |
@@ -276,6 +286,8 @@ No job. The first send notifies every member; later sends notify only `added` an
 | TEST-SQ03 | integration (API) | lifts on, consenting guardians of called-up and left-out children; one left-out child with an agreed lift made before the squad | read the lifts circle / transport view of the match and of a training; the left-out child's guardian opens and cancels the agreed lift | match circle = squad families + staff + the family with the agreed lift; that guardian reaches and cancels the lift (no 404); training unchanged | REQ-SQ04 |
 | TEST-SQ04 | security | two clubs (`ISSUE-628` inventory) | GET/PUT club B session from club A; PUT with a club B `personId`; guardian/no-feature user PUT | 404; 422 with no data; 403 per feature, no data | REQ-SQ06 |
 | TEST-SQ05 | integration | club with a squad | `club_core export-club`/`delete-club`; the person data export of a called-up child | tables exported/deleted; the export lists the call-up | REQ-SQ06 |
+| TEST-SQ07 | integration (UI + API, phase 3a) | team group of 3, four Saturday matches, squads on the 1st, 2nd and 4th; a training | read the 3rd's squad; a player of the 2nd's squad leaves; the coach copies on a phone, then sends | the 1st has nothing to copy; the 3rd offers the 2nd's squad (not the later 4th's); after the leave the copy ticks the rest and says one was left out; nothing is stored until the coach sends; a training offers nothing | REQ-SQ07 |
+| TEST-SQ08 | integration (API, phase 3a) | a match and a training of the group | share text before and after sending a squad of 2, after one member leaves, of the training and of the cancelled match | the plain text without a squad; "called up: 2", then 1; no child's name in any text; the training and the cancelled match carry no count | REQ-SQ08 |
 | TEST-SQ06 | integration (phase 2) | as TEST-SQ01 + push subscription in the test mode | send, then update adding one and removing one | one call-up per member on first send; on update one for the added and one withdrawal; push category `attendance`; nothing for unchanged children | REQ-SQ05 |
 
 The older test `packages/app/.ai/qa/tests/activities/TEST-O04-match-squad-medical.spec.ts` asserts `club-session-squad` and the "declaration not no" rule; phase 1 updates and runs it (AGENTS.md testid rule).
@@ -308,9 +320,21 @@ Pure logic in `activities/lib/squads.ts` (candidate check, change window, added/
 - **Validation:** `yarn verify`, `yarn test:integration:vereino --filter TEST-SQ06`
 - **Exit gate:** TEST-SQ06 green; a push received on a test device in both languages.
 
+### Phase 3a — Copy the last call-up; the squad count in the share text
+
+- **Depends on:** phases 1 and 2; Q-SQ13 approved (owner, 2026-12-27, #2057).
+- **Outcome:** a coach who plays the same squad every week ticks it in one tap; the chat post says how many are called up.
+- **Why this order / value delivered:** the spring round is the first real use, and re-picking the squad every week is the coach's repetitive step.
+- **Deliverables:** `lastSquad` on the squad read (`lastSquadSessionOfGroup` in `data/queries.ts`, `copyableSquad` in `lib/squads.ts`); the copy button and note in `MatchSquad.tsx`; the squad size in `activities.shareText` (`shareTextKey` variants `…Squad`); i18n en/pl. No migration, no new route, event or notice.
+- **Independent slices / estimated commits:** 1 commit.
+- **Requirements closed:** REQ-SQ07, REQ-SQ08
+- **Tests:** TEST-SQ07, TEST-SQ08
+- **Validation:** `yarn verify`, `yarn test:integration:vereino --filter TEST-SQ07`, `--filter TEST-SQ08`, `--filter TEST-SQ01`, `--filter TEST-M08`
+- **Exit gate:** tests green; the copy checked at 375 px in both languages.
+
 ### Phase 3 — Later (not specified here)
 
-Reserves, "copy the last squad", the squad size in the chat share text, guest players from another group, flagging lifts of children left out, a merge window for rapid successive sends. Each needs a spec revision and an owner decision; no requirement above waits for it.
+Reserves, guest players from another group, flagging lifts of children left out, a merge window for rapid successive sends. Each needs a spec revision and an owner decision; no requirement above waits for it.
 
 ## Requirement Traceability
 
@@ -322,6 +346,8 @@ Reserves, "copy the last squad", the squad size in the chat share text, guest pl
 | REQ-SQ04 | J-SQ03 | `lifts.calledUp`, DD-SQ10 | 1 | TEST-SQ03 | AC-SQ04 |
 | REQ-SQ05 | J-SQ04 | `activities.squad.sent`, notification types, push entries | 2 | TEST-SQ06 | AC-SQ05 |
 | REQ-SQ06 | — | club tables, person data export, isolation inventory | 1 | TEST-SQ04, TEST-SQ05 | AC-SQ06 |
+| REQ-SQ07 | J-SQ05, coach block | `lastSquad` on `GET/PUT …/squad` | 3a | TEST-SQ07 | AC-SQ07 |
+| REQ-SQ08 | J-SQ05, share text | `activities.shareText` | 3a | TEST-SQ08 | AC-SQ08 |
 
 ## Rollout, Migration, and Rollback
 
@@ -348,6 +374,8 @@ Reserves, "copy the last squad", the squad size in the chat share text, guest pl
 - [x] **AC-SQ04** — The lifts circle and transport view of a match with a squad contain only the squad's families, the staff and families already holding a lift or request there; such a family still opens and cancels its lift; trainings unchanged. — evidence: #1927, PR #1933; `lifts/TEST-SQ03-lifts-narrow-to-squad`.
 - [x] **AC-SQ05** — Each called-up child's guardians get exactly one call-up notice per send that adds the child, and one withdrawal per removal; push in category `attendance`. — evidence: #1928, PR #1943; `activities/TEST-SQ06-call-up-notices` (in the app and by push in the test mode; the phase 2 exit gate's push received on a real test device in both languages is the owner's device check and is not claimed here).
 - [x] **AC-SQ06** — A club B session id answers 404 to club A on both routes and a club B person id 422 with no data; squads are exported and deleted with the club and appear in the person's data export. — evidence: #1927, PR #1933; `activities/TEST-SQ04-squad-refusals`, the `ISSUE-628` isolation inventory (`/api/activities/occurrences/[id]/squad`), `activities/TEST-SQ05-squads-export-and-deletion`.
+- [x] **AC-SQ07** — "Copy the last call-up" ticks the group's last sent squad before the session, leaves out and counts players no longer in the group, and stores nothing until the coach sends. — evidence: #2057; `activities/TEST-SQ07-copy-last-squad` (375 px).
+- [x] **AC-SQ08** — The share text of a session with a sent squad gives its size and no names; without a squad, on a training and on a cancelled session it is unchanged. — evidence: #2057; `activities/TEST-SQ08-share-text-squad-count`.
 - [x] Every listed surface uses the shared components and tokens with loading, empty, error, conflict, keyboard, a11y, 375 px, light and dark states. — evidence: axe at 375 px in light and dark in `activities/TEST-SQ01-coach-sends-squad` and `TEST-SQ02-guardians-see-call-up`.
 - [x] Every affected API and UI path has self-contained integration coverage and `yarn verify` passes. — evidence: `activities/TEST-SQ01`, `SQ02`, `SQ04`, `SQ05`, `SQ06`, `lifts/TEST-SQ03`, `ISSUE-628`; `yarn verify` green on PRs #1933 and #1943.
 
@@ -381,6 +409,7 @@ Verdict: `Ready for implementation — every Ask First item approved and every o
 | Q-SQ10 | Can the coach withdraw a sent squad (back to "whole group")? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): no in phase 1; the coach ticks everyone instead |
 | Q-SQ11 | A short note to the squad (meeting point, kit)? | Władek Kuć | no | **Resolved 2026-12-22** (owner decision on PR #1886): no; the session's gathering time, place and the thread already carry it, and free text would need the audit and push rules |
 | Q-SQ12 | Departure and data export: keep squad rows on a person's departure (no deletion in the undoable hand-over, DD-SQ11) and list the person's call-ups in their data export? | Władek Kuć | phase 1 | **Resolved 2026-12-22** (owner decision on PR #1886): yes |
+| Q-SQ13 | ⚠ **Ask First (spec revision):** phase 3a — "copy the last squad of this group" (no migration) and the squad count in the session's share text? | Władek Kuć | no | **Approved 2026-12-27** (owner decision recorded on #2057): these two only, with the spec revision; the other phase 3 items stay later |
 | L-SQ01 | ⚠ Lawyer (light, batched): R15 covers showing called-up names to consenting families; "not called up" shown only to the own family needs no consent? | lawyer via Władek Kuć | no | open — stays on the batched lawyer list (owner, 2026-12-22, PR #1886); gates nothing in code |
 
 ## Changelog

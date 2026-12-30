@@ -682,6 +682,19 @@ export const squadReadSchema = z.object({
     .describe('null while no squad was sent: the whole group is called up'),
   allowed: z.boolean().describe('The session is a match, a sparring or a tournament'),
   closed: z.boolean().describe('The session started or is not planned: the squad can no longer change'),
+  lastSquad: z
+    .object({
+      occurrenceId: z.uuid().describe('The earlier session of the same group the squad was sent for'),
+      startAt: z.string().describe('That session\u2019s start'),
+      personIds: z
+        .array(z.uuid())
+        .describe('Its members who are participants of this session\u2019s group on its date'),
+      leftOut: z.number().int().describe('Its members who are not (left the group): the copy leaves them out'),
+    })
+    .nullable()
+    .describe(
+      'The group\u2019s last sent squad before this session, to copy into the picker (#2057); null when there is none or the squad can no longer change',
+    ),
 })
 
 /** `GET`, `PUT /api/activities/occurrences/{id}/attendance` (#33): the coach's attendance list. */

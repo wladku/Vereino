@@ -2,8 +2,9 @@
 // `execute` calls `authorizeScoped` inside the write transaction (DD-F14, DD-F18). The club administrator
 // (`club_admin`) resets another person of the club after verifying them; the operator runs it from the shell with a
 // system actor (`system_job`, `foundation second-factor reset`). It removes the person's identity links and ends all
-// their sessions; the person then signs in with the password and the e-mail code and may connect Google again. Not
-// undoable (the person reconnects Google). The audit entry keeps ids, the counts and the verification note.
+// their sessions and clears their wrong-code times, which lifts a sign-in pause of DD-2F05 (owner decision 2026-12-28,
+// #2100); the person then signs in with the password and the e-mail code and may connect Google again. Not undoable
+// (the person reconnects Google). The audit entry keeps ids, the counts, whether a pause was lifted and the note.
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
 import { Session, User } from '@open-mercato/core/modules/auth/data/entities'
@@ -17,6 +18,7 @@ import { IdentityLink } from '../data/entities'
 import { emitFoundationEvent } from '../events'
 import { SECOND_FACTOR_METHOD } from '../lib/second-factor'
 import { authorizeScoped } from '../services/authorize-scoped'
+import { SecondFactorUnavailable, clearFailures } from '../services/second-factor/challenge'
 import { holdsSecondFactorRequirement } from '../services/second-factor/requirement'
 
 export const SECOND_FACTOR_RESOURCE_KIND = 'foundation.second_factor'
@@ -33,6 +35,8 @@ export type ResetSecondFactorResult = {
   tenantId: string
   organizationId: string
   unlinked: number
+  /** Whether the person's sign-in was paused after wrong codes (DD-2F05) and the reset lifted it (#2100). */
+  pauseLifted: boolean
   actorUserId: string | null
   actingRole: ActingRole
   note: string
@@ -96,11 +100,20 @@ const resetSecondFactorCommand: CommandHandler<Record<string, unknown>, ResetSec
       }
       const unlinked = await em.nativeDelete(IdentityLink, { tenantId, organizationId, userId: parsed.userId })
       await em.nativeDelete(Session, { user: parsed.userId })
+      // Last, so only the commit follows the clear; a lock or store failure rolls the whole reset back (503).
+      let pauseLifted: boolean
+      try {
+        pauseLifted = (await clearFailures(ctx.container, em, parsed.userId, Date.now())).paused
+      } catch (error: unknown) {
+        if (error instanceof SecondFactorUnavailable) return foundationErrors.throw('second_factor_unavailable')
+        throw error
+      }
       return {
         userId: parsed.userId,
         tenantId,
         organizationId,
         unlinked,
+        pauseLifted,
         actorUserId: ctx.auth?.sub ?? null,
         actingRole: authorized.actingRole,
         note: parsed.note,
@@ -119,13 +132,23 @@ const resetSecondFactorCommand: CommandHandler<Record<string, unknown>, ResetSec
   buildLog: async ({ result }) => {
     const { translate } = await resolveTranslations()
     return {
-      actionLabel: translate('foundation.audit.secondFactor.reset', 'Reset a second factor'),
+      actionLabel: result.pauseLifted
+        ? translate(
+            'foundation.audit.secondFactor.resetPauseLifted',
+            'Reset a second factor and lifted the sign-in pause',
+          )
+        : translate('foundation.audit.secondFactor.reset', 'Reset a second factor'),
       resourceKind: SECOND_FACTOR_RESOURCE_KIND,
       resourceId: result.userId,
       tenantId: result.tenantId,
       organizationId: result.organizationId,
       snapshotBefore: null,
-      snapshotAfter: { userId: result.userId, unlinked: result.unlinked, sessionsEnded: true },
+      snapshotAfter: {
+        userId: result.userId,
+        unlinked: result.unlinked,
+        sessionsEnded: true,
+        pauseLifted: result.pauseLifted,
+      },
       context: { actingRole: result.actingRole, note: result.note, actorUserId: result.actorUserId },
       replayable: false,
     }

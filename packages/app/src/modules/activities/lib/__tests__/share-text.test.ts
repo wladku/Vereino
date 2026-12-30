@@ -39,6 +39,12 @@ describe('share text paths (DD-M14, DD-17)', () => {
     expect(shareTextKey('planned', true, true)).toBe('activities.shareText.movedWithGathering')
     expect(shareTextKey('cancelled', false, true)).toBe('activities.shareText.cancelled')
     expect(shareTextKey('done', false, true)).toBe('activities.shareText.planned')
+    // #2057: a sent squad adds its size, except to a cancelled session.
+    expect(shareTextKey('planned', false, false, true)).toBe('activities.shareText.plannedSquad')
+    expect(shareTextKey('done', true, false, true)).toBe('activities.shareText.plannedWithGatheringSquad')
+    expect(shareTextKey('planned', false, true, true)).toBe('activities.shareText.movedSquad')
+    expect(shareTextKey('planned', true, true, true)).toBe('activities.shareText.movedWithGatheringSquad')
+    expect(shareTextKey('cancelled', true, false, true)).toBe('activities.shareText.cancelledWithGathering')
   })
 })
 

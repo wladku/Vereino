@@ -35,6 +35,20 @@ const personFields = {
 
 export const personCreateSchema = z.object(personFields).strict()
 
+/**
+ * `POST /api/people/persons/duplicates` (#2098): what a person form being filled in knows. The e-mail is plain text, not
+ * an address check: a value still being typed simply matches nobody.
+ */
+export const personDuplicatePreviewSchema = z
+  .object({
+    firstName: z.string().trim().max(200).default(''),
+    lastName: z.string().trim().max(200).default(''),
+    birthDate: calendarDateSchema.nullable().optional(),
+    email: z.string().trim().max(320).nullable().optional(),
+    phone: phoneSchema.nullable().optional(),
+  })
+  .strict()
+
 export const personUpdateSchema = z
   .object({
     id: z.uuid(),
