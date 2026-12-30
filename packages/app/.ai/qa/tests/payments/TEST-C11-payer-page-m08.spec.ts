@@ -50,6 +50,8 @@ import { uiText } from '../_fixtures/ui-text'
 // - Basia: M-08 and the Today tile read "Jaś: paid by Kasia"; the API response holds no charge and no amount of Jaś.
 // - The transfer card reads "Cash is accepted by the coach or the treasurer." for Kasia with open charges and, once
 //   everything is paid, without them (#1572).
+// - The charge spot (#2122): every fee charge on `my-charges` (still to pay and paid) names the fee's group, and
+//   without a registered widget each charge's spot wrapper is empty and hidden, so the cards look as before.
 test.describe.configure({ timeout: 420_000 })
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000'
@@ -214,6 +216,9 @@ test('TEST-C11 M-08 ticks everything, pays what remains, names the rule and who 
     const listed = new Map((mine.body?.items ?? []).map((item) => [item.id, item]))
     expect(listed.get(olaLast.id)).toMatchObject({ status: 'partially_paid', payable: true, remaining: 5000 })
     expect(listed.get(discounted.id)).toMatchObject({ payable: true, discountName: RULE })
+    // #2122: the charge spot's context reads the fee's group, for open and paid charges alike.
+    for (const charge of toPay) expect(listed.get(charge.id)?.groupId).toBe(zaki)
+    expect(mine.body?.history?.find((item) => item.id === jasLast.id)?.groupId).toBe(zaki)
     expect(mine.body?.otherPayers).toEqual([])
     expect(
       (
@@ -254,6 +259,13 @@ test('TEST-C11 M-08 ticks everything, pays what remains, names the rule and who 
       await expect(page.getByTestId('club-payments-campaign'), locale).toContainText(ORDER_FOR_CHILD)
       await expect(page.getByTestId('club-other-payer')).toHaveCount(0)
       await expect(page.getByTestId('club-payments-cash'), locale).toHaveText(CASH_ACCEPTED)
+      // #2122: with no widget for `vereino:club:payments:charge` each charge's spot is empty and takes no space.
+      const spots = page.getByTestId('club-charge-spot')
+      await expect(spots).toHaveCount(toPay.length + 1)
+      for (const spot of await spots.all()) {
+        await expect(spot).toBeEmpty()
+        await expect(spot).toBeHidden()
+      }
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
         await page.reload()
