@@ -84,6 +84,7 @@ test('the names and the import sheet follow the people import mapping', () => {
   assert.equal(childLastName('cap-001', 2), 'Dziecko-cap-001-00002')
   assert.equal(guardianEmail('cap-001', 2), 'guardian-2@cap-001.capacity.test')
   assert.equal(SEED_DEFAULTS.clubs, 100)
+  assert.equal(SEED_DEFAULTS.state, path.join(os.homedir(), '.vereino-capacity', 'state.json'))
   assert.equal(FAMILY_MAPPING.group, 6)
   const lines = familiesCsv('cap-001', 3, 2).split('\n')
   assert.equal(lines.length, 5)
@@ -339,6 +340,7 @@ test('runSeed takes the superadmin from the options and writes the state file by
   assert.equal(app.calls[0].init.body, 'email=opt%40test&password=opt')
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), state)
   assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+  assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700)
   assert.equal(console.log.mock.callCount(), 2)
 })
 

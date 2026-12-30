@@ -188,7 +188,7 @@ jobs:
         run: |
           if [ -n "$WITH_DEPS" ]; then ../../scripts/ci-apt-sources.sh; fi
           # shellcheck disable=SC2086 # empty on a self-hosted runner: no argument at all
-          npx playwright install $WITH_DEPS chromium
+          yarn playwright install $WITH_DEPS chromium
       # Vereino runner: Testcontainers PostgreSQL 17 (pgvector), yarn initialize, production build, Playwright.
       # `VEREINO_SPECS`: the scoped spec list, `[]` for the full suite (`scripts/vereino-shard-plan.mjs`, #1405).
       - run: yarn test:integration:vereino --shard ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -266,7 +266,7 @@ jobs:
         if: ${{ env.CODE == 'true' }}
         run: |
           BIN="$RUNNER_TEMP/agent-browser"
-          curl -fsSL --retry 3 -o "$BIN" \
+          curl --proto "=https" -fsSL --retry 3 -o "$BIN" \
             "https://github.com/vercel-labs/agent-browser/releases/download/$AGENT_BROWSER_VERSION/agent-browser-linux-x64"
           echo "$AGENT_BROWSER_SHA256  $BIN" | sha256sum --check
           chmod 755 "$BIN"
@@ -356,7 +356,7 @@ jobs:
       - name: actionlint
         run: |
           ARCHIVE="$RUNNER_TEMP/actionlint.tar.gz"
-          curl -fsSL --retry 3 -o "$ARCHIVE" \
+          curl --proto "=https" -fsSL --retry 3 -o "$ARCHIVE" \
             "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           echo "$ACTIONLINT_SHA256  $ARCHIVE" | sha256sum --check
           tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP" actionlint
@@ -441,7 +441,7 @@ jobs:
         # Drops the image's Microsoft apt source (403s, #889) and restores missing Ubuntu sources (#1414) first.
         run: |
           ../../scripts/ci-apt-sources.sh
-          npx playwright install --with-deps chromium
+          yarn playwright install --with-deps chromium
       # The production build of the overlay shape, then ENT-TEST-03 (skipped by every public run).
       - run: yarn test:integration:vereino --filter ENT-TEST-03
       # The CLI loads the Enterprise package's modules (#1629): `yarn initialize`, `yarn mercato auth sync-role-acls` and
@@ -499,7 +499,7 @@ jobs:
         if: ${{ runner.environment != 'github-hosted' }}
         working-directory: packages/app
         run: |
-          npx playwright install chromium
+          yarn playwright install chromium
           echo "CHROME_PATH=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")" >> "$GITHUB_ENV"
       - name: Lighthouse (mobile, advisory baseline)
         uses: treosh/lighthouse-ci-action@f7fbad214a576787230bb9581f4137bc3cbef008 # 13.9.0
