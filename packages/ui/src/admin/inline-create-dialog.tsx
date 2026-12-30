@@ -53,6 +53,11 @@ export type InlineCreateDialogProps = Omit<
   /** The picker's control, focused again when the dialog closes. */
   returnFocusRef?: React.RefObject<HTMLElement | null>
   testId?: string
+  /**
+   * A note under the fields that depends on what is typed, such as the people module's "possible duplicate" warning
+   * (#2098). It never blocks the create.
+   */
+  notice?: (values: InlineCreateValues) => React.ReactNode
 }
 
 export type InlineCreateFormViewProps = {
@@ -62,6 +67,7 @@ export type InlineCreateFormViewProps = {
   state: InlineCreateState
   handlers: InlineCreateHandlers
   testId: string
+  notice?: (values: InlineCreateValues) => React.ReactNode
 }
 
 const SELECT_CLASS_NAME =
@@ -108,7 +114,15 @@ function FieldControl({
 }
 
 /** The stateless form inside the dialog. */
-export function InlineCreateFormView({ id, fields, labels, state, handlers, testId }: InlineCreateFormViewProps) {
+export function InlineCreateFormView({
+  id,
+  fields,
+  labels,
+  state,
+  handlers,
+  testId,
+  notice,
+}: InlineCreateFormViewProps) {
   const ids = inlineCreateIds(id)
   return (
     <form className="flex flex-col gap-4" onSubmit={handlers.onSubmit} noValidate data-testid={`${testId}-form`}>
@@ -135,6 +149,7 @@ export function InlineCreateFormView({ id, fields, labels, state, handlers, test
           </div>
         )
       })}
+      {notice ? notice(state.values) : null}
       {state.problem ? (
         <p id={ids.problem} className="text-destructive text-sm" role="alert" data-testid={`${testId}-problem`}>
           {state.problem}
@@ -163,7 +178,15 @@ type InlineCreateFormProps = Omit<InlineCreateDialogProps, 'open' | 'title' | 'd
 }
 
 /** Owns the form state; mounted only while the dialog is open, so every opening starts fresh. */
-export function InlineCreateForm({ id, fields, initialValues, labels, testId, ...callbacks }: InlineCreateFormProps) {
+export function InlineCreateForm({
+  id,
+  fields,
+  initialValues,
+  labels,
+  testId,
+  notice,
+  ...callbacks
+}: InlineCreateFormProps) {
   const [state, dispatch] = React.useReducer(inlineCreateReducer, inlineCreateInitialState(fields, initialValues))
   const handlers = createInlineCreateHandlers({
     ...callbacks,
@@ -173,7 +196,15 @@ export function InlineCreateForm({ id, fields, initialValues, labels, testId, ..
     requiredMessage: labels.required,
   })
   return (
-    <InlineCreateFormView id={id} fields={fields} labels={labels} state={state} handlers={handlers} testId={testId} />
+    <InlineCreateFormView
+      id={id}
+      fields={fields}
+      labels={labels}
+      state={state}
+      handlers={handlers}
+      testId={testId}
+      notice={notice}
+    />
   )
 }
 

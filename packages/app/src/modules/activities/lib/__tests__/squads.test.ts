@@ -6,6 +6,7 @@ import {
   SQUAD_PUSH_ENTRIES,
   calledUpAmong,
   calledUpStatus,
+  copyableSquad,
   isSquadActivityType,
   sameMembers,
   squadClosed,
@@ -163,5 +164,21 @@ describe('SQUAD_PUSH_ENTRIES', () => {
       // `web_push`'s registration token (`pushAllowListToken`).
       expect(squadPushToken(entry.type)).toBe(`web_push.allowList.${entry.type}`)
     }
+  })
+})
+
+// Phase 3a (#2057): "Copy the last squad" keeps only this session's candidates and counts the others.
+describe('copyableSquad', () => {
+  it('keeps the members among the candidates, sorted, once each', () => {
+    expect(copyableSquad(new Set(['c', 'a']), ['c', 'b', 'a', 'c'])).toEqual({ personIds: ['a', 'c'], leftOut: 0 })
+  })
+
+  it('counts the members who are no longer candidates', () => {
+    expect(copyableSquad(new Set(['a', 'gone', 'away']), ['a', 'b'])).toEqual({ personIds: ['a'], leftOut: 2 })
+  })
+
+  it('copies nothing from an empty squad or to an empty roster', () => {
+    expect(copyableSquad(new Set(), ['a'])).toEqual({ personIds: [], leftOut: 0 })
+    expect(copyableSquad(new Set(['a']), [])).toEqual({ personIds: [], leftOut: 1 })
   })
 })

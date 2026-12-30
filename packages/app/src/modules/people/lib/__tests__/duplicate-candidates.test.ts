@@ -1,6 +1,9 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  DUPLICATE_PREVIEW_LIMIT,
   adultBirthDateCutoff,
+  duplicatePreviewQuery,
+  groupDuplicateCandidates,
   isMinorOn,
   matchDuplicateCandidates,
   normalizeEmail,
@@ -150,5 +153,67 @@ describe('matchDuplicateCandidates', () => {
       { personId: 'a', reason: 'phone', isMinor: false },
       { personId: 'b', reason: 'phone', isMinor: false },
     ])
+  })
+})
+
+describe('duplicatePreviewQuery (#2098)', () => {
+  it('asks a name match with both names and a whole birth date', () => {
+    expect(duplicatePreviewQuery({ firstName: ' Jan ', lastName: 'Kowalski', birthDate: '2015-04-01' })).toEqual({
+      firstName: 'Jan',
+      lastName: 'Kowalski',
+      birthDate: '2015-04-01',
+    })
+  })
+
+  it('leaves out a birth date without both names, and a partly typed one', () => {
+    expect(duplicatePreviewQuery({ firstName: '', lastName: 'Kowalski', birthDate: '2015-04-01' })).toBeNull()
+    expect(duplicatePreviewQuery({ firstName: 'Jan', lastName: '', birthDate: '2015-04-01' })).toBeNull()
+    expect(duplicatePreviewQuery({ firstName: 'Jan', lastName: 'Kowalski', birthDate: 'incomplete' })).toBeNull()
+  })
+
+  it('asks a contact match for an e-mail with an @ or a phone of 9 digits, names or not', () => {
+    expect(duplicatePreviewQuery({ email: ' anna@example.org ' })).toEqual({
+      firstName: '',
+      lastName: '',
+      email: 'anna@example.org',
+    })
+    expect(duplicatePreviewQuery({ firstName: 'Anna', phone: '600 100 200' })).toEqual({
+      firstName: 'Anna',
+      lastName: '',
+      phone: '600 100 200',
+    })
+  })
+
+  it('waits for a partly typed e-mail or phone and reads non-text values as empty', () => {
+    expect(duplicatePreviewQuery({ email: 'anna', phone: '600 100' })).toBeNull()
+    expect(duplicatePreviewQuery({ firstName: 1, lastName: null, email: undefined })).toBeNull()
+    expect(duplicatePreviewQuery({})).toBeNull()
+  })
+})
+
+describe('groupDuplicateCandidates (#2098)', () => {
+  it('groups the reasons per person in the order of their first reason', () => {
+    expect(
+      groupDuplicateCandidates([
+        { personId: 'b', reason: 'name_birth_date', isMinor: true },
+        { personId: 'a', reason: 'email', isMinor: false },
+        { personId: 'b', reason: 'phone', isMinor: false },
+        { personId: 'a', reason: 'phone', isMinor: false },
+      ]),
+    ).toEqual([
+      { personId: 'b', reasons: ['name_birth_date', 'phone'] },
+      { personId: 'a', reasons: ['email', 'phone'] },
+    ])
+  })
+
+  it('cuts the list to the limit, by default DUPLICATE_PREVIEW_LIMIT persons', () => {
+    const many = Array.from({ length: DUPLICATE_PREVIEW_LIMIT + 2 }, (_, index) => ({
+      personId: `p${String(index).padStart(2, '0')}`,
+      reason: 'email' as const,
+      isMinor: false,
+    }))
+    expect(groupDuplicateCandidates(many)).toHaveLength(DUPLICATE_PREVIEW_LIMIT)
+    expect(groupDuplicateCandidates(many, 1)).toEqual([{ personId: 'p00', reasons: ['email'] }])
+    expect(groupDuplicateCandidates([])).toEqual([])
   })
 })

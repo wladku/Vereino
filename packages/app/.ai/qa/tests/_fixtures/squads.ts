@@ -6,6 +6,8 @@ export type SquadBody = {
   squad: { personIds: string[]; sentAt: string; sentBy: { name: string | null }; updatedAt: string } | null
   allowed: boolean
   closed: boolean
+  /** The group's last sent squad before the session, to copy (#2057). */
+  lastSquad: { occurrenceId: string; startAt: string; personIds: string[]; leftOut: number } | null
   code?: string
   personIds?: string[]
   field?: string

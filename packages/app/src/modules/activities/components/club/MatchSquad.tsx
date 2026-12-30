@@ -7,6 +7,8 @@
 // replaces the squad against its version. A 409 reloads the current squad and says who changed it; a 422 lists the
 // problem in `ErrorSummary` and refreshes the list; after the start the picker is read-only. The medical read is
 // optional: the picker never waits for it. The squad read is wrapped so a 403 renders nothing, never a toast.
+// "Copy the last call-up" (phase 3a, REQ-SQ07; #2057) replaces the ticks with the group's last sent squad, leaving out
+// who is no longer in the group on this date and saying so; it sends nothing until the coach sends.
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert } from '@open-mercato/ui/primitives/alert'
@@ -52,6 +54,7 @@ function byName(a: AttendanceRow, b: AttendanceRow): number {
 }
 
 type Notice = { kind: 'conflict'; squad: SquadView | null } | { kind: 'error' } | null
+type Copied = { count: number; leftOut: number; startAt: string } | null
 
 export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
   const t = useVocabularyT(useT())
@@ -73,6 +76,7 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
   const [notice, setNotice] = React.useState<Notice>(null)
   const [problems, setProblems] = React.useState<FieldProblem[]>([])
   const [announcement, setAnnouncement] = React.useState('')
+  const [copied, setCopied] = React.useState<Copied>(null)
   const statusRef = React.useRef<HTMLParagraphElement>(null)
   const version = read?.squad?.updatedAt ?? null
 
@@ -81,6 +85,7 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
   if (seenVersion !== version) {
     setSeenVersion(version)
     setSelected(new Set(saved))
+    setCopied(null)
   }
 
   if (squadQuery.data && squadQuery.data.status !== 'ok') return null
@@ -125,6 +130,22 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
   const unchanged = read.squad !== null && sameMembers(saved, [...selected])
   const canSend = !closed && !busy && selected.size > 0 && !unchanged
   const yesIds = rows.filter((row) => row.declared === 'yes').map((row) => row.personId)
+  const lastSquad = closed ? null : read.lastSquad
+  const formatDay = (at: string) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone }).format(new Date(at))
+
+  const copyLast = () => {
+    if (!lastSquad) return
+    const candidates = new Set(rows.map((row) => row.personId))
+    const personIds = lastSquad.personIds.filter((id) => candidates.has(id))
+    setSelected(new Set(personIds))
+    setCopied({
+      count: personIds.length,
+      leftOut: lastSquad.leftOut + lastSquad.personIds.length - personIds.length,
+      startAt: lastSquad.startAt,
+    })
+    if (problems.length > 0) setProblems([])
+  }
 
   const toggle = (personId: string, next: boolean) => {
     setSelected((current) => {
@@ -252,21 +273,51 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
         </p>
       ) : (
         <>
-          {!closed && yesIds.length > 0 ? (
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                data-testid="club-session-squad-select-yes"
-                onClick={() => {
-                  setSelected((current) => new Set([...current, ...yesIds]))
-                  if (problems.length > 0) setProblems([])
-                }}
-              >
-                {t('activities.club.squad.selectYes')}
-              </Button>
+          {lastSquad || (!closed && yesIds.length > 0) ? (
+            <div className="flex flex-wrap gap-2">
+              {lastSquad ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  data-testid="club-session-squad-copy-last"
+                  onClick={copyLast}
+                >
+                  {t('activities.club.squad.copyLast', { date: formatDay(lastSquad.startAt) })}
+                </Button>
+              ) : null}
+              {!closed && yesIds.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  data-testid="club-session-squad-select-yes"
+                  onClick={() => {
+                    setSelected((current) => new Set([...current, ...yesIds]))
+                    if (problems.length > 0) setProblems([])
+                  }}
+                >
+                  {t('activities.club.squad.selectYes')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {copied ? (
+            <div
+              className="text-muted-foreground flex flex-col gap-1 text-sm"
+              role="status"
+              data-testid="club-session-squad-copied"
+              data-count={copied.count}
+              data-left-out={copied.leftOut}
+            >
+              <p>{t('activities.club.squad.copied', { count: copied.count, date: formatDay(copied.startAt) })}</p>
+              {copied.leftOut > 0 ? (
+                <p data-testid="club-session-squad-copied-left-out">
+                  {t('activities.club.squad.copiedLeftOut', { count: copied.leftOut })}
+                </p>
+              ) : null}
             </div>
           ) : null}
           <ul
