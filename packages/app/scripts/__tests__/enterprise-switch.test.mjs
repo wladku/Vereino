@@ -186,3 +186,32 @@ test('the real modules.ts registers municipality_view once; a package without it
     packageModules,
   )
 })
+
+test('the real modules.ts registers venue_partner once; a package without it follows the #1729 rules (#2123)', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '../../../..')
+  const source = fs.readFileSync(path.join(repoRoot, MODULES_FILE), 'utf8')
+  const ids = switchEntries(source)
+    .map((entry) => entry.id)
+    .filter(Boolean)
+  assert.ok(ids.includes('venue_partner'))
+  assert.equal(source.match(/id: 'venue_partner'/g)?.length, 1)
+  assert.ok(hasModule(path.join(repoRoot, 'packages/app/.ai/qa/fixtures/enterprise-overlay'), 'venue_partner'))
+
+  // A private package that does not have the module yet: the check names it, --skip-missing drops only its line.
+  const packageModules = ids.filter((id) => id !== 'venue_partner')
+  const { rootDir } = tree({ modules: source, packageModules })
+  const failed = run(['--root', rootDir])
+  assert.equal(failed.code, 1)
+  assert.match(failed.err, /no module venue_partner\b/)
+  assert.equal(fs.readFileSync(path.join(rootDir, MODULES_FILE), 'utf8'), source)
+  const skipped = run(['--root', rootDir, '--skip-missing'])
+  assert.equal(skipped.code, 0)
+  const after = fs.readFileSync(path.join(rootDir, MODULES_FILE), 'utf8')
+  assert.doesNotMatch(after, /venue_partner/)
+  assert.deepEqual(
+    switchEntries(after)
+      .map((entry) => entry.id)
+      .filter(Boolean),
+    packageModules,
+  )
+})
