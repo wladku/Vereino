@@ -6,8 +6,9 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import type { CalendarDate } from '@vereino/core'
-import { Squad, SquadMember } from '../data/entities'
-import { calledUpAmong, calledUpStatus, isSquadActivityType } from '../lib/squads'
+import { Activity, Squad, SquadMember } from '../data/entities'
+import { lastSquadSessionOfGroup } from '../data/queries'
+import { calledUpAmong, calledUpStatus, copyableSquad, isSquadActivityType } from '../lib/squads'
 import { findPersons, rosterOn, type ActivitiesScope } from './directory'
 
 /** The DI token of the call-up reads. */
@@ -95,6 +96,63 @@ export async function squadView(
     sentBy: { name: sender ? `${sender.firstName} ${sender.lastName}`.trim() || null : null },
     updatedAt: squad.updatedAt.toISOString(),
   }
+}
+
+/** The participants (`role = participant`) of a group on a date, once each. */
+async function participantsOn(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  groupId: string,
+  date: CalendarDate,
+  em?: EntityManager,
+): Promise<string[]> {
+  const roster = await rosterOn(container, scope, groupId, date, em)
+  return [...new Set(roster.filter((entry) => entry.role === 'participant').map((entry) => entry.personId))]
+}
+
+/**
+ * "Copy the last squad" (match call-up spec phase 3a, REQ-SQ07; #2057): the group's last sent squad before this session
+ * — the session it was sent for, the members who are candidates of this session, and how many were left out.
+ */
+export type LastSquadView = { occurrenceId: string; startAt: string; personIds: string[]; leftOut: number }
+
+export async function lastSquadView(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  session: SquadViewSession & { id: string; startAt: Date },
+  em: EntityManager,
+): Promise<LastSquadView | null> {
+  const last = await lastSquadSessionOfGroup(em, scope, {
+    groupId: session.groupId,
+    before: session.startAt,
+    exceptId: session.id,
+  })
+  if (!last) return null
+  const squad = (await sentSquads(em, scope, [last.occurrenceId])).get(last.occurrenceId)
+  if (!squad) return null
+  const copy = copyableSquad(
+    squad.members,
+    await participantsOn(container, scope, session.groupId, session.occurrenceDate, em),
+  )
+  return { occurrenceId: last.occurrenceId, startAt: last.startAt.toISOString(), ...copy }
+}
+
+/**
+ * The size of a session's sent squad as the share text gives it (REQ-SQ08, #2057): the members still among the group's
+ * participants on its date; null for a session that takes no squad or has none sent.
+ */
+export async function sentSquadSize(
+  container: AwilixContainer,
+  scope: ActivitiesScope,
+  session: { id: string; activityId: string; groupId: string; occurrenceDate: string },
+  em: EntityManager,
+): Promise<number | null> {
+  const squad = (await sentSquads(em, scope, [session.id])).get(session.id)
+  if (!squad) return null
+  const activity = await em.findOne(Activity, { ...scope, id: session.activityId }, { fields: ['id', 'type'] })
+  if (!isSquadActivityType(activity?.type ?? null)) return null
+  const participants = await participantsOn(container, scope, session.groupId, session.occurrenceDate, em)
+  return calledUpAmong(participants, squad.members).length
 }
 
 /** A session as the call-up reads need it. */
