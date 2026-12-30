@@ -299,10 +299,13 @@ async function purgeImport(
       record.status = 'cancelled'
       record.cancelledAt = now
     }
+    // An undone import (#2102) waits for no membership: every row goes.
     const rows = await em.nativeDelete(PersonImportRow, {
       importId,
       ...scope,
-      $or: [{ membershipStatus: null }, { membershipStatus: { $nin: [...MEMBERSHIP_WAITING_STATUSES] } }],
+      ...(record.status === 'undone'
+        ? {}
+        : { $or: [{ membershipStatus: null }, { membershipStatus: { $nin: [...MEMBERSHIP_WAITING_STATUSES] } }] }),
     })
     await em.nativeUpdate(PersonImportRow, { importId, ...scope, ...WAITING_ROW }, { raw: null })
     let cleanup: (() => Promise<void>) | null = null
@@ -384,6 +387,8 @@ const purgeImportsJobCommand: CommandHandler<Record<string, unknown>, PurgeImpor
           $or: [
             { status: 'committed', committedAt: { $lte: cutoff } },
             { status: 'cancelled', cancelledAt: { $lte: cutoff } },
+            // An undone import (#2102) goes 30 days after the undo, like a cancelled one.
+            { status: 'undone', cancelledAt: { $lte: cutoff } },
             { status: 'previewed', createdAt: { $lte: cutoff } },
           ],
         },

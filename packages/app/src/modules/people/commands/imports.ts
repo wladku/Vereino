@@ -23,6 +23,14 @@
 // `create` is not undoable (the bytes are not in the stored input; `cancel` is the compensating action), `commit`
 // is not undoable as a whole (each person and guardianship it wrote has its own undoable entry); `decide_row`,
 // `decide_all` (#1796: one decision for every waiting row) and `cancel` are undoable while the import is still open.
+//
+// `undo` (#2102; gap analysis round 4, P49) takes a committed import back as a whole, in one transaction: the group
+// memberships it created go through `groups.memberships.delete` (the `groups.membershipImporter` hook, nested), the
+// family links it created and the persons it created are soft-deleted, and the import becomes `undone`. Persons it
+// only matched or updated are never deleted, and their updates stay. Refused with 409 `import_undo_blocked` and the
+// reasons (by row and person id, never a name) while a created person has an account, a role, a departure request, a
+// family link or consent outside the import, another import wrote them, a membership of the import was used, or another
+// module reports history; one reason stops everything and nothing changes. Not undoable: the file is imported again.
 import { randomUUID } from 'node:crypto'
 import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -59,6 +67,7 @@ import {
 import { emitPeopleEvent } from '../events'
 import { planBulkDecision, type ImportBulkAction } from '../lib/import-bulk-decisions'
 import { checkMapping, type ImportMapping } from '../lib/import-mapping'
+import { UNDO_REASONS_LIMIT, undoReasons, undoTargets } from '../lib/import-undo'
 import {
   GROUPS_NOT_ENABLED,
   MEMBERSHIP_WAITING_STATUSES,
@@ -76,8 +85,14 @@ import {
 import { clubToday } from '../services/club-clock'
 import { loadImportDirectory } from '../services/import-directory'
 import { importPossibleMatches } from '../services/import-possible-matches'
+import { lockUndoSubjects, undoFacts } from '../services/import-undo'
 import { startImportCommitJob, type ImportCommitJob } from '../services/import-progress'
-import { membershipImporter, type ImportMembershipItem, type MembershipImporter } from '../services/membership-importer'
+import {
+  membershipImporter,
+  type ImportMembershipItem,
+  type ImportMembershipRemoval,
+  type MembershipImporter,
+} from '../services/membership-importer'
 import type { GuardianshipCommandResult } from './guardianships'
 import type { PersonCommandResult } from './persons'
 import { actorPersonId, guardianshipEvents, inWriteTransaction, personEvents, personIndexer } from './shared'
@@ -153,6 +168,7 @@ async function loadImportLocked(
 async function assertOpen(record: PersonImport): Promise<void> {
   if (record.status === 'committed') await peopleErrors.throw('import_already_committed')
   if (record.status === 'cancelled') await peopleErrors.throw('import_cancelled')
+  if (record.status === 'undone') await peopleErrors.throw('import_undone')
 }
 
 export type ImportCommandResult = { record: PersonImport; actingRole: ActingRole }
@@ -996,6 +1012,138 @@ const cancelImportCommand: CommandHandler<Record<string, unknown>, ImportCommand
   },
 }
 
+// --- undo (#2102) ------------------------------------------------------------------------------------------------
+
+export type ImportUndoResult = ImportCommandResult & {
+  removedPersonIds: string[]
+  removedGuardianshipIds: string[]
+  removedMembershipIds: string[]
+  /** The persons the import matched or updated: they stay, with their updates. */
+  keptPersonIds: string[]
+}
+
+/** 409 for an import that is not committed: still open, cancelled or undone already. */
+async function assertUndoable(record: PersonImport): Promise<void> {
+  if (record.status === 'previewed') await peopleErrors.throw('import_not_committed')
+  if (record.status === 'cancelled') await peopleErrors.throw('import_cancelled')
+  if (record.status === 'undone') await peopleErrors.throw('import_undone')
+}
+
+const undoImportCommand: CommandHandler<Record<string, unknown>, ImportUndoResult> = {
+  id: 'people.imports.undo',
+  isUndoable: false,
+  async execute(rawInput, ctx) {
+    let removal: ImportMembershipRemoval | null = null
+    const result = await inWriteTransaction(ctx, 'people.imports.undo', async (em) => {
+      const authorized = await authorizeScoped(
+        {
+          input: importActionSchema,
+          resourceKind: IMPORT_RESOURCE_KIND,
+          allowedKinds: MANAGE_KINDS,
+          loadTarget: (parsed, txEm, lock) => loadImportLocked(txEm, ctx, parsed.id, lock),
+          resolveTarget: (_parsed, record) => importTarget(record as PersonImport),
+        },
+        rawInput,
+        ctx,
+        em,
+      )
+      const record = authorized.entity as PersonImport
+      await assertUndoable(record)
+      // The import's club runs one import at a time (DD-M10): an undo waits for no commit and none waits for it.
+      await holdClubImportSlot(em, record.organizationId)
+      const scope = { tenantId: record.tenantId, organizationId: record.organizationId }
+      // A purged import lost its rows, and with them the record of what it created.
+      if (record.purgedAt)
+        return peopleErrors.throw('import_undo_blocked', { reasons: undoReasons([], new Map(), true) })
+      const rows = await em.find(
+        PersonImportRow,
+        { importId: record.id, ...scope, committedAt: { $ne: null } },
+        { fields: ['id', 'rowNo', 'committedAt', 'membershipStatus', 'result'], orderBy: { rowNo: 'asc' } },
+      )
+      const targets = undoTargets(rows)
+      const subjects = await lockUndoSubjects(em, scope, targets.createdPersonIds, targets.guardianshipIds)
+      const importer = membershipImporter(ctx.container)
+      const facts = await undoFacts(ctx, em, scope, {
+        importId: record.id,
+        subjects,
+        membershipIds: targets.membershipIds,
+        rowNoByGuardianship: targets.rowNoByGuardianship,
+        rowNoByMembership: targets.rowNoByMembership,
+        importer,
+      })
+      const reasons = undoReasons(facts.created, targets.rowNoByPerson, false, facts.matched)
+      if (reasons.length > 0) {
+        return peopleErrors.throw('import_undo_blocked', {
+          reasons: reasons.slice(0, UNDO_REASONS_LIMIT),
+          total: reasons.length,
+        })
+      }
+      const nested = nestedContext(ctx, em)
+      // The memberships first (through `groups`), then the family links, then the persons they name.
+      if (targets.membershipIds.length > 0) {
+        if (!importer?.removeImportedMemberships) {
+          throw new Error('[internal] an import with memberships needs the groups hook to undo them')
+        }
+        removal = await importer.removeImportedMemberships(nested, scope, targets.membershipIds)
+      }
+      const now = new Date()
+      for (const link of subjects.guardianships) {
+        link.deletedAt = now
+        link.updatedAt = now
+      }
+      for (const person of subjects.persons) {
+        person.deletedAt = now
+        person.updatedAt = now
+      }
+      record.status = 'undone'
+      record.cancelledAt = now
+      record.updatedAt = now
+      await em.flush()
+      const createdIds = new Set(targets.createdPersonIds)
+      const kept = new Set(rows.flatMap((row) => row.result?.personIds ?? []))
+      const answer: ImportUndoResult = {
+        record,
+        actingRole: authorized.actingRole,
+        removedPersonIds: subjects.persons.map((person) => person.id),
+        removedGuardianshipIds: subjects.guardianships.map((link) => link.id),
+        removedMembershipIds: removal?.removedIds ?? [],
+        keptPersonIds: [...kept].filter((id) => !createdIds.has(id)),
+      }
+      return { answer, persons: subjects.persons, guardianships: subjects.guardianships }
+    })
+    // After the commit: the memberships' events, then the links' and the persons' (the index drops the persons).
+    await (removal as ImportMembershipRemoval | null)?.emitSideEffects()
+    const dataEngine = ctx.container.resolve<DataEngine>('dataEngine')
+    for (const row of result.guardianships) {
+      await emitCrudSideEffects({
+        dataEngine,
+        action: 'deleted',
+        entity: row,
+        identifiers: { id: row.id, tenantId: row.tenantId, organizationId: row.organizationId },
+        events: guardianshipEvents,
+      })
+    }
+    for (const person of result.persons) {
+      await emitCrudSideEffects({
+        dataEngine,
+        action: 'deleted',
+        entity: person,
+        identifiers: { id: person.id, tenantId: person.tenantId, organizationId: person.organizationId },
+        events: personEvents,
+        indexer: personIndexer,
+      })
+    }
+    return result.answer
+  },
+  buildLog: ({ result }) =>
+    importLog(result, 'people.audit.imports.undo', 'Undo a people import', {
+      removedPersonIds: result.removedPersonIds,
+      removedGuardianshipIds: result.removedGuardianshipIds,
+      removedMembershipIds: result.removedMembershipIds,
+      keptPersonIds: result.keptPersonIds,
+    }),
+}
+
 async function replayImport(ctx: CommandRuntimeContext, id: string | null | undefined): Promise<PersonImport> {
   const em = ctx.transactionalEm
   if (!em || !id) throw new Error('[internal] import replay needs the replay transaction and the import id')
@@ -1020,3 +1168,4 @@ registerCommand(decideRowCommand)
 registerCommand(decideAllRowsCommand)
 registerCommand(commitImportCommand)
 registerCommand(cancelImportCommand)
+registerCommand(undoImportCommand)

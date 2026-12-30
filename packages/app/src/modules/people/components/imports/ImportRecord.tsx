@@ -10,6 +10,8 @@
 // "Create all" and "Skip all" (#1796) decide every row still waiting for a decision at once, after a confirmation with
 // the count; "Create all" leaves the rows marked "Possible match" for a manual decision, and the outcome lists them and
 // the error rows the commit skips.
+// "Undo import" (#2102) on a committed import removes what it created after a confirmation with the counts; a refusal
+// lists its reasons by row, with a link to each person, and nothing changes.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -43,6 +45,7 @@ import {
   type ImportDecisionAction,
   type ImportRow,
   type ImportRowRow,
+  type ImportUndoReason,
   type Paged,
 } from './import-client'
 import { StatusTag } from '@vereino/ui'
@@ -69,7 +72,7 @@ const ACTION_FLASHES: Record<RecordAction, string> = {
 
 function SummaryTiles({ record, t }: { record: ImportRow; t: Translate }) {
   const keys =
-    record.status === 'committed'
+    record.status === 'committed' || record.status === 'undone'
       ? ([
           'created',
           'updated',
@@ -123,6 +126,59 @@ function BulkOutcomeNotice({
             </Button>
           </span>
         ) : null}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/** The undo's refusals with a text of their own in the `people` catalog; anything else reads as a failed undo. */
+const UNDO_ERROR_CODES = new Set(['import_not_committed', 'import_cancelled', 'import_undone', 'import_undo_blocked'])
+
+/** A refused undo (#2102): the reasons the server listed (at most 50) and how many there are in all. */
+type UndoBlocked = { reasons: ImportUndoReason[]; total: number }
+
+/** The body of a refused undo, or null for any other answer. */
+function undoBlockedOf(body: unknown): UndoBlocked | null {
+  if (errorCodeOf(body) !== 'import_undo_blocked') return null
+  const { reasons, total } = body as { reasons?: unknown; total?: unknown }
+  const list = Array.isArray(reasons) ? (reasons as ImportUndoReason[]) : []
+  return { reasons: list, total: typeof total === 'number' ? total : list.length }
+}
+
+/** Why the undo was refused: one line per reason, with the row and a link to the person. */
+function UndoBlockedNotice({ t, blocked }: { t: Translate; blocked: UndoBlocked }) {
+  const more = blocked.total - blocked.reasons.length
+  return (
+    <Alert style="light" status="error" data-testid="people-import-undo-blocked">
+      <AlertDescription className="flex flex-col items-start gap-2">
+        <span className="font-medium">{t('people.imports.undo.blocked.title')}</span>
+        <span>{t('people.imports.undo.blocked.intro')}</span>
+        <ul className="flex list-disc flex-col gap-1 pl-5">
+          {blocked.reasons.map((reason, index) => (
+            <li
+              key={`${reason.code}-${reason.personId ?? ''}-${String(index)}`}
+              data-testid="people-import-undo-reason"
+            >
+              {reason.rowNo ? `${t('people.imports.undo.blocked.row', { row: reason.rowNo })}: ` : null}
+              {t(`people.imports.undo.reason.${reason.code}`, {
+                module: reason.module ? t(`people.erasure.module.${reason.module}`, reason.module) : '',
+              })}
+              {reason.personId ? (
+                <>
+                  {' '}
+                  <Link
+                    href={`/backend/people/persons/${reason.personId}`}
+                    className="underline underline-offset-2"
+                    data-testid="people-import-undo-reason-person"
+                  >
+                    {t('people.imports.undo.blocked.person')}
+                  </Link>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {more > 0 ? <span>{t('people.imports.undo.blocked.more', { count: more })}</span> : null}
       </AlertDescription>
     </Alert>
   )
@@ -183,6 +239,7 @@ export function ImportRecord({ id }: { id: string }) {
   const [committing, setCommitting] = React.useState(false)
   const [matching, setMatching] = React.useState<ImportRowRow | null>(null)
   const [bulkOutcome, setBulkOutcome] = React.useState<ImportBulkOutcome | null>(null)
+  const [undoBlocked, setUndoBlocked] = React.useState<UndoBlocked | null>(null)
 
   const recordQuery = useQuery({
     queryKey: ['people-import', id],
@@ -477,6 +534,45 @@ export function ImportRecord({ id }: { id: string }) {
     }
   }
 
+  const runUndo = async () => {
+    const confirmed = await confirm({
+      title: t('people.imports.confirm.undo.title'),
+      text: t('people.imports.confirm.undo.text', {
+        persons: current.summary.created ?? 0,
+        links: current.summary.linked ?? 0,
+        memberships: current.summary.membershipsCreated ?? 0,
+      }),
+      variant: 'destructive',
+      confirmText: t('people.imports.actions.undo'),
+      cancelText: t('people.imports.confirm.back'),
+    })
+    if (!confirmed) return
+    setBusy(true)
+    setUndoBlocked(null)
+    try {
+      const call = await withScopedApiRequestHeaders(buildOptimisticLockHeader(current.updatedAt), () =>
+        apiCall<{ code?: string; reasons?: ImportUndoReason[]; total?: number }>(
+          `/api/people/imports/${encodeURIComponent(current.id)}/undo`,
+          { method: 'POST' },
+        ),
+      )
+      if (call.ok) {
+        flash(t('people.imports.flash.undone'), 'success')
+        return
+      }
+      const blocked = undoBlockedOf(call.result)
+      if (blocked) setUndoBlocked(blocked)
+      const code = errorCodeOf(call.result)
+      flash(code && UNDO_ERROR_CODES.has(code) ? t(`people.errors.${code}`) : t('people.imports.errors.undo'), 'error')
+    } finally {
+      try {
+        await refresh()
+      } finally {
+        setBusy(false)
+      }
+    }
+  }
+
   const pendingCount = open ? current.pendingDecisions : 0
   const possibleCount = Math.min(current.pendingPossibleMatches ?? 0, pendingCount)
   const creatable = pendingCount - possibleCount
@@ -588,21 +684,36 @@ export function ImportRecord({ id }: { id: string }) {
             ) : null}
           </div>
         ) : null}
-        {current.status === 'committed' && (current.summary.membershipsPending ?? 0) > 0 ? (
+        {current.status === 'committed' ? (
           <div className="flex flex-col items-start gap-2 sm:items-end">
-            {current.canCreateMemberships ? (
-              <Button
-                type="button"
-                disabled={busy}
-                data-testid="people-import-create-memberships"
-                onClick={() => void runAction('createMemberships')}
-              >
-                {t('people.imports.actions.createMemberships')}
-              </Button>
+            <div className="flex flex-wrap gap-2">
+              {current.canCreateMemberships && (current.summary.membershipsPending ?? 0) > 0 ? (
+                <Button
+                  type="button"
+                  disabled={busy}
+                  data-testid="people-import-create-memberships"
+                  onClick={() => void runAction('createMemberships')}
+                >
+                  {t('people.imports.actions.createMemberships')}
+                </Button>
+              ) : null}
+              {current.purgedAt ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  data-testid="people-import-undo"
+                  onClick={() => void runUndo()}
+                >
+                  {t('people.imports.actions.undo')}
+                </Button>
+              )}
+            </div>
+            {(current.summary.membershipsPending ?? 0) > 0 ? (
+              <p className="text-muted-foreground text-sm" data-testid="people-import-memberships-waiting">
+                {t('people.imports.record.membershipsWaiting', { count: current.summary.membershipsPending ?? 0 })}
+              </p>
             ) : null}
-            <p className="text-muted-foreground text-sm" data-testid="people-import-memberships-waiting">
-              {t('people.imports.record.membershipsWaiting', { count: current.summary.membershipsPending ?? 0 })}
-            </p>
           </div>
         ) : null}
       </header>
@@ -628,6 +739,14 @@ export function ImportRecord({ id }: { id: string }) {
             ) : null}
           </AlertDescription>
         </Alert>
+      ) : null}
+      {undoBlocked && current.status === 'committed' ? <UndoBlockedNotice t={t} blocked={undoBlocked} /> : null}
+      {current.status === 'undone' ? (
+        <Notice>
+          <AlertDescription data-testid="people-import-undone">
+            {t('people.imports.record.undone', { at: instantLabel(current.cancelledAt, locale) })}
+          </AlertDescription>
+        </Notice>
       ) : null}
       {current.status === 'cancelled' ? (
         <Notice>

@@ -184,6 +184,17 @@
         }
       }
     },
+    "/api/people/imports/[id]/undo": {
+      "POST": {
+        "probe": "foreign-id",
+        "params": {
+          "id": "$B:import"
+        },
+        "body": {
+          "id": "$B:import"
+        }
+      }
+    },
     "/api/people/imports/[id]/rows": {
       "GET": {
         "probe": "foreign-id",
