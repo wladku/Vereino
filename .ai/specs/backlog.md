@@ -4,6 +4,8 @@
 Backlog source: .ai/specs/product-brief.md
 Last filed: 2026-11-26
 
+2026-12-30 — epics from E40 on (E40 #1118 onward) are not listed in this file: each was filed straight from an owner decision (`.ai/specs/research/decisions/`) or a gap analysis round (`.ai/analysis/`), with its spec story. Find them in the tracker by their title prefix (for example `E58 in:title`); this file lists E01–E39 only.
+
 2026-10-23 — research variant: the brief did not meet the Definition of Ready in `SDLC.md` (A02, A03, A04, A05 and A08 rested only on assumptions; Q01–Q04, Q07 and Q17 were open; R05 and R08 were proposals; D15 held implementation planning). Only the Discovery epic E01 was filed.
 
 2026-10-24 — 1.0 scope, phases 1–3: the brief's signed Definition of Ready addendum (D21) makes phases 1–3 ready for planning. E02–E04 were filed, plus the parked epic E05. Not filed yet: phase 4 payments and the treasurer role (A02, held back), substitution and coach-settlement automation of phase 2 (A05, held back), phase 5 facility and bookings (R05 is a proposal; Q04 and Q18 are open). The tracker search found no existing issue covering E02–E05; nothing was adopted. Design authority: the brief; detailed design in `.ai/specs/implemented/2026-10-20-vereino-club-management.md` (Draft, approval owed before implementation).

@@ -1,0 +1,1 @@
+| 2026-12-30 | Close-out round 5 (#2132, gap analysis round 5 P54): the "Moved to Enterprise (D-063)" banner now also says, as the grant settlement spec's does, that the status line records the state of 2026-12-09, not pending work (epic E45 #1388 closed on 2026-12-14 as built in the Enterprise package). |

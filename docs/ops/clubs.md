@@ -145,7 +145,7 @@ guide, day 3).
    - re-importing the same sheet with the identifier column matches the people instead of creating them twice.
 
 **5a. Families invited** (optional line of the widget, catalogue position 5.5; family invitations spec
-`.ai/specs/2026-12-19-vereino-family-invitations-after-import.md`, E53; #1936, #2047, #2048, #2049). The line is done
+`.ai/specs/implemented/2026-12-19-vereino-family-invitations-after-import.md`, E53; #1936, #2047, #2048, #2049). The line is done
 once at least one family of a current participant has an invited or active account.
 
 - **Before the send: the board announces the move to the app.** Ask the administrator whether the club's board (or
