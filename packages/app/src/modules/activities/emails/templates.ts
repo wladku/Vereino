@@ -1,7 +1,8 @@
 // The e-mail template of `activities` (foundation III P-31; club spec REQ-017, *Events, Jobs* row
 // `activities:send-declaration-reminders`): the personal declaration link, sent on request from `/club/link` and as the
 // evening reminder for tomorrow's sessions, or for a session with a declaration deadline on the evening before the
-// deadline's day (REQ-A07), which then names the deadline. `optOut: 'never'` (a requested link and a reminder of a
+// deadline's day (REQ-A07), which then names the deadline; and as a coach's "Remind who has not answered" of one
+// session (`fromCoach`, #2101). `optOut: 'never'` (a requested link and a reminder of a
 // session the person takes part in). The raw token reaches the template only through the delivery's secret
 // (`ctx.secrets.token`, DD-M04) and becomes the button's link; it is never a param. On the dispatch worker's import
 // graph, so it imports no `.tsx` and nothing of `@vereino/ui` (lesson
@@ -26,6 +27,8 @@ const declarationLinkParams = z
     reminder: z.boolean(),
     /** The declaration deadline a reminder names (REQ-A07); absent in deliveries queued before it. */
     confirmBy: z.iso.datetime().nullable().optional(),
+    /** A coach's "Remind who has not answered" (#2101): the session may be days away, so the text says no "tomorrow". */
+    fromCoach: z.boolean().optional(),
   })
   .strict()
 
@@ -34,6 +37,32 @@ export type DeclarationLinkParams = z.output<typeof declarationLinkParams>
 function lines(t: TranslateWithFallbackFn, params: DeclarationLinkParams, locale: string) {
   const when = sessionWhenLabel(new Date(params.startAt), new Date(params.endAt), locale, params.timeZone)
   const values = { activity: params.activityName, date: when.date, time: when.time }
+  const hint = t(
+    'activities.email.declarationLink.hint',
+    'Open the link to declare attendance without signing in. The link is personal — do not forward it; it works until the session ends.',
+  )
+  if (params.fromCoach) {
+    const deadline = params.confirmBy ? formatDeadline(new Date(params.confirmBy), locale, params.timeZone) : null
+    return {
+      subject: t(
+        'activities.email.declarationLink.coachSubject',
+        'Please answer: {activity}, {date} — will you be there?',
+        values,
+      ),
+      lead: deadline
+        ? t(
+            'activities.email.declarationLink.coachDeadlineLead',
+            '{activity} on {date}, {time}. We are still waiting for your answer; please answer by {deadline}.',
+            { ...values, deadline },
+          )
+        : t(
+            'activities.email.declarationLink.coachLead',
+            '{activity} on {date}, {time}. We are still waiting for your answer.',
+            values,
+          ),
+      hint,
+    }
+  }
   if (params.reminder && params.confirmBy) {
     const deadline = formatDeadline(new Date(params.confirmBy), locale, params.timeZone)
     return {

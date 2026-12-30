@@ -91,6 +91,21 @@ link, valid for 7 days. Send the coaches the [coach's guide](coach-at-training.m
 On **Publication** (`/backend/club/publication`) switch on **Publish the club page** and the blocks you want, then
 **Save publication**. The page is then at the club's address and families can find the club.
 
+## Fixing a mistake
+
+- A wrong file in the import: before you commit, **Cancel the import**; nothing is saved.
+- A person created by mistake: on the person's **Leaving** tab, under **Created by mistake?**, choose
+  **Delete person**. Only a person without any history in the club can be deleted; otherwise the panel lists what
+  holds the person, each with **Open**. You can undo a deletion from the history of changes.
+- A wrong login e-mail: on the person's **Account** tab choose **Change login e-mail**. An account that is not
+  activated yet gets the invitation at the new address, and the old link stops working.
+- An account that must stop at once: **Block** on the **Account** tab signs the person out; **Unblock** lets them back.
+- Someone who can no longer pass the second factor (Google, or the e-mail code): after you have verified them, for
+  example by calling back the number on their record, choose **Reset second factor** on their **Account** tab.
+- A session cancelled by mistake: open it in the admin panel and choose **Restore session** (before its end time). A
+  session closed too early: **Reopen session**. Both ask for a reason. Only you can do this, not the coach or the
+  coordinator.
+
 ## Done
 
 When the first coach has signed in, every required step shows **Done** and the widget folds to one line ("KS Victoria

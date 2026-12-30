@@ -5,7 +5,7 @@ Short guides for the people who run a club. Each one is a task you can finish in
 - [The administrator's first evening](administrator-first-evening.md) — from the invitation e-mail to a club that
   families can join.
 - [The coach at training](coach-at-training.md) — your groups on the phone, the attendance list, an absence or a
-  cancelled session.
+  cancelled session, training outlines and the season plan.
 - [The guardian's first sign-in](guardian-first-sign-in.md) — set a password from the invitation, see your child's
   sessions and report an absence. Send this page to the families.
 - [The treasurer's first month](treasurer-first-month.md) — fees and discounts, the month's charges, bank statements
