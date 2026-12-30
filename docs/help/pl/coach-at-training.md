@@ -1,7 +1,7 @@
 # Trener na treningu
 
-Prowadzisz jedną lub kilka grup. Vereino w telefonie pokazuje Twoje terminy, kto przyjdzie, i listę obecności, którą
-odhaczasz na boisku.
+Prowadzisz jedną lub kilka grup. Vereino w telefonie pokazuje Twoje terminy, kto przyjdzie, listę obecności, którą
+odhaczasz na boisku, i Twoje konspekty treningów.
 
 ## Przed pierwszym treningiem: zaloguj się
 
@@ -37,6 +37,48 @@ termin”, poproś administratora, żeby dodał Cię do składu grupy jako **Tre
 
 W terminie wybierz **Odwołaj termin** i wpisz powód. Uczestnicy, opiekunowie i trenerzy dostaną powiadomienie; gdy
 odwołuje trener, powiadomieni są też koordynatorzy sekcji.
+
+## Mecz: powołanie
+
+W meczu, sparingu albo turnieju część **Powołanie** w terminie wybiera skład. **Zaznacz wszystkich, którzy
+potwierdzili**, popraw listę i wybierz **Wyślij powołanie**. Do rozpoczęcia terminu możesz je zmienić i wybrać
+**Zaktualizuj powołanie**.
+
+## Konspekty treningów
+
+Konspekt to plan jednego terminu: temat, części i ćwiczenia.
+
+1. W terminie część **Konspekt** pokazuje konspekt terminu. Jeśli go jeszcze nie ma, wybierz **Dodaj konspekt**, żeby
+   go napisać, **Z pliku**, żeby go wpisać albo dodać jego zdjęcie lub PDF, **Z moich konspektów**, żeby skopiować
+   jeden z własnych (**Skopiuj do tego terminu**), albo **Z biblioteki**, żeby wziąć udostępniony konspekt.
+2. **Więcej** › **Konspekty treningów** pokazuje Twoje konspekty. **Nowy konspekt** tworzy konspekt na później;
+   skopiujesz go do dowolnego terminu.
+3. Gdy konspekt jest gotowy, wybierz **Przekaż do oceny**. Koordynator sekcji go zatwierdza albo zwraca z uwagą.
+   Zmiana zatwierdzonego konspektu przywraca go do szkicu. Ocena nigdy nie blokuje terminu.
+4. Konspekt możesz zmieniać do 72 godzin po zakończeniu terminu; potem jest tylko do odczytu. **PDF** go drukuje.
+
+## Plan sezonu
+
+**Więcej** › **Konspekty treningów** › **Plan sezonu** pokazuje plan drużyny tydzień po tygodniu: temat i cel każdego
+tygodnia oraz ile jego terminów ma już konspekt. Gdy plan piszą trenerzy drużyny, wybierz **Dodaj tydzień**, wpisz
+**Temat** i **Cel** i wybierz **Zapisz tydzień**; **Nowy konspekt na ten tydzień** zaczyna konspekt tygodnia. Gdy plan
+pisze koordynator sekcji, możesz go tylko czytać. Kto pisze plan, wybiera administrator klubu (**Kto pisze plan
+sezonu** w ustawieniach klubu); on sam zawsze może go pisać.
+
+## Na kontrolę
+
+**Więcej** › **Konspekty treningów** › **Na kontrolę** pokazuje każdy termin grupy w miesiącu z jego konspektem albo
+z informacją **Brak konspektu**. Wybierz **Grupę** i **Miesiąc**, potem **Drukuj / PDF**, żeby mieć wersję papierową.
+
+## Poprawianie pomyłek
+
+- Błędne zaznaczenie obecności: zmień je i wybierz **Zapisz**, dopóki nie zamkniesz terminu. Termin zamknięty za
+  wcześnie może ponownie otworzyć tylko administrator klubu (**Otwórz ponownie** w panelu administracyjnym).
+- Termin odwołany przez pomyłkę: poproś administratora klubu, żeby przed godziną zakończenia wybrał
+  **Przywróć termin**.
+- Błędne powołanie: zmień je i wybierz **Zaktualizuj powołanie** przed rozpoczęciem terminu.
+- Niepotrzebny konspekt: otwórz go i wybierz **Usuń**. Administrator klubu może to cofnąć.
+- Gotówka zapisana na złe dziecko lub w złej kwocie: poproś skarbnika o storno wpłaty (**Storno** w należności).
 
 ## Rodziny, które jeszcze nie dołączyły
 

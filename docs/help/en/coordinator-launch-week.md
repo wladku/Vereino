@@ -39,7 +39,7 @@ A coach who has no account yet: ask the club administrator to create one. Send e
 
 ## Day 4: invite the families
 
-**More** › **Invitations** shows **Families joined** for your groups and the parents whose account waits for
+**More** › **Invitations** shows **Families with an account** for your groups and the parents whose account waits for
 activation. **Invite families (n)** opens the families you can invite: in **Section** choose a section or
 **All my sections**, check the numbers and choose **Send invitations (n)**. A guardian whose child is also in another
 section, who holds a staff role, or who has no e-mail is invited by the club office. To invite one parent at the
@@ -51,11 +51,28 @@ that group only.
 **Messages** › **New announcement** writes to your own sections, groups or sessions; the recipients get it in the app
 and by e-mail. On a group's page, **Absences (n open)** lists the open absence notices, injuries first.
 
-## Day 6: training outlines
+## Day 6: training outlines and the season plan
 
 A coach submits an outline with **Submit for review**. **More** › **Training outlines** › **Outlines to review** lists
 the submitted outlines of your sections, the longest waiting first. Choose **Approve**, or write a note and choose
 **Return with a note** (up to 1000 characters, no names of children). The review never blocks a session.
+
+**Training outlines** › **Season plan** › **Plan overview** shows the teams of your sections for this week and the
+next four: **Planned** or **No plan**, and how many sessions have an outline. Open a team's **Season plan** to read
+it. Its coaches write it, unless the club administrator chose **The section coordinator** under
+**Who writes the season plan**: then you write it yourself with **Add week** and **Save week**.
+
+**Training outlines** › **For an inspection** lists every session of a group of your sections in a month, with its
+outline or **No outline**. Choose the **Group** and the **Month**, then **Print / PDF** to show it at an inspection.
+
+## Fixing a mistake
+
+- A child added to the wrong group: **Move to another group**. A roster entry made by mistake: in the admin panel, on
+  the group's **Roster** tab, choose **Remove**; a child who really left gets **End membership** instead.
+- A session cancelled by mistake, or closed too early: only the club administrator can fix it, with
+  **Restore session** (before the session ends) or **Reopen session** in the admin panel.
+- An invitation sent to a wrong e-mail address: ask the club administrator to choose **Change login e-mail** on the
+  parent's **Account** tab. The invitation goes to the new address and the old link stops working.
 
 ## Ask the club administrator
 

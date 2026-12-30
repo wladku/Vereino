@@ -1,7 +1,7 @@
 # The coach at training
 
-You coach one or more groups. Vereino on your phone shows your sessions, who will come, and the attendance list you
-check off at the pitch.
+You coach one or more groups. Vereino on your phone shows your sessions, who will come, the attendance list you
+check off at the pitch, and your training outlines.
 
 ## Before the first training: sign in
 
@@ -38,6 +38,47 @@ The attendance list belongs to the session's coach, the section coordinator and 
 
 On the session choose **Cancel session** and write the reason. The participants, the guardians and the coaches are
 notified; when a coach cancels, the section's coordinators are notified too.
+
+## A match: the call-up
+
+On a match, a friendly or a tournament, **Call-up** on the session picks the squad. **Select all who said yes**,
+correct the list and choose **Send call-up**. Until the session starts you can change it and choose
+**Update call-up**.
+
+## Training outlines
+
+An outline is the plan of one session: its topic, its parts and its exercises.
+
+1. On the session, the **Outline** box shows the session's outline. With none yet, choose **Add outline** to write
+   one, **From a file** to type it or add a photo or PDF of it, **From my outlines** to copy one of your own
+   (**Copy into this session**), or **From the library** for a shared outline.
+2. **More** › **Training outlines** lists your outlines. **New outline** writes one for later; you copy it into any
+   session.
+3. When the outline is ready, choose **Submit for review**. The section coordinator approves it or returns it with a
+   note. Changing an approved outline sets it back to draft. The review never blocks a session.
+4. You can change an outline until 72 hours after its session ends; then it is read-only. **PDF** prints it.
+
+## The season plan
+
+**More** › **Training outlines** › **Season plan** shows a team's plan week by week: a theme and a goal for each
+week, and how many of its sessions already have an outline. When the team's coaches write the plan, choose
+**Add week**, fill in the **Theme** and the **Goal** and choose **Save week**; **New outline for this week** starts
+the week's outline. When the section coordinator writes it, you can only read it. The club administrator chooses who
+writes it (**Who writes the season plan** in the club settings) and can always write it.
+
+## For an inspection
+
+**More** › **Training outlines** › **For an inspection** lists every session of a group in a month with its outline
+or **No outline**. Choose the **Group** and the **Month**, then **Print / PDF** for a paper copy.
+
+## Fixing a mistake
+
+- A wrong attendance mark: change it and choose **Save** until you close the session. A session closed too early
+  can be reopened only by the club administrator (**Reopen session** in the admin panel).
+- A session cancelled by mistake: ask the club administrator to choose **Restore session** before its end time.
+- A wrong call-up: change it and choose **Update call-up** before the session starts.
+- An outline you no longer need: open it and choose **Delete**. The club administrator can undo it.
+- Cash recorded for the wrong child or amount: ask the treasurer to reverse the payment (**Reverse** on the charge).
 
 ## Families who have not joined yet
 

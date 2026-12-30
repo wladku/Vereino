@@ -40,7 +40,7 @@ Trener, który nie ma jeszcze konta: poproś administratora klubu o jego założ
 
 ## Dzień 4: zaproś rodziny
 
-**Więcej** › **Zaproszenia** pokazuje **Dołączone rodziny** Twoich grup i rodziców, których konto czeka na aktywację.
+**Więcej** › **Zaproszenia** pokazuje **Rodziny z kontem** Twoich grup i rodziców, których konto czeka na aktywację.
 **Zaproś rodziny (n)** otwiera rodziny, które możesz zaprosić: w polu **Sekcja** wybierz sekcję albo
 **Wszystkie moje sekcje**, sprawdź liczby i wybierz **Wyślij zaproszenia (n)**. Opiekuna, którego dziecko jest też
 w innej sekcji, który pełni funkcję w klubie albo nie ma e-maila, zaprasza biuro klubu. Żeby zaprosić jednego rodzica
@@ -52,12 +52,31 @@ na boisku, dotknij go, aby pokazać kod QR, albo wybierz **Kopiuj link** / **Udo
 **Wiadomości** › **Nowe ogłoszenie** pisze do Twoich sekcji, grup lub terminów; odbiorcy dostaną je w aplikacji
 i e-mailem. Na stronie grupy **Nieobecności (otwarte: n)** pokazuje otwarte zgłoszenia nieobecności, najpierw urazy.
 
-## Dzień 6: konspekty treningów
+## Dzień 6: konspekty treningów i plan sezonu
 
 Trener przekazuje konspekt przyciskiem **Przekaż do oceny**. **Więcej** › **Konspekty treningów** ›
 **Konspekty do oceny** pokazuje przekazane konspekty Twoich sekcji, najdłużej czekające na początku. Wybierz
 **Zatwierdź** albo wpisz uwagę i wybierz **Zwróć z uwagą** (do 1000 znaków, bez imion i nazwisk dzieci). Ocena nigdy
 nie blokuje terminu.
+
+**Konspekty treningów** › **Plan sezonu** › **Przegląd planów** pokazuje drużyny Twoich sekcji na ten tydzień i cztery
+kolejne: **Zaplanowany** albo **Bez planu** oraz ile terminów ma konspekt. Otwórz **Plan sezonu** drużyny, żeby go
+przeczytać. Piszą go jej trenerzy, chyba że administrator klubu wybrał **Koordynator sekcji** w polu
+**Kto pisze plan sezonu**: wtedy piszesz go sam przyciskami **Dodaj tydzień** i **Zapisz tydzień**.
+
+**Konspekty treningów** › **Na kontrolę** pokazuje każdy termin grupy Twoich sekcji w miesiącu z jego konspektem albo
+z informacją **Brak konspektu**. Wybierz **Grupę** i **Miesiąc**, potem **Drukuj / PDF**, żeby pokazać listę podczas
+kontroli.
+
+## Poprawianie pomyłek
+
+- Dziecko dodane do złej grupy: **Przenieś do innej grupy**. Wpis w składzie dodany przez pomyłkę: w panelu
+  administracyjnym, na zakładce **Skład** grupy, wybierz **Usuń**; dziecku, które naprawdę odeszło, wybierz
+  **Zakończ członkostwo**.
+- Termin odwołany przez pomyłkę albo zamknięty za wcześnie: poprawi to tylko administrator klubu, przyciskiem
+  **Przywróć termin** (przed zakończeniem terminu) albo **Otwórz ponownie** w panelu administracyjnym.
+- Zaproszenie wysłane na zły adres e-mail: poproś administratora klubu, żeby na zakładce **Konto** rodzica wybrał
+  **Zmień e-mail logowania**. Zaproszenie trafi na nowy adres, a stary link przestanie działać.
 
 ## Poproś administratora klubu
 
