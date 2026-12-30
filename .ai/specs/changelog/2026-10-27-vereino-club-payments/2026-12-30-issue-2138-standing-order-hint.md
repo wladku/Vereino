@@ -1,0 +1,1 @@
+| 2026-12-30 | P63 small part (#2138): `/club/payments` adds one standing-order sentence under the transfer hint (`payments.club.transfer.standingOrder`, en and pl), and the treasurer guide gains the week 2 step "First month: tell the families their payer code". Text and docs only; the "charges issued" notice stays a separate issue. |

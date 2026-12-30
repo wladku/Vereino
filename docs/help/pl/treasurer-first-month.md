@@ -28,6 +28,10 @@ i **Do zwrotu** pokazują, co czeka na Ciebie.
 - **Generuj okres** tworzy ręcznie należności miesiąca. Istniejące należności są pomijane, więc można to powtórzyć
   bezpiecznie. **Naliczenia składek** pokazują każde uruchomienie; **Cofnij** anuluje jego należności, które są
   jeszcze otwarte.
+- **Pierwszy miesiąc: przekaż rodzinom ich kod płatnika.** Każda rodzina ma jeden stały kod płatnika; znajdzie go na
+  stronie **Płatności** (`/club/payments`) w części **Zapłać przelewem**. Poproś, aby wpisywała go w tytule każdego
+  przelewu, a jeśli płaci zleceniem stałym, dodała go do zlecenia i sprawdzała kwotę przy każdej zmianie opłaty.
+  Przelewy bez kodu trafiają na zakładkę **Niedopasowane** na stronie **Wyciągi bankowe** i czekają na Ciebie.
 - **Dodaj należność** dodaje pojedynczą należność, np. opłatę za turniej.
 - Otwórz należność: **Zaksięguj wpłatę** zapisuje wpłatę otrzymaną jako **Gotówka** albo **Przelew**, a **Anuluj
   należność** anuluje ją z podaniem powodu. Płatność online można oddać przyciskiem **Zwróć**.
