@@ -6,7 +6,11 @@
 # together.
 # Build context is this directory (`docker build docker/vault`; Railway: Root Directory `docker/vault`), not the
 # repository root: Railway built the root `Dockerfile` for a service whose Dockerfile path named this file (#1326).
-FROM hashicorp/vault:1.21@sha256:4e33b126a59c0c333b76fb4e894722462659a6bec7c48c9ee8cea56fccfd2569
+FROM hashicorp/vault:2.2.3@sha256:df86384e9c87a4b5fdabfd7440a2f00ca5689cbc78742278d53900dec781bf0f
+
+# Since 2.0 the base image runs as `vault`. The entry script must start as root to take over the volume, which Railway
+# mounts owned by root; the upstream entrypoint then runs the server as `vault`.
+USER root
 
 COPY vault.hcl /vault/config/vault.hcl
 # Policies for the setup shell (docs/ops/key-store.md); outside /vault/config, which the server loads as config.

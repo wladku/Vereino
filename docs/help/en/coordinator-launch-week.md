@@ -7,8 +7,8 @@ only the groups of your own sections. Do the quick things on your phone and the 
 ## Day 1: sign in
 
 1. The club administrator gives you the coordinator role for your section and creates your account. Open the invitation
-   e-mail and choose **Set your password**. The link is valid for 48 hours; if it has expired, ask the club
-   administrator to choose **Send the invitation again** (the new link is valid for 7 days).
+   e-mail and choose **Open the invitation**, then **Set your password**. The link is valid for 7 days; if it has
+   expired, ask the club administrator to choose **Send the invitation again**.
 2. Sign in at your club's address. On the phone the menu has **Today**, **Calendar**, **Messages** and **More**.
    **More** › **Admin panel** opens the admin panel, where you plan the section on a computer.
 3. If you are also a parent in the club, the menu has a switch **as coach / coordinator** / **as member / guardian**.
