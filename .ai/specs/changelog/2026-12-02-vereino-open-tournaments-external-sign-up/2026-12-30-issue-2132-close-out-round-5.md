@@ -1,0 +1,1 @@
+| 2026-12-30 | Close-out round 5 (#2132, gap analysis round 5 P54): the banner "This spec is design-only: nothing is built in its PR." removed; all four phases are built (#1111, #1112, #1113, #1114). |

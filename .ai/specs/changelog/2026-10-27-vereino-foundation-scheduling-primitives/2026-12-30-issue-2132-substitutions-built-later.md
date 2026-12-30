@@ -1,0 +1,1 @@
+| 2026-12-30 | Close-out round 5 (#2132, gap analysis round 5 P54): the non-goal "Substitutions, the needing a coach list, the units report and coach settlement: nothing is built" notes that they were built later by `implemented/2026-12-13-vereino-coach-substitutions-and-settlement.md`. |

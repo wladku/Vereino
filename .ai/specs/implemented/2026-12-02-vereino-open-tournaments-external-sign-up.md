@@ -3,7 +3,7 @@
 **Date**: 2026-12-02
 **Status**: Implemented — all four phases built (#1111, #1112, #1113, #1114); epic E37 (#1075), story #1080, decision D-052; module and additive migrations pre-approved on #1075 (2026-12-02); Q-OE03 default applied and Q-OE06, Q-OE07, Q-OE10 answered by the owner on #1080 (2026-12-03); Q-OE11 (lawyer) blocks production enablement only
 
-> Use om-spec-writing for the process. This spec is design-only: nothing is built in its PR.
+> Use om-spec-writing for the process.
 
 Sources: D-052 (`.ai/specs/research/decisions/D-052-open-tournaments-external-sign-up.md`: open events, public sign-up
 without an account, the organiser decides, the entry fee is recorded and not collected online), D-041 and the section

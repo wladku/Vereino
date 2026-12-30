@@ -3,7 +3,7 @@
 **Date**: 2026-11-25
 **Status**: Implemented — phases 1–5 on `main`, AC-J01…AC-J12 met (close-out #1644, 2026-12-16); production gate: the release of phase 2 waits for the lawyer's confirmation of Q-J09 (batched lawyer list); approved by the product owner on 2026-11-26 ([owner decision on #788](https://github.com/wladku/Vereino/issues/788#issuecomment-7183799608)); issue #788, epic E26 #787, decision D-041 in PR #786
 
-> Use om-spec-writing for the process. This spec is design-only: nothing is built in its PR.
+> Use om-spec-writing for the process.
 
 Sources: D-041 (`.ai/specs/research/decisions/D-041-section-sign-up-form.md`, PR #786: a public sign-up form per
 section, decided by the section coordinator), D-029 (phone first for every role but the administrator), D-034 and the
