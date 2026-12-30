@@ -161,8 +161,13 @@ export const membershipMoveManySchema = z
 
 export type MembershipMoveManyInput = z.infer<typeof membershipMoveManySchema>
 
-/** Removes a membership entered by mistake (`?id=`, parity spec REQ-A03). */
-export const membershipDeleteSchema = z.object({ id: z.uuid() }).strict()
+/**
+ * Removes a membership entered by mistake (`?id=`, parity spec REQ-A03). `expectedUpdatedAt` is the version a nested
+ * caller without a request read (the undo of a people import, #2102); the route sends only `id` and the lock header.
+ */
+export const membershipDeleteSchema = z
+  .object({ id: z.uuid(), expectedUpdatedAt: z.iso.datetime().optional() })
+  .strict()
 
 export const membershipListQuerySchema = z.object({
   ...listQueryBase,
