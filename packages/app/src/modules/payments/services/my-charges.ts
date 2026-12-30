@@ -8,7 +8,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { AwilixContainer } from 'awilix'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
-import { Charge, Checkout, DiscountRule, Payment } from '../data/entities'
+import { Charge, Checkout, DiscountRule, Fee, Payment } from '../data/entities'
 import { settledCourseChargeIds } from '../data/queries'
 import { amountDueOf, isOverdue, paidTotal, remainingOf } from '../lib/charge-ledger'
 import { isOnlinePayable, returnState } from '../lib/checkout-rules'
@@ -36,6 +36,8 @@ export type MyChargeItem = {
   periodLabel: string | null
   /** A course charge's course (course fees spec REQ-CF04, #1489); null otherwise. */
   course: ChargeCourse | null
+  /** The group of the fee the charge was issued for (#2122); null for a charge without one. */
+  groupId: string | null
   dueDate: string
   amountDue: number
   /** The discount already deducted from `amountDue` (grosz). */
@@ -112,7 +114,8 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
       )
     : []
   const ruleIds = [...new Set(rows.flatMap((row) => (row.discountRuleId ? [row.discountRuleId] : [])))]
-  const [persons, clock, rules, courses] = await Promise.all([
+  const feeIds = [...new Set(rows.flatMap((row) => (row.sourceType === 'fee' && row.sourceId ? [row.sourceId] : [])))]
+  const [persons, clock, rules, courses, fees] = await Promise.all([
     findPersons(
       container,
       payer.scope,
@@ -122,6 +125,8 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
     // A rule deleted since still names the discount it granted.
     ruleIds.length ? em.find(DiscountRule, { id: { $in: ruleIds }, ...payer.scope }, { fields: ['id', 'name'] }) : [],
     courseOfCharges(container, payer.scope, rows),
+    // A fee deleted since still names its group (#2122).
+    feeIds.length ? em.find(Fee, { id: { $in: feeIds }, ...payer.scope }, { fields: ['id', 'groupId'] }) : [],
   ])
   const settled = await settledCourseChargeIds(
     em,
@@ -129,6 +134,7 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
     rows.map((row) => row.id),
   )
   const ruleNames = new Map(rules.map((rule) => [rule.id, rule.name]))
+  const feeGroups = new Map(fees.map((fee) => [fee.id, fee.groupId ?? null]))
   return rows.map((row): MyChargeItem => {
     const amountDue = amountDueOf(row)
     const paid = paidTotal(payments.filter((payment) => payment.chargeId === row.id))
@@ -143,6 +149,7 @@ async function chargeItems(container: AwilixContainer, payer: Payer, rows: Charg
       person: person ? { firstName: person.firstName, lastName: person.lastName } : null,
       periodLabel: row.periodLabel ?? null,
       course: courses.get(row.id) ?? null,
+      groupId: row.sourceType === 'fee' && row.sourceId ? (feeGroups.get(row.sourceId) ?? null) : null,
       dueDate,
       amountDue,
       discountAmount: row.discountAmount,

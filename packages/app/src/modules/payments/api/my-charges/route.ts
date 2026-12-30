@@ -33,6 +33,10 @@ const itemSchema = z.object({
   person: personSchema.describe('The debtor (the participant)'),
   periodLabel: z.string().nullable(),
   course: chargeCourseSchema,
+  groupId: z
+    .string()
+    .nullable()
+    .describe('The group of the fee the charge was issued for (#2122); null for a charge without one'),
   dueDate: z.string(),
   amountDue: z.number().int().describe('Grosz'),
   discountAmount: z.number().int().describe('The discount already deducted from `amountDue`'),
