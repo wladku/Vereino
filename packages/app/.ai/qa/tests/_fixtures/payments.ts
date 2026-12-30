@@ -221,10 +221,12 @@ export type MyChargesResult = CodedBody & {
     remaining: number
     discountAmount?: number
     discountName?: string | null
+    /** The group of the fee the charge was issued for (#2122). */
+    groupId?: string | null
   }[]
   total?: number
   checkouts?: { id: string; state: string }[]
-  history?: { id: string; status: string; periodLabel: string | null }[]
+  history?: { id: string; status: string; periodLabel: string | null; groupId?: string | null }[]
   transfer?: { bankAccount: string | null; recipient: string | null; payerCode: string } | null
   /** The wards another guardian pays: first names only (#298, DD-C06). */
   otherPayers?: { wardFirstName: string; payerFirstName: string }[]

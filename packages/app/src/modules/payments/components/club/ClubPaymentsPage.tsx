@@ -30,6 +30,7 @@ import { formatBankAccount } from '@vereino/core'
 import { MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import { formatDueDate, formatZloty, memberPeriodText } from '../../lib/charge-ledger'
 import { CLUB_PAYMENTS_HREF, PaymentsClubFrame } from './PaymentsClubFrame'
+import { ChargeSpot } from './ChargeSpot'
 import { courseChargeText, type ChargeCourseInfo, type Translate } from '../client-helpers'
 
 /** A charge's period on a member card: a course's sessions and term, a month by name, "One-off", or the label. */
@@ -47,6 +48,8 @@ export type MyCharge = {
   periodLabel: string | null
   /** A course charge's course (#1489). */
   course?: ChargeCourseInfo | null
+  /** The group of the fee the charge was issued for (#2122); the charge spot's context. */
+  groupId?: string | null
   dueDate: string
   amountDue: number
   discountAmount: number
@@ -197,6 +200,8 @@ function ChargeRow({
           ) : null}
         </span>
       </label>
+      {/* Outside the label, so a tap on a widget does not toggle the charge (#2122). */}
+      <ChargeSpot charge={charge} className="-mt-2 px-4 pb-4 pl-12" />
     </li>
   )
 }
@@ -586,6 +591,7 @@ function Payments() {
                   <span>{formatZloty(charge.amountDue)}</span>
                   <StatusTag status="success">{t('payments.club.charges.status.paid')}</StatusTag>
                 </span>
+                <ChargeSpot charge={charge} className="basis-full" />
               </li>
             ))}
           </ul>
