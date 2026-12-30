@@ -23,8 +23,10 @@
 
 ## Commands and results
 
-- `yarn jest src/modules/payments/__tests__/charge-spot.test.tsx src/modules/payments/lib/__tests__/charge-spot.test.ts --coverage=false` — first run failed: the platform adds `sharedState` to a widget's context (`toEqual` saw the extra key); the test now strips it; 7/7 pass.
+- `yarn jest src/modules/payments/__tests__/charge-spot.test.tsx src/modules/payments/lib/__tests__/charge-spot.test.ts --coverage=false` — first run failed: the platform adds `sharedState` to a widget's context (`toEqual` saw the extra key); the test now names the extra keys (only `sharedState`); 7/7 pass.
+- `yarn verify` (1st) — `FAIL lint`: `'_shared' is assigned a value but never used`, `Async arrow function has no 'await' expression` (test) and `Unexpected console statement no-console` (`componentDidCatch` in `ChargeSpot.tsx`, removed: React reports the error itself). `yarn format` reformatted `ChargeSpot.tsx`. `yarn verify --from lint`: all 23 steps passed.
+- `yarn test:integration:vereino --filter TEST-C11` — 1 passed (3.0 m): `groupId` on open and paid fee charges, every spot wrapper empty and hidden at 375 px in `en` and `pl`, light and dark, axe and no page overflow.
 
 ## Open problems / next steps
 
-- None so far.
+- None. `yarn verify` (final, full): all 28 steps passed. `yarn guard`: no blocking findings.
