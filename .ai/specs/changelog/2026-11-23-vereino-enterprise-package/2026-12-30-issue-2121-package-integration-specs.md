@@ -1,0 +1,1 @@
+| 2026-12-30 | #2121 (owner approval 2026-12-30): the overlay step also copies the integration specs the package ships for its modules (`packages/enterprise/.ai/qa/tests/<module id>/` into `packages/app/.ai/qa/tests/<module id>/`, replacing a stale app copy) so the app's discovery runs them; ENT-TEST-06 and a stub spec in the fixture prove it in the `enterprise-overlay` job |

@@ -11,9 +11,11 @@ import {
   CI_TRUST_FILE,
   ENTERPRISE_DIR,
   ENTERPRISE_PACKAGE,
+  ENTERPRISE_QA_TESTS_DIR,
   TEST_KEY_PAIR,
   checkEnterpriseManifest,
   ciTrustFile,
+  copyPackageQaTests,
   dropModuleCompanions,
   dropShadowedAppModules,
   GLOSSARY_STAYS_FILE,
@@ -321,4 +323,72 @@ test('dropShadowedAppModules also removes the companions of a dropped module', (
   fs.mkdirSync(path.join(root, `${QA_TESTS_DIR}/pilot_register`), { recursive: true })
   assert.deepEqual(dropShadowedAppModules(root), ['pilot_register'])
   assert.equal(fs.existsSync(path.join(root, `${QA_TESTS_DIR}/pilot_register`)), false)
+})
+
+test('copyPackageQaTests copies the specs of each package module and replaces a stale app copy (#2121)', () => {
+  const root = tree()
+  const write = (relativePath, content = '// x\n') => {
+    fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true })
+    fs.writeFileSync(path.join(root, relativePath), content)
+  }
+  const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8')
+  const exists = (relativePath) => fs.existsSync(path.join(root, relativePath))
+  for (const id of ['alpha', 'beta', 'gamma'])
+    fs.mkdirSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/${id}`), { recursive: true })
+  write(`${ENTERPRISE_DIR}/src/modules/zz_file_not_folder`)
+  write(`${ENTERPRISE_QA_TESTS_DIR}/alpha/A-1.spec.ts`, '// package alpha\n')
+  write(`${ENTERPRISE_QA_TESTS_DIR}/alpha/nested/meta.ts`, '// nested\n')
+  write(`${ENTERPRISE_QA_TESTS_DIR}/beta`, '// a file, not a folder\n')
+  write(`${ENTERPRISE_QA_TESTS_DIR}/_fixtures/isolation/inventory/alpha.json`, '{}')
+  write(`${ENTERPRISE_QA_TESTS_DIR}/not_a_module/N-1.spec.ts`)
+  write(`${QA_TESTS_DIR}/alpha/STALE.spec.ts`, '// stale\n')
+  write(`${QA_TESTS_DIR}/gamma/KEEP.spec.ts`, '// app gamma\n')
+  write(`${QA_TESTS_DIR}/people/P-1.spec.ts`, '// app people\n')
+  assert.deepEqual(copyPackageQaTests(root), ['alpha'])
+  assert.equal(read(`${QA_TESTS_DIR}/alpha/A-1.spec.ts`), '// package alpha\n')
+  assert.equal(read(`${QA_TESTS_DIR}/alpha/nested/meta.ts`), '// nested\n')
+  assert.equal(exists(`${QA_TESTS_DIR}/alpha/STALE.spec.ts`), false)
+  assert.equal(exists(`${QA_TESTS_DIR}/beta`), false)
+  assert.equal(exists(`${QA_TESTS_DIR}/not_a_module`), false)
+  assert.equal(exists(`${QA_TESTS_DIR}/_fixtures`), false)
+  assert.equal(read(`${QA_TESTS_DIR}/gamma/KEEP.spec.ts`), '// app gamma\n')
+  assert.equal(read(`${QA_TESTS_DIR}/people/P-1.spec.ts`), '// app people\n')
+  assert.deepEqual(copyPackageQaTests(root), ['alpha'])
+})
+
+test('copyPackageQaTests does nothing without package modules or package specs', () => {
+  assert.deepEqual(copyPackageQaTests(tree()), [])
+  const onlyModules = tree()
+  fs.mkdirSync(path.join(onlyModules, `${ENTERPRISE_DIR}/src/modules/alpha`), { recursive: true })
+  assert.deepEqual(copyPackageQaTests(onlyModules), [])
+  const onlySpecs = tree()
+  fs.mkdirSync(path.join(onlySpecs, `${ENTERPRISE_QA_TESTS_DIR}/alpha`), { recursive: true })
+  assert.deepEqual(copyPackageQaTests(onlySpecs), [])
+})
+
+test('main copies the package specs after dropping the shadowed module, so the package specs win, and says so', () => {
+  const root = tree()
+  const write = (relativePath, content) => {
+    fs.mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true })
+    fs.writeFileSync(path.join(root, relativePath), content)
+  }
+  fs.mkdirSync(path.join(root, 'packages/app/src/modules/pilot_register'), { recursive: true })
+  fs.mkdirSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/pilot_register`), { recursive: true })
+  write(`${QA_TESTS_DIR}/pilot_register/PUBLIC.spec.ts`, '// public\n')
+  write(`${ENTERPRISE_QA_TESTS_DIR}/pilot_register/PACKAGE.spec.ts`, '// package\n')
+  const io = capture()
+  assert.equal(main({ args: ['--root', root, '--no-install'], ...io }), 0)
+  assert.equal(fs.existsSync(path.join(root, `${QA_TESTS_DIR}/pilot_register/PUBLIC.spec.ts`)), false)
+  assert.equal(
+    fs.readFileSync(path.join(root, `${QA_TESTS_DIR}/pilot_register/PACKAGE.spec.ts`), 'utf8'),
+    '// package\n',
+  )
+  assert.ok(
+    io.out.some((line) =>
+      line.includes(`copied the Enterprise package's integration specs to ${QA_TESTS_DIR}/{pilot_register}`),
+    ),
+  )
+  const none = capture()
+  assert.equal(main({ args: ['--root', tree(), '--no-install'], ...none }), 0)
+  assert.ok(none.out.includes('the Enterprise package ships no integration specs of its modules'))
 })
