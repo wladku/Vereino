@@ -19,7 +19,7 @@ access to the private repository. The private repository starts as a copy of thi
   (`yarn test:integration:vereino --filter <module id>`), and their relative imports of the app's shared helpers
   (`../_fixtures/…`) resolve from there.
 - Stub modules `equipment` and `grant_settlement` (#1567), `skills` (#1598), `pilot_register` (#1601),
-  `staff_checks` (#1600), `host_venue` (#1700), `usage_statistics` (#1750), `operator_crm` (#1822) and `municipality_view` (#1892): `index.ts` with `metadata` and empty catalogs only, so the overlay build resolves the ids
+  `staff_checks` (#1600), `host_venue` (#1700), `usage_statistics` (#1750), `operator_crm` (#1822), `municipality_view` (#1892) and `venue_partner` (#2123): `index.ts` with `metadata` and empty catalogs only, so the overlay build resolves the ids
   `src/modules.ts` registers for the private package's real modules. In an overlay build `pilot_register` comes from
   this package instead of the public module.
 - No third-party dependency of its own: every import is a `peerDependency` with exactly the app's range, so the overlay

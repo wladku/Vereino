@@ -167,5 +167,7 @@ if (parseBooleanWithDefault(process.env.NEXT_PUBLIC_VEREINO_ENTERPRISE, false)) 
   // The municipality view of activities and facilities in a municipality's area, an Enterprise module (D-070, epic #1840;
   // #1892).
   enabledModules.push({ id: 'municipality_view', from: '@vereino/enterprise' })
+  // The venue partner, an Enterprise module (owner decision of 2026-12-30; #2123).
+  enabledModules.push({ id: 'venue_partner', from: '@vereino/enterprise' })
 }
 // enterprise-switch:end
