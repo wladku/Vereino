@@ -90,6 +90,22 @@ osobisty link, ważny 7 dni. Wyślij trenerom [przewodnik dla trenera](coach-at-
 Na stronie **Publikacja** (`/backend/club/publication`) włącz **Publikuj stronę klubu** i wybrane bloki, potem
 **Zapisz publikację**. Strona jest wtedy pod adresem klubu i rodziny mogą znaleźć klub.
 
+## Poprawianie pomyłek
+
+- Zły plik w imporcie: przed zatwierdzeniem wybierz **Anuluj import**; nic nie zostanie zapisane.
+- Osoba dodana przez pomyłkę: na zakładce **Odejście** osoby, w części **Dodana przez pomyłkę?**, wybierz
+  **Usuń osobę**. Usunąć można tylko osobę bez żadnej historii w klubie; w przeciwnym razie panel pokazuje, co
+  trzyma osobę, każdą rzecz z linkiem **Otwórz**. Usunięcie możesz cofnąć w historii zmian.
+- Zły e-mail logowania: na zakładce **Konto** osoby wybierz **Zmień e-mail logowania**. Konto, które nie jest jeszcze
+  aktywne, dostanie zaproszenie na nowy adres, a stary link przestanie działać.
+- Konto, które trzeba od razu zatrzymać: **Zablokuj** na zakładce **Konto** wylogowuje osobę; **Odblokuj** ją
+  przywraca.
+- Osoba, która nie może przejść drugiego składnika (Google albo kod z e-maila): po potwierdzeniu jej tożsamości, np.
+  oddzwaniając na numer z jej karty, wybierz **Zresetuj drugi składnik** na zakładce **Konto**.
+- Termin odwołany przez pomyłkę: otwórz go w panelu administracyjnym i wybierz **Przywróć termin** (przed godziną
+  zakończenia). Termin zamknięty za wcześnie: **Otwórz ponownie**. Oba wymagają podania powodu. Może to zrobić tylko
+  administrator, nie trener ani koordynator.
+
 ## Gotowe
 
 Gdy pierwszy trener się zaloguje, każdy wymagany krok ma stan **Gotowe**, a widżet zwija się do jednej linii („KS

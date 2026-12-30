@@ -40,6 +40,15 @@ If the club asks for a declaration before a session, answer **Attending** or **N
 The coach sees the absence on the attendance list. Do not write medical details in the note. Plans changed? Open the
 notice on the child's page and choose **Withdraw the notice**.
 
+## Fixing a mistake
+
+- A wrong answer to a declaration: choose the other answer on the session. Once the session has started, the
+  declarations are closed.
+- An absence reported for the wrong session: on the session choose **Withdraw the absence**.
+- If the club uses **Duties**: **Withdraw** takes you off a duty until its deadline; after it, **Ask for a swap**. You
+  stay on the duty until someone takes over.
+- Wrong details of your child, or a child missing: ask the coach or the club office.
+
 ## 5. Other places in the menu
 
 - **Messages**: the club's announcements; **Write to the coach** sends a message to the staff you choose.

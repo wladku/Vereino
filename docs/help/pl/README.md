@@ -5,7 +5,7 @@ Krótkie przewodniki dla osób, które prowadzą klub. Każdy to jedno zadanie d
 - [Pierwszy wieczór administratora](administrator-first-evening.md) — od e-maila z zaproszeniem do klubu, do którego
   mogą dołączyć rodziny.
 - [Trener na treningu](coach-at-training.md) — Twoje grupy w telefonie, lista obecności, nieobecność albo odwołany
-  termin.
+  termin, konspekty treningów i plan sezonu.
 - [Pierwsze logowanie opiekuna](guardian-first-sign-in.md) — ustaw hasło z zaproszenia, zobacz terminy dziecka i zgłoś
   nieobecność. Wyślij tę stronę rodzinom.
 - [Pierwszy miesiąc skarbnika](treasurer-first-month.md) — cenniki i zniżki, należności miesiąca, wyciągi bankowe

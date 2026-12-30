@@ -40,6 +40,14 @@ Jeśli klub prosi o deklarację przed terminem, odpowiedz w terminie **Będzie**
 Trener widzi nieobecność na liście obecności. Nie wpisuj w notatce szczegółów medycznych. Plany się zmieniły? Otwórz
 zgłoszenie na stronie dziecka i wybierz **Wycofaj zgłoszenie**.
 
+## Poprawianie pomyłek
+
+- Zła odpowiedź na deklarację: wybierz w terminie drugą odpowiedź. Po rozpoczęciu terminu deklaracje są zamknięte.
+- Nieobecność zgłoszona w złym terminie: w terminie wybierz **Cofnij nieobecność**.
+- Jeśli klub korzysta z **Dyżurów**: **Rezygnuję** zdejmuje Cię z dyżuru do terminu rezygnacji; po nim wybierz
+  **Poproś o zastępstwo**. Do czasu przejęcia dyżur jest Twój.
+- Błędne dane dziecka albo brak dziecka: poproś trenera albo biuro klubu.
+
 ## 5. Inne miejsca w menu
 
 - **Wiadomości**: komunikaty klubu; **Napisz do trenera** wysyła wiadomość do wybranych osób z kadry.

@@ -56,6 +56,18 @@ zbierają gotówkę w swoich grupach; gdy trener ją przekazuje, dostajesz powia
 - **Płatność online** (`/backend/payments/online`): własne klucze Stripe klubu; strona opisuje kroki, potem
   **Sprawdź i zapisz**.
 
+## Poprawianie pomyłek
+
+- Wpłata zaksięgowana na złą należność albo w złej kwocie, także gotówka przyjęta przez trenera: otwórz należność
+  i przy wpłacie wybierz **Storno**. Powstaje zapis storna; sama wpłata zostaje w historii. Potem zaksięguj ją
+  ponownie.
+- Należność, której nie powinno być: **Anuluj należność** z podaniem powodu. Cały miesiąc naliczony przez pomyłkę:
+  **Cofnij** w **Naliczeniach składek** anuluje należności tego uruchomienia, które są jeszcze otwarte.
+- Przelew potwierdzony dla złego płatnika: na stronie **Wyciągi bankowe**, zakładka **Zaksięgowane**, wybierz
+  **Cofnij**; jego wpłaty zostaną stornowane, a przelew wróci do zakładki **Do potwierdzenia**. Przelew pominięty
+  przez pomyłkę: zakładka **Pominięte**, **Przywróć** przenosi go do **Niedopasowane**.
+- Zły płatnik albo brak dziecka: poproś administratora klubu.
+
 ## Co widzą płacący
 
 Opiekunowie widzą swoje należności na stronie **Płatności** (`/club/payments`): płacą online przyciskiem **Zapłać**
