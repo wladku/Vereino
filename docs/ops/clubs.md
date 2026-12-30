@@ -105,7 +105,9 @@ Send the administrator, in Polish and English as they prefer:
   ([`docs/help/en/administrator-first-evening.md`](../help/en/administrator-first-evening.md),
   [`docs/help/pl/administrator-first-evening.md`](../help/pl/administrator-first-evening.md)); the guides for coaches
   and guardians are in [`docs/help/`](../help/README.md), and the "Start of the club" widget links them (#1877);
-- how to reach the maintainers (support address) and the release window (`deploy.md`, *Release window*).
+- how to reach the maintainers (support address) and the release window (`deploy.md`, *Release window*);
+- the baseline the club records before its families are invited: the treasurer's family count and overdue amount,
+  and 4 weeks of Messenger declarations in one group, starting now (step 5, *Before you invite: record the baseline*).
 
 ## 5. The club's first steps (the administrator, with the operator on call)
 
@@ -143,6 +145,30 @@ guide, day 3).
    - commit. People, guardianships and group memberships are created; each can be undone on its own record. The
      staged rows and the file are deleted 30 days after the commit (`people:purge-import-rows`);
    - re-importing the same sheet with the identifier column matches the people instead of creating them twice.
+
+**Before you invite: record the baseline** (operator; gap analysis round 5, P61; #2136). The primary metric compares
+the club after the move with the club before it (club management spec
+[`implemented/2026-10-20-vereino-club-management.md`](../../.ai/specs/implemented/2026-10-20-vereino-club-management.md),
+*Overview and Success Measures*, Baseline; product brief, *Collection plan*). Once the families are invited the
+"before" numbers are gone, so ask for them before the first send (step 5a) and do not send until they are in or the
+club has said it cannot give them. Not a line of the widget; the operator runs it with the club.
+
+- **Ask the club for these counts**, one data request each, written from
+  [`.ai/specs/research/templates/data-request.md`](../../.ai/specs/research/templates/data-request.md):
+  - *from the treasurer* (or the administrator where there is none): the **number of families** paying fees and the
+    **overdue amount** (the sum in PLN and the number of families behind) **at the end of the last month** before the
+    invitations, from the club's own spreadsheet or bank statement;
+  - *from a coach or coordinator of one group*: the **attendance declarations in Messenger** (or the club's other
+    chat) for **4 weeks** in that one group: the number of poll answers and absence messages, and the number of
+    training sessions and children in the group. Ask at the hand-over (step 4), so the 4 weeks end before the send;
+    choose a group that will be invited, so its row in *Declarations in Vereino by group* (below) is the "after".
+- **Counts only.** Ask for totals, never a list of names, amounts per family, a screenshot or an export of the chat;
+  the data request's last line says so. Filter and period are the last full month (treasurer) and the 4 weeks named
+  (group).
+- **Where it lands.** Keep the filled data requests and the figures outside the public repository, with the club's
+  onboarding notes, as the interview notes are ("not public", `.ai/specs/research/README.md`). In the club's
+  onboarding issue write only that the baseline was recorded and on which date, or that the club could not give it;
+  no figures. A club that cannot give a count leaves that baseline `unknown`; the invitations go ahead.
 
 **5a. Families invited** (optional line of the widget, catalogue position 5.5; family invitations spec
 `.ai/specs/2026-12-19-vereino-family-invitations-after-import.md`, E53; #1936, #2047, #2048, #2049). The line is done
@@ -254,7 +280,8 @@ coordinator) opens **Declarations in Vereino** (`/backend/activities/reports/dec
 for the weeks after the invitation. Under the section table, **Declarations in Vereino by group** shows the invited
 group's own row: the same counts as the section (answered in the app or by a personal link before the start, staff
 entries never count), only for groups that had a completed session in the period; the API carries them as `groups`
-under each section of `GET /api/activities/reports/declaration-share`. Counts only, never a name.
+under each section of `GET /api/activities/reports/declaration-share`. Counts only, never a name. Compare the baseline
+group's row with its Messenger count recorded before the send (step 5, *Before you invite: record the baseline*).
 
 ## A run that stopped halfway
 
