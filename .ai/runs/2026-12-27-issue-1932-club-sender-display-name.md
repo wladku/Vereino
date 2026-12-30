@@ -69,3 +69,20 @@
 - Production: set `NOTIFICATIONS_EMAIL_FROM` to the value in `docs/ops/email.md` step 3 (display name `Vereino`) after this is deployed (owner action,
   `docs/ops/email.md` step 3); with the bare address, club e-mails already show the club name and operator e-mails
   show the bare address.
+
+## 2026-12-30 — om-auto-fix-pr (cezar run `f9797e1f`)
+
+Trigger: `gate` and `integration (shard 10/12)` red on head `f5611115b` (CI run 52717157033), PR labeled
+`merge-train-failed`.
+
+- Branch already contains `origin/main` (`5c2739c80`); nothing to merge.
+- `gate`: fails only at the Guard step on the same finding as before (`package.json:97` [new-dependency]
+  `@open-mercato/channel-resend@npm:0.11.0` added to `resolutions`). That entry is the local patch the owner accepted on
+  #1932; `guard-approved` is still missing, and only the owner may add it. No code change can make `gate` green.
+- `integration (shard 10/12)`: infra, not this change. The shard's runner was slow (each test 1–6.5 min, the other 11
+  shards finished in 34–53 min), so Playwright hit its 50 min global timeout after 18 passed tests; 57 did not run.
+  The only retried test, `TEST-A16` (activities), passed on retry. No failing assertion touches e-mail or the patched
+  adapter. The new commit reruns the shard.
+- The upstream record `.ai/upstream/2026-12-23-operator-sender-drops-display-name.md` now says `status: filed` with
+  the link to open-mercato/open-mercato#14528 (filed after the owner's approval on #1932, 2026-12-27).
+- Owner action still open: add `guard-approved` and rerun `gate` on the latest head.

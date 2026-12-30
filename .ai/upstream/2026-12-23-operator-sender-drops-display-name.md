@@ -1,8 +1,8 @@
 ---
 title: "feat(channel-resend): keep a caller's display name in front of the operator sender address"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/14528"
 found: 2026-12-23
 open_mercato_version: 0.11.0
 ---
