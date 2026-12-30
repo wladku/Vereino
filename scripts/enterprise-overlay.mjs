@@ -23,6 +23,12 @@
 //      only describe that module go with it, or the public checks would still expect it: its id in
 //      `packages/app/vereino-modules.json`, its QA tests `packages/app/.ai/qa/tests/<id>/`, its isolation inventory and
 //      seed, and its keys in the glossary stays-list (#1750);
+//   4b. copies the integration specs the package ships for each of its modules
+//      (`packages/enterprise/.ai/qa/tests/<id>/` to `packages/app/.ai/qa/tests/<id>/`, #2121): the integration discovery
+//      scans only the app, so the package's specs would otherwise never run. A stale app folder of that id is replaced,
+//      so the package's own specs win; the copies sit next to the app's specs, so their relative imports of the shared
+//      helpers (`../_fixtures/…`) resolve as in the app. A module without specs in the package leaves the app alone;
+//      the package's `_fixtures` are read in place (`VEREINO_ISOLATION_MODULES_ROOT`, #1568) and never copied;
 //   5. with `--ci` only, writes `packages/app/.mercato/enterprise-ci-trust.json`, which adds the committed TEST licence
 //      key pair's public key to the trusted list. The gate trusts it only with `VEREINO_CI=true` and warns at every
 //      boot (DD-E11); the Dockerfile never passes `--ci`.
@@ -50,6 +56,7 @@ export const VEREINO_MODULES_FILE = 'packages/app/vereino-modules.json'
 export const QA_TESTS_DIR = 'packages/app/.ai/qa/tests'
 export const ISOLATION_DIR = `${QA_TESTS_DIR}/_fixtures/isolation`
 export const GLOSSARY_STAYS_FILE = 'packages/app/scripts/check-glossary.vocabulary-stays.json'
+export const ENTERPRISE_QA_TESTS_DIR = `${ENTERPRISE_DIR}/.ai/qa/tests`
 
 const USAGE = 'Usage: enterprise-overlay.mjs [--root <repo-root>] [--ci] [--no-install]'
 
@@ -203,6 +210,27 @@ export function dropModuleCompanions(rootDir, id) {
   })
 }
 
+/**
+ * Copies the package's integration specs of each package module into the app's QA tests (step 4b), replacing an app
+ * folder of the same id, and returns the copied ids, sorted. Only folders named like a package module are copied.
+ */
+export function copyPackageQaTests(rootDir) {
+  const packageModules = path.join(rootDir, ENTERPRISE_MODULES_DIR)
+  const packageTests = path.join(rootDir, ENTERPRISE_QA_TESTS_DIR)
+  if (!fs.existsSync(packageModules) || !fs.existsSync(packageTests)) return []
+  const copied = []
+  for (const entry of fs.readdirSync(packageModules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const source = path.join(packageTests, entry.name)
+    if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) continue
+    const target = path.join(rootDir, QA_TESTS_DIR, entry.name)
+    fs.rmSync(target, { recursive: true, force: true })
+    fs.cpSync(source, target, { recursive: true })
+    copied.push(entry.name)
+  }
+  return copied.sort()
+}
+
 export function overlay({ rootDir, ci, install }, { log, logError, runInstall = runYarnInstall }) {
   const file = (relativePath) => path.join(rootDir, relativePath)
   const readJson = (relativePath) => JSON.parse(fs.readFileSync(file(relativePath), 'utf8'))
@@ -235,6 +263,12 @@ export function overlay({ rootDir, ci, install }, { log, logError, runInstall = 
     dropped.length > 0
       ? `removed the public ${APP_MODULES_DIR}/{${dropped.join(',')}}: the Enterprise package ships these modules`
       : 'no public app module shadows an Enterprise module',
+  )
+  const copiedTests = copyPackageQaTests(rootDir)
+  log(
+    copiedTests.length > 0
+      ? `copied the Enterprise package's integration specs to ${QA_TESTS_DIR}/{${copiedTests.join(',')}}`
+      : 'the Enterprise package ships no integration specs of its modules',
   )
   const linkProblem = linkPackagesNodeModules(rootDir)
   if (linkProblem) return fail([linkProblem])

@@ -14,6 +14,10 @@ access to the private repository. The private repository starts as a copy of thi
 - Isolation fixtures under `.ai/qa/tests/_fixtures/isolation/`: `inventory/enterprise_demo.json` (read by
   `route-isolation:check --modules-root`) and `seed-enterprise_demo.ts` (loaded by ISSUE-628 with
   `VEREINO_ISOLATION_MODULES_ROOT=../enterprise/src/modules`; default export = the module seed, optional `check`).
+- A stub integration spec `.ai/qa/tests/enterprise_demo/ENT-TEST-06-package-spec.spec.ts` (#2121): the overlay copies
+  each module's `.ai/qa/tests/<module id>/` into the app's QA tests, so the app's discovery runs the package's specs
+  (`yarn test:integration:vereino --filter <module id>`), and their relative imports of the app's shared helpers
+  (`../_fixtures/…`) resolve from there.
 - Stub modules `equipment` and `grant_settlement` (#1567), `skills` (#1598), `pilot_register` (#1601),
   `staff_checks` (#1600), `host_venue` (#1700), `usage_statistics` (#1750), `operator_crm` (#1822) and `municipality_view` (#1892): `index.ts` with `metadata` and empty catalogs only, so the overlay build resolves the ids
   `src/modules.ts` registers for the private package's real modules. In an overlay build `pilot_register` comes from
