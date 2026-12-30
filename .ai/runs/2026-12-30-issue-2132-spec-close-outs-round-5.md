@@ -33,7 +33,9 @@ No UI text changed, so no catalog (en/pl) work. No example club named.
 ## Commands and results
 
 - Broken spec paths in the three link files: checked with a loop over `grep -noE "\.ai/specs/…\.md"` + `test -f`; none left after the fix.
-- `yarn verify`: see the PR body.
+- `yarn guard`: no blocking findings. `yarn spec-changelogs:check`: valid.
+- `yarn verify`: all 28 steps passed (lint: one existing warning in `packages/ui/src/member/error-summary-model.ts`, not from this change; build 295 s).
+- No integration test: docs only, no test file changed.
 
 ## Open problems / next steps
 
