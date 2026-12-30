@@ -195,7 +195,7 @@ test('a COPY without a mode into a non-root stage fails unless a root RUN chmod 
   )
 })
 
-test('the key store Dockerfile is checked; its root final stage is allowed only there and only without USER (#1264)', () => {
+test('the key store Dockerfile is checked; its root final stage is allowed only there (#1264)', () => {
   const VAULT = 'docker/vault/Dockerfile'
   assert.ok(DOCKERFILES.includes(VAULT))
   assert.deepEqual(ROOT_FINAL_STAGES, { [VAULT]: 'vault' })
@@ -205,10 +205,13 @@ test('the key store Dockerfile is checked; its root final stage is allowed only 
   assert.deepEqual(checkDockerfile('docker/backup/Dockerfile', vault), [
     'docker/backup/Dockerfile:1: the final stage sets no USER, so the image runs as root',
   ])
-  // An explicit USER root is not covered by the exception.
-  assert.deepEqual(checkDockerfile(VAULT, `${vault}USER root\n`), [
-    `${VAULT}: the final stage runs as root (USER root)`,
+  // Vault 2 images run as `vault`, so the file asks for root itself; only this file may.
+  assert.deepEqual(checkDockerfile(VAULT, `${vault}USER root\n`), [])
+  assert.deepEqual(checkDockerfile('docker/backup/Dockerfile', `${vault}USER root\n`), [
+    'docker/backup/Dockerfile: the final stage runs as root (USER root)',
   ])
+  // Copies are still checked for `vault` then.
+  assert.equal(checkDockerfile(VAULT, `${vault.replace('--chmod=0644 ', '')}USER root\n`).length, 1)
   // The other rules apply to the key store image: digest pin, secret ARG, mount type.
   assert.deepEqual(checkDockerfile(VAULT, vault.replace(`@${DIGEST}`, '')), [
     `${VAULT}:1: base image "hashicorp/vault:1.21" is not pinned by digest (use <image>:<tag>@sha256:<digest>)`,
