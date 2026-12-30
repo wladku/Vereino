@@ -8,7 +8,8 @@ znać, gdy dziecko nie przyjdzie, i czytasz wiadomości klubu. Ta strona zajmie 
 Zaproszenie dostajesz na jeden z dwóch sposobów:
 
 - **E-mail** od klubu („KS Victoria zaprasza Cię do Vereino”). Wybierz **Otwórz zaproszenie**, potem
-  **Ustaw hasło**. Link jest ważny 7 dni, także link wysłany przez klub ponownie albo w przypomnieniu.
+  **Ustaw hasło**. Link jest ważny 7 dni, także link wysłany przez klub ponownie albo w e-mailu z przypomnieniem,
+  jeśli serwer Twojego klubu je wysyła (nie każdy jeszcze to robi).
 - **Osobisty link albo kod QR** od trenera. Otwórz go i wybierz **Ustaw hasło**.
 
 Wpisz hasło dwa razy i zapisz je. Otworzy się strona logowania: zaloguj się swoim e-mailem i nowym hasłem. Zobaczysz

@@ -179,6 +179,12 @@ once at least one family of a current participant has an invited or active accou
   only where `VEREINO_INVITATION_REMINDERS=on` (`deploy.md`, *Variables*; staging on, production unset until Q-FI06
   is answered); elsewhere it only counts. After the reminder window, record the result with *How the families
   activated their accounts* below.
+- **Tell the administrator whether reminders go out (#2135).** The club setting describes the reminder and shows a
+  number of days (default 5) whatever the server does: the settings page does not show the switch. While production
+  runs without `VEREINO_INVITATION_REMINDERS=on`, tell the administrator before the send that **no reminder e-mail
+  goes out on this server yet**, so the setting changes nothing, and that families who have not joined after a few
+  days need a nudge from the club: **Send the invitation again** on the guardian's Account tab, or a coach's link or QR
+  code. Tell them again once the switch is on.
 - **Help pages.** The administrator's step is
   [`administrator-first-evening.md` §8](../help/en/administrator-first-evening.md#8-invite-the-families)
   ([pl](../help/pl/administrator-first-evening.md#8-zaproś-rodziny)); send the families the guardian's guide

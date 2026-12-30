@@ -8,7 +8,8 @@ will not come, and read the club's messages. This page takes five minutes.
 You get an invitation in one of two ways:
 
 - **An e-mail** from the club ("KS Victoria invites you to Vereino"). Choose **Open the invitation**, then
-  **Set your password**. The link is valid for 7 days, also in a link the club sends again or in the reminder.
+  **Set your password**. The link is valid for 7 days, also in a link the club sends again or in a reminder e-mail,
+  if your club's server sends one (not every server does yet).
 - **A personal link or QR code** from the coach. Open it and choose **Set your password**.
 
 Enter the password twice and save it. The sign-in page opens: sign in with your e-mail and the new password. You see
