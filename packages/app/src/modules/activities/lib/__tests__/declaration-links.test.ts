@@ -5,6 +5,9 @@ import {
   MAX_LINKS_PER_HOUR,
   declarationLinkPath,
   expiredLinkRequestPath,
+  familyReminderKey,
+  familyReminderOffered,
+  familyReminderRefusal,
   linkExpiry,
   linkRequestOpen,
   linkPersonIds,
@@ -88,6 +91,28 @@ describe('evening reminders', () => {
     expect(reminderKey('occ', 'mum')).toBe('activities:declaration-reminder:occ:mum')
     expect(DECLARATION_REMINDERS_CRON).toBe('0 18 * * *')
     expect(MAX_LINKS_PER_HOUR).toBe(3)
+  })
+})
+
+describe("the coach's reminder of the unanswered families (#2101)", () => {
+  it('keys one dispatch per session', () => {
+    expect(familyReminderKey('occ')).toBe('activities:family-reminder:occ')
+  })
+
+  it('refuses a closed session first, then a session without "no answer"', () => {
+    expect(familyReminderRefusal('confirm', 'open')).toBeNull()
+    expect(familyReminderRefusal('absence_only', 'open')).toBe('family_reminder_not_confirm')
+    expect(familyReminderRefusal('confirm', 'closed')).toBe('family_reminder_closed')
+    expect(familyReminderRefusal('absence_only', 'not_planned')).toBe('family_reminder_closed')
+  })
+
+  it('offers the button only for an open confirm session not reminded yet with somebody unanswered', () => {
+    const open = { kind: 'confirm', window: 'open', sentAt: null, unanswered: 2 } as const
+    expect(familyReminderOffered(open)).toBe(true)
+    expect(familyReminderOffered({ ...open, sentAt: '2026-11-05T12:00:00.000Z' })).toBe(false)
+    expect(familyReminderOffered({ ...open, unanswered: 0 })).toBe(false)
+    expect(familyReminderOffered({ ...open, window: 'closed' })).toBe(false)
+    expect(familyReminderOffered({ ...open, kind: 'absence_only' })).toBe(false)
   })
 })
 

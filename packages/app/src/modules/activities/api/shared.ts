@@ -725,6 +725,16 @@ export const attendanceListSchema = z.object({
     .boolean()
     .describe('False when the club setting coach_may_cancel is off and the caller holds only a coach grant (#199)'),
   closedBy: closedBySchema,
+  familyReminder: z
+    .object({
+      sentAt: z.string().nullable().describe('When a coach reminded the unanswered families of the session (#2101)'),
+      offered: z
+        .boolean()
+        .describe(
+          'The list offers "Remind who has not answered": a planned `confirm` session before its start, not reminded yet, with somebody unanswered',
+        ),
+    })
+    .describe('POST /occurrences/{id}/remind-unanswered: once per session'),
   timeZone: z.string(),
   rows: z.array(
     z.object({

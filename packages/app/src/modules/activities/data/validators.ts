@@ -344,6 +344,9 @@ export const declarationLinkDeclareSchema = z
 /** `activities.attendance.declare_by_link`: the route's body plus the raw token from the path. */
 export const declareByLinkSchema = declarationLinkDeclareSchema.extend({ token: z.string().min(1).max(200) }).strict()
 
+/** `activities.declaration_links.remind_unanswered` (#2101): the session whose unanswered families are reminded. */
+export const remindUnansweredSchema = z.object({ id: z.uuid() }).strict()
+
 /** `activities.declaration_links.send_reminders` (job): `now` replays another evening (operators, tests). */
 export const sendRemindersSchema = z.object({ now: instantSchema.optional() }).strict()
 

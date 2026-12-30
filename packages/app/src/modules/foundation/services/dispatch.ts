@@ -235,8 +235,11 @@ export async function enqueuePacedEmails(
 export async function publishDispatch(
   container: AwilixContainer,
   dispatchId: string,
-  scope: DispatchScope,
+  callerScope: DispatchScope,
 ): Promise<void> {
+  // The jobs carry the scope and the worker parses them strictly: a caller's object with more keys (a command result)
+  // would make every job "malformed" and skipped (lesson `dispatch-publish-takes-only-the-scope`; #1529, #2101).
+  const scope: DispatchScope = { tenantId: callerScope.tenantId, organizationId: callerScope.organizationId }
   try {
     const em = container.resolve<EntityManager>('em').fork()
     const { emailIds, hasInApp } = await queuedDeliveriesOf(em, scope, dispatchId)
@@ -347,6 +350,11 @@ export type DispatchService = {
    */
   existingKeys(keys: readonly string[], scope: DispatchScope): Promise<Set<string>>
   /**
+   * When the dispatch of one idempotency key was written in the organization, or null when there is none — the "sent
+   * at" of a message sent once per record (a coach's reminder of one session, #2101).
+   */
+  keySentAt(key: string, scope: DispatchScope): Promise<Date | null>
+  /**
    * The delivery counts of several dispatches by status, keyed by dispatch id (a dispatch without rows is absent);
    * `options.channel` counts one channel only.
    */
@@ -402,9 +410,20 @@ export async function existingDispatchKeys(
   return found
 }
 
+/** When the dispatch of `key` was written in the organization; null when the key has no dispatch there. */
+export async function dispatchKeySentAt(em: EntityManager, key: string, scope: DispatchScope): Promise<Date | null> {
+  const row = await em.findOne(
+    Dispatch,
+    { tenantId: scope.tenantId, organizationId: scope.organizationId, idempotencyKey: key },
+    { fields: ['id', 'createdAt'] },
+  )
+  return row ? row.createdAt : null
+}
+
 export function createDispatchService(container: AwilixContainer): DispatchService {
   return {
     existingKeys: (keys, scope) => existingDispatchKeys(container.resolve<EntityManager>('em').fork(), keys, scope),
+    keySentAt: (key, scope) => dispatchKeySentAt(container.resolve<EntityManager>('em').fork(), key, scope),
     enqueue: (em, request, ctx) => enqueueDispatch(em, request, { ...ctx, container }),
     publish: (dispatchId, scope) => publishDispatch(container, dispatchId, scope),
     deliveriesOf: (dispatchId, page, ctx) => deliveriesOf(dispatchId, page, { ...ctx, container }),
