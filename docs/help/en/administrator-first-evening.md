@@ -8,9 +8,10 @@ their parents (CSV or XLSX).
 
 ## 1. Sign in
 
-1. Open the invitation e-mail and choose **Set your password**. The link is valid for 48 hours; if it has expired,
+1. Open the invitation e-mail and choose **Set up your password**. The link is valid for 48 hours; if it has expired,
    ask the person who created the club for a new one.
-2. Set the password. The admin panel opens with the dashboard.
+2. Set the password, then sign in with it. **Check your e-mail** asks for the six-digit code from the e-mail: enter it
+   and choose **Sign in**. The admin panel opens with the dashboard.
 3. The **Start of the club** widget on the dashboard lists the steps below, each with **To do** or **Done**. Click a
    step to open its page. Come back to the dashboard to see what is left.
 

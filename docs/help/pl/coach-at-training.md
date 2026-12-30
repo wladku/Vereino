@@ -5,8 +5,8 @@ odhaczasz na boisku.
 
 ## Przed pierwszym treningiem: zaloguj się
 
-1. Klub wysyła Ci e-mail z zaproszeniem. Wybierz **Ustaw hasło** i ustaw je. Link jest ważny 48 godzin; jeśli wygasł,
-   poproś administratora klubu, żeby wybrał **Wyślij zaproszenie ponownie** (nowy link jest ważny 7 dni).
+1. Klub wysyła Ci e-mail z zaproszeniem. Wybierz **Otwórz zaproszenie**, potem **Ustaw hasło**. Link jest ważny
+   7 dni; jeśli wygasł, poproś administratora klubu, żeby wybrał **Wyślij zaproszenie ponownie**.
 2. Zaloguj się w telefonie pod adresem klubu. Dodaj stronę do ekranu głównego, jeśli telefon to proponuje: Vereino
    otwiera się wtedy jak aplikacja.
 3. Jeśli w klubie jesteś też rodzicem, menu ma przełącznik **jako trener** / **jako członek / opiekun**. Na treningu

@@ -7,8 +7,8 @@ Szybkie sprawy załatwiaj w telefonie, planowanie na komputerze.
 ## Dzień 1: zaloguj się
 
 1. Administrator klubu nadaje Ci rolę koordynatora Twojej sekcji i zakłada Ci konto. Otwórz e-mail z zaproszeniem
-   i wybierz **Ustaw hasło**. Link jest ważny 48 godzin; jeśli wygasł, poproś administratora klubu, żeby wybrał
-   **Wyślij zaproszenie ponownie** (nowy link jest ważny 7 dni).
+   i wybierz **Otwórz zaproszenie**, potem **Ustaw hasło**. Link jest ważny 7 dni; jeśli wygasł, poproś administratora
+   klubu, żeby wybrał **Wyślij zaproszenie ponownie**.
 2. Zaloguj się pod adresem klubu. W telefonie menu ma **Dziś**, **Kalendarz**, **Wiadomości** i **Więcej**.
    **Więcej** › **Panel administracyjny** otwiera panel administracyjny, w którym planujesz sekcję na komputerze.
 3. Jeśli w klubie jesteś też rodzicem, menu ma przełącznik **jako trener / koordynator** / **jako członek / opiekun**.

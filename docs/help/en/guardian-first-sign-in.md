@@ -7,11 +7,12 @@ will not come, and read the club's messages. This page takes five minutes.
 
 You get an invitation in one of two ways:
 
-- **An e-mail** from the club ("KS Victoria invites you to Vereino"). Choose **Set your password**. The link is valid
-  for 7 days, also in a link the club sends again or in the reminder.
+- **An e-mail** from the club ("KS Victoria invites you to Vereino"). Choose **Open the invitation**, then
+  **Set your password**. The link is valid for 7 days, also in a link the club sends again or in the reminder.
 - **A personal link or QR code** from the coach. Open it and choose **Set your password**.
 
-Set a password. You are signed in and see **Today**.
+Enter the password twice and save it. The sign-in page opens: sign in with your e-mail and the new password. You see
+**Today**.
 
 "This invitation is no longer valid"? The link has been used, has expired or was replaced by a newer one. Ask the
 coach or the club office for a new link.
