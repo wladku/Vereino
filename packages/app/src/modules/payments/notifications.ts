@@ -20,6 +20,20 @@ export const notificationTypes: NotificationTypeDefinition[] = [
     linkHref: '/club/payments',
     actions: [],
   },
+  // The month's charges issued (#2139): each payer of a month's generation hears once what was issued, before anything
+  // is overdue; the e-mail `payments.charges_issued` of the same dispatch lists the charges.
+  {
+    type: 'payments.charges_issued',
+    module: 'payments',
+    channels: ['in_app'],
+    titleKey: 'payments.notifications.chargesIssued.title',
+    bodyKey: 'payments.notifications.chargesIssued.body',
+    icon: 'wallet',
+    severity: 'info',
+    category: 'payments',
+    linkHref: '/club/payments',
+    actions: [],
+  },
   // The two-sided cash handover (D-042, REQ-033a, #791): the confirmers are told a handover waits for them, the
   // collector is told its outcome. Generic keys only (DD-M07); the e-mail of the same dispatch names the number, the
   // amount and a rejection's reason.

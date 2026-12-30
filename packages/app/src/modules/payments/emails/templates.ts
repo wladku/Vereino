@@ -373,6 +373,96 @@ export const chargeReminderTemplate = defineEmailTemplate<ChargeReminderParams>(
   link: () => '/club/payments',
 })
 
+// --- The month's charges issued (P63 of the gap analysis round 5, #2139) ---
+
+export const CHARGES_ISSUED_TEMPLATE = 'payments.charges_issued'
+
+const chargesIssuedParams = z
+  .object({
+    childName: z.string().max(200),
+    period: z.string().regex(/^\d{4}-\d{2}$/),
+    lines: z
+      .array(
+        z.object({
+          description: z.string().max(500),
+          amount: z.number().int(),
+          dueDate: z.string().min(10).max(10),
+        }),
+      )
+      .min(1)
+      .max(50),
+    total: z.number().int(),
+    payerCode: z.string().min(1).max(20).nullable(),
+  })
+  .strict()
+
+export type ChargesIssuedParams = z.output<typeof chargesIssuedParams>
+
+function chargesIssuedCopy(t: TranslateWithFallbackFn, params: ChargesIssuedParams) {
+  const values = { name: params.childName, total: formatZloty(params.total), period: params.period }
+  return {
+    subject: t('payments.email.chargesIssued.subject', 'Charges for {period} issued: {total} for {name}', values),
+    lead: t(
+      'payments.email.chargesIssued.lead',
+      'The club issued the charges for {period} for {name} ({total} in total). Nothing is overdue yet:',
+      values,
+    ),
+    lines: params.lines.map((line) =>
+      t('payments.email.chargeReminder.line', '{description}: {amount}, due {date}', {
+        description: line.description,
+        amount: formatZloty(line.amount),
+        date: line.dueDate,
+      }),
+    ),
+    action: t(
+      'payments.email.chargeReminder.action',
+      'Pay online in the club app, by transfer with your payer code, or in cash to the coach.',
+    ),
+    payerCode: params.payerCode
+      ? t('payments.email.chargeReminder.payerCode', 'Your payer code for the transfer title: {code}', {
+          code: params.payerCode,
+        })
+      : null,
+  }
+}
+
+/**
+ * `payments.charges_issued` (#2139; owner decision of 2026-12-30): once a month's generation committed, each payer of
+ * its charges gets one notice listing what was issued for them, the total and the payer code, before anything is
+ * overdue — by e-mail and as the in-app notice of the same type, on the channels and to the recipients of the overdue
+ * reminder (`payments.charge_reminder`). `optOut: 'never'`: a club's own service message about the payer's money.
+ */
+export const chargesIssuedTemplate = defineEmailTemplate<ChargesIssuedParams>({
+  id: CHARGES_ISSUED_TEMPLATE,
+  notificationType: CHARGES_ISSUED_TEMPLATE,
+  optOut: 'never',
+  params: chargesIssuedParams,
+  subject: (t, params) => chargesIssuedCopy(t, params).subject,
+  preheader: (t, params) => chargesIssuedCopy(t, params).lead,
+  body: (t, params) => {
+    const text = chargesIssuedCopy(t, params)
+    return h(
+      'div',
+      null,
+      h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, text.lead),
+      h(
+        'ul',
+        { style: { margin: '0 0 12px', paddingLeft: '20px' } },
+        ...text.lines.map((line, index) => h('li', { key: String(index) }, line)),
+      ),
+      h('p', { style: { margin: '0' } }, text.action),
+      text.payerCode ? h('p', { style: { margin: '12px 0 0', fontWeight: 600 } }, text.payerCode) : null,
+    )
+  },
+  text: (t, params) => {
+    const text = chargesIssuedCopy(t, params)
+    return [text.lead, ...text.lines.map((line) => `- ${line}`), '', text.action, text.payerCode]
+      .filter((line): line is string => line !== null)
+      .join('\n')
+  },
+  link: () => '/club/payments',
+})
+
 // --- The two-sided cash handover (D-042, REQ-033a, #791) ---
 
 const handoverParams = z
@@ -611,6 +701,7 @@ export const paymentsEmailTemplates = [
   orderCopyTemplate,
   orderLinkTemplate,
   chargeReminderTemplate,
+  chargesIssuedTemplate,
   cashHandoverSentTemplate,
   cashHandoverConfirmedTemplate,
   cashHandoverRejectedTemplate,
