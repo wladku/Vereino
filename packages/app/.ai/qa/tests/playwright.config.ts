@@ -13,7 +13,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(__dirname, '..', '..', '..')
 const qaTestResultsRoot = path.join(projectRoot, '.ai', 'qa', 'test-results')
 const normalizePath = (value: string) => value.split(path.sep).join('/')
-const IGNORED_ROOTS = ['.claude', '.codex', '.cursor', 'node_modules']
+// `.ai/qa/fixtures` holds packages copied elsewhere before a run (the `enterprise-overlay` fixture ships its own specs
+// under `.ai/qa/tests/<module id>/`, #2121). Playwright matches a relative `testMatch` path anywhere below `testDir`, so
+// the original of a copied spec would also match the discovered app path and fail to resolve its relative imports.
+const IGNORED_ROOTS = ['.claude', '.codex', '.cursor', 'node_modules', '.ai/qa/fixtures']
 const STATIC_TEST_IGNORES = IGNORED_ROOTS.map((root) => `${normalizePath(path.join(projectRoot, root))}/**`)
 const discoveredSpecs = discoverIntegrationSpecFiles(projectRoot, path.join(projectRoot, '.ai', 'qa', 'tests'))
 // `VEREINO_SHARD=i/n` (set by `vereino-ephemeral.mjs --shard i/n`) runs only the files of shard i of a

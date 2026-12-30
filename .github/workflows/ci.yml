@@ -455,6 +455,9 @@ jobs:
           VEREINO_ISOLATION_MODULES_ROOT: ../enterprise/src/modules
           VEREINO_ISOLATION_MODULES: enterprise_demo
         run: yarn test:integration:vereino --filter ISSUE-628 --no-build
+      # The integration specs the package ships for its modules, copied into the app's tests by the overlay (#2121).
+      - name: Integration specs of the Enterprise package's modules
+        run: yarn test:integration:vereino --filter enterprise_demo --no-build
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
