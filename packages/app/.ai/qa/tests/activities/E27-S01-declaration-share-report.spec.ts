@@ -20,17 +20,19 @@ import { uiText, uiTextIn } from '../_fixtures/ui-text'
 // last 28 days; a range above 12 months is refused. The panel page shows the counts in English and Polish, no names.
 // The rows are seeded in the database: the counting rules are what this test checks, and a declaration "before the
 // start" of a session that is already `done` cannot be made through the API on one day.
+// #2097 (the second half of the brief's A01 test): under each section the same counts per group that had a `done`
+// session — Żaki carries the academy's numbers, the pool without a session lists no group; a coordinator sees only their
+// own section's groups; the panel shows the group table; no person id anywhere.
 test.describe.configure({ timeout: 600_000 })
 test.use({ timezoneId: 'Europe/Warsaw' })
 
 type Counts = { declared: number; total: number; percent: number | null }
-type Row = {
+type Totals = { sessions: number; confirm: Counts; absence: Counts; headline: Counts }
+type GroupRow = Totals & { groupId: string; groupName: string }
+type Row = Totals & {
   sectionId: string
   sectionName: string
-  sessions: number
-  confirm: Counts
-  absence: Counts
-  headline: Counts
+  groups: GroupRow[]
 }
 type Report = { code?: string; from?: string; to?: string; timeZone?: string; items?: Row[] }
 
@@ -167,6 +169,17 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
       confirm: { declared: 14, total: 20, percent: 70 },
       absence: { declared: 4, total: 6, percent: 67 },
       headline: { declared: 18, total: 26, percent: 69 },
+      // #2097: the one group with completed sessions carries the section's numbers.
+      groups: [
+        {
+          groupId: family.zaki,
+          groupName: expect.any(String),
+          sessions: 3,
+          confirm: { declared: 14, total: 20, percent: 70 },
+          absence: { declared: 4, total: 6, percent: 67 },
+          headline: { declared: 18, total: 26, percent: 69 },
+        },
+      ],
       // The leading indicators of E27-S03 (#820) ride along; their own test checks them.
       indicators: expect.any(Object),
     })
@@ -174,6 +187,7 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
       sessions: 0,
       confirm: { total: 0, percent: null },
       headline: { total: 0, percent: null },
+      groups: [],
     })
     // Counts only: no person id anywhere in the answer.
     for (const personId of ids) expect(JSON.stringify(full.body)).not.toContain(personId)
@@ -209,9 +223,11 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
     const academy = await report(request, family.academyCoordinator.token)
     expect(academy.status).toBe(200)
     expect(academy.body?.items?.map((row) => row.sectionId)).toEqual([family.academy])
+    expect(rowOf(academy.body, family.academy)?.groups.map((group) => group.groupId)).toEqual([family.zaki])
     expect(rowOf(academy.body, family.academy)?.headline).toEqual({ declared: 18, total: 26, percent: 69 })
     const pool = await report(request, family.poolCoordinator.token)
     expect(pool.body?.items?.map((row) => row.sectionId)).toEqual([family.pool])
+    expect(JSON.stringify(pool.body)).not.toContain(family.zaki)
 
     // --- A coach, a guardian and a participant get 403 and no numbers ---
     for (const token of [family.coach.token, family.guardian.token, family.elder.token]) {
@@ -251,6 +267,14 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
     await expect(page.getByTestId(`declaration-share-confirm-${family.pool}`)).toHaveText(
       uiText('activities.reports.declarationShare.noSessions', { exact: true }),
     )
+    // #2097: the group table under the section table, Żaki with the academy's numbers, no row for the pool group.
+    await expect(page.getByTestId(`declaration-share-group-headline-${family.academy}-${family.zaki}`)).toHaveText(
+      uiText('activities.reports.declarationShare.headlineValue', {
+        exact: true,
+        params: { declared: 18, total: 26, percent: 69 },
+      }),
+    )
+    await expect(page.getByTestId(`declaration-share-group-headline-${family.pool}-${family.poolGroup}`)).toHaveCount(0)
     await expect(page.getByTestId('declaration-share-period')).toContainText(calendarDate(-27))
     const main = page.locator('main')
     for (const name of [family.younger.firstName, family.elder.firstName, family.other.child.firstName, 'Gracz01']) {
@@ -332,6 +356,7 @@ test('E27-S01 the administrator sees, per section, the share of declarations mad
     expect(rowOf(edges.body, family.pool)).toMatchObject({
       sessions: 1,
       confirm: { declared: 1, total: 1, percent: 100 },
+      groups: [{ groupId: family.poolGroup, sessions: 1, confirm: { declared: 1, total: 1, percent: 100 } }],
     })
     const before = await report(request, club.adminToken, `from=${calendarDate(-28)}&to=${calendarDate(-28)}`)
     expect(rowOf(before.body, family.pool)).toMatchObject({

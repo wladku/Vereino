@@ -1,6 +1,7 @@
 // `GET /api/activities/reports/declaration-share` (product brief Goals — the primary metric; D21; E27-S01, #818): per
 // section, the share of attendance declarations made in Vereino in a period of club-zone dates (`lib/declaration-share.ts`
-// holds the rules). The one read behind the panel report and the coordinator's phone view (E27-S02).
+// holds the rules), and under each section the same counts per group that ran a session (#2097, the second half of the
+// brief's A01 test). The one read behind the panel report and the coordinator's phone view (E27-S02).
 //
 // Who sees what: `activities.reports.view` with the record scope — the club administrator every live section, a
 // coordinator their sections; anyone else (a coach, a guardian, a participant) 403. Counts only: no names, no
@@ -13,6 +14,7 @@ import { foundationErrors, scopeContract, scopeDenialCode } from '@/modules/foun
 import { activitiesErrors } from '../api/errors'
 import { Attendance, Occurrence } from '../data/entities'
 import {
+  groupShares,
   resolveSharePeriod,
   sectionShares,
   sharePercent,
@@ -21,7 +23,7 @@ import {
   type ShareSession,
 } from '../lib/declaration-share'
 import type { RosterEntry } from '../../groups/services/group-directory'
-import { attendanceSettings, listSectionsAmong, rosterOn, type ActivitiesScope } from './directory'
+import { attendanceSettings, findGroups, listSectionsAmong, rosterOn, type ActivitiesScope } from './directory'
 import { activityLabels } from './read'
 import { REPORTS_VIEW_FEATURE } from './coach-units'
 
@@ -32,14 +34,24 @@ export type DeclarationShareCounts = ShareCounts & {
   percent: number | null
 }
 
-export type DeclarationShareRow = {
-  sectionId: string
-  sectionName: string
+type DeclarationShareTotals = {
   /** The `done` sessions of the period; 0 reads "No completed sessions". */
   sessions: number
   confirm: DeclarationShareCounts
   absence: DeclarationShareCounts
   headline: DeclarationShareCounts
+}
+
+/** One group of a section row (#2097): only groups with a `done` session of the period, by name. */
+export type DeclarationShareGroupRow = DeclarationShareTotals & {
+  groupId: string
+  groupName: string
+}
+
+export type DeclarationShareRow = DeclarationShareTotals & {
+  sectionId: string
+  sectionName: string
+  groups: DeclarationShareGroupRow[]
 }
 
 export type DeclarationShareReport = {
@@ -163,12 +175,28 @@ export async function readDeclarationShare(
   }
   const sessions: ShareSession[] = occurrences.map((row) => ({
     sectionId: row.sectionId,
+    groupId: row.groupId,
     kind: kindOf(row.activityId),
     startAt: row.startAt,
     participantIds: rosters.get(`${row.groupId}|${row.occurrenceDate}`) ?? [],
     rows: rowsBySession.get(row.id) ?? [],
   }))
   const names = new Map(sections.map((section) => [section.id, section.name]))
+  const perGroup = groupShares(reach, sessions)
+  const groupNames = await findGroups(ctx.container, scope, [...new Set(perGroup.map((share) => share.groupId))], em)
+  const groupsBySection = new Map<string, DeclarationShareGroupRow[]>()
+  for (const share of perGroup) {
+    const list = groupsBySection.get(share.sectionId) ?? []
+    list.push({
+      groupId: share.groupId,
+      groupName: groupNames.get(share.groupId)?.name ?? '',
+      sessions: share.sessions,
+      confirm: withPercent(share.confirm),
+      absence: withPercent(share.absence),
+      headline: withPercent(share.headline),
+    })
+    groupsBySection.set(share.sectionId, list)
+  }
   const items = sectionShares(reach, sessions).map((share): DeclarationShareRow => ({
     sectionId: share.sectionId,
     sectionName: names.get(share.sectionId) ?? '',
@@ -176,6 +204,9 @@ export async function readDeclarationShare(
     confirm: withPercent(share.confirm),
     absence: withPercent(share.absence),
     headline: withPercent(share.headline),
+    groups: (groupsBySection.get(share.sectionId) ?? []).sort(
+      (a, b) => a.groupName.localeCompare(b.groupName) || a.groupId.localeCompare(b.groupId),
+    ),
   }))
   return { from: period.from, to: period.to, timeZone: settings.timeZone, items }
 }

@@ -6,6 +6,7 @@ import {
   declaredInVereino,
   defaultSharePeriod,
   resolveSharePeriod,
+  groupShares,
   sectionShares,
   sharePercent,
   type ShareAttendance,
@@ -79,6 +80,7 @@ describe('countSession', () => {
   it('confirm: members who answered in Vereino over every participant, rows of non-roster persons included', () => {
     const session: ShareSession = {
       sectionId: 's',
+      groupId: 'g',
       kind: 'confirm',
       startAt: START,
       participantIds: ['p1', 'p2', 'p3', 'p4', 'p5'],
@@ -96,6 +98,7 @@ describe('countSession', () => {
   it('absence_only: actual absences reported as absence in Vereino over every actual absence', () => {
     const session: ShareSession = {
       sectionId: 's',
+      groupId: 'g',
       kind: 'absence_only',
       startAt: START,
       participantIds: [],
@@ -123,6 +126,7 @@ describe('sectionShares', () => {
       const rows = matchRows(offset)
       return {
         sectionId: 'A',
+        groupId: 'A1',
         kind: 'confirm',
         startAt: START,
         participantIds: [...rows.map((entry) => entry.personId), ...persons(`m${String(offset)}-none-`, 2)],
@@ -131,6 +135,7 @@ describe('sectionShares', () => {
     }
     const training: ShareSession = {
       sectionId: 'A',
+      groupId: 'A2',
       kind: 'absence_only',
       startAt: START,
       participantIds: [],
@@ -160,5 +165,62 @@ describe('sectionShares', () => {
       headline: { declared: 0, total: 0 },
     })
     expect(sharePercent(b.headline)).toBeNull()
+  })
+})
+
+describe('groupShares', () => {
+  const confirm = (sectionId: string, groupId: string, answered: number, silent: number): ShareSession => {
+    const rows = persons(`${groupId}-app-`, answered).map((id) => row(id))
+    return {
+      sectionId,
+      groupId,
+      kind: 'confirm',
+      startAt: START,
+      participantIds: [...rows.map((entry) => entry.personId), ...persons(`${groupId}-none-`, silent)],
+      rows,
+    }
+  }
+  const absences: ShareSession = {
+    sectionId: 'A',
+    groupId: 'A1',
+    kind: 'absence_only',
+    startAt: START,
+    participantIds: [],
+    rows: [row('x', { declared: 'no', actual: 'absent' }), row('y', { declared: 'unknown', actual: 'absent' })],
+  }
+
+  it('counts each group under its section with the rules of the section, and the groups add up to the section', () => {
+    const sessions = [confirm('A', 'A1', 3, 1), confirm('A', 'A2', 1, 1), absences, confirm('A', 'A1', 2, 0)]
+    const groups = groupShares(['A'], sessions)
+    expect(groups).toEqual([
+      {
+        sectionId: 'A',
+        groupId: 'A1',
+        sessions: 3,
+        confirm: { declared: 5, total: 6 },
+        absence: { declared: 1, total: 2 },
+        headline: { declared: 6, total: 8 },
+      },
+      {
+        sectionId: 'A',
+        groupId: 'A2',
+        sessions: 1,
+        confirm: { declared: 1, total: 2 },
+        absence: { declared: 0, total: 0 },
+        headline: { declared: 1, total: 2 },
+      },
+    ])
+    const [section] = sectionShares(['A'], sessions)
+    expect(section.headline).toEqual({ declared: 7, total: 10 })
+    expect(section.sessions).toBe(4)
+  })
+
+  it('leaves out sessions of sections outside the reach and keeps one group of two sections apart', () => {
+    const groups = groupShares(['A', 'B'], [confirm('C', 'C1', 1, 0), confirm('A', 'G', 1, 0), confirm('B', 'G', 0, 1)])
+    expect(groups.map((share) => [share.sectionId, share.groupId, share.headline])).toEqual([
+      ['A', 'G', { declared: 1, total: 1 }],
+      ['B', 'G', { declared: 0, total: 1 }],
+    ])
+    expect(groupShares([], [confirm('A', 'G', 1, 0)])).toEqual([])
   })
 })
