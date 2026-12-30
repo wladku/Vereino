@@ -333,7 +333,8 @@ test('copyPackageQaTests copies the specs of each package module and replaces a 
   }
   const read = (relativePath) => fs.readFileSync(path.join(root, relativePath), 'utf8')
   const exists = (relativePath) => fs.existsSync(path.join(root, relativePath))
-  for (const id of ['alpha', 'beta', 'gamma']) fs.mkdirSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/${id}`), { recursive: true })
+  for (const id of ['alpha', 'beta', 'gamma'])
+    fs.mkdirSync(path.join(root, `${ENTERPRISE_DIR}/src/modules/${id}`), { recursive: true })
   write(`${ENTERPRISE_DIR}/src/modules/zz_file_not_folder`)
   write(`${ENTERPRISE_QA_TESTS_DIR}/alpha/A-1.spec.ts`, '// package alpha\n')
   write(`${ENTERPRISE_QA_TESTS_DIR}/alpha/nested/meta.ts`, '// nested\n')
@@ -378,8 +379,15 @@ test('main copies the package specs after dropping the shadowed module, so the p
   const io = capture()
   assert.equal(main({ args: ['--root', root, '--no-install'], ...io }), 0)
   assert.equal(fs.existsSync(path.join(root, `${QA_TESTS_DIR}/pilot_register/PUBLIC.spec.ts`)), false)
-  assert.equal(fs.readFileSync(path.join(root, `${QA_TESTS_DIR}/pilot_register/PACKAGE.spec.ts`), 'utf8'), '// package\n')
-  assert.ok(io.out.some((line) => line.includes(`copied the Enterprise package's integration specs to ${QA_TESTS_DIR}/{pilot_register}`)))
+  assert.equal(
+    fs.readFileSync(path.join(root, `${QA_TESTS_DIR}/pilot_register/PACKAGE.spec.ts`), 'utf8'),
+    '// package\n',
+  )
+  assert.ok(
+    io.out.some((line) =>
+      line.includes(`copied the Enterprise package's integration specs to ${QA_TESTS_DIR}/{pilot_register}`),
+    ),
+  )
   const none = capture()
   assert.equal(main({ args: ['--root', tree(), '--no-install'], ...none }), 0)
   assert.ok(none.out.includes('the Enterprise package ships no integration specs of its modules'))
