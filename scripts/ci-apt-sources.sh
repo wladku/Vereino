@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare apt on a GitHub-hosted runner for `npx playwright install --with-deps` (.github/workflows/ci.yml).
+# Prepare apt on a GitHub-hosted runner for `yarn playwright install --with-deps` (.github/workflows/ci.yml).
 #
 #   scripts/ci-apt-sources.sh      # needs passwordless sudo; never run it on a self-hosted runner (no sudo there)
 #

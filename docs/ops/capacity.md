@@ -234,11 +234,12 @@ docker run -d --name vereino-capacity-redis --network vereino-capacity-net redis
 #   /cache volume; `yarn mercato auth set-password` for the superadmin.
 node packages/app/scripts/vereino-capacity-seed.mjs --base-url http://127.0.0.1:5101 --from 101 --clubs 100 \
   --concurrency 6 --super-email <superadmin e-mail> --super-password <set above> \
-  --cli 'docker exec vereino-capacity-cli yarn' --state /tmp/vereino-capacity/state.json
-node packages/app/scripts/vereino-capacity-load.mjs peak --state /tmp/vereino-capacity/state.json --rps 40 --duration 150
+  --cli 'docker exec vereino-capacity-cli yarn'
+node packages/app/scripts/vereino-capacity-load.mjs peak --rps 40 --duration 150
 DATABASE_URL=postgres://vereino:<local>@127.0.0.1:5463/vereino \
   node packages/app/scripts/vereino-capacity-load.mjs burst --timeout 1800 --interval 5
 ```
 
-Warm the app (a minute at 20 req/s) before measuring; the state file holds the synthetic users' tokens (mode 600) —
+Warm the app (a minute at 20 req/s) before measuring; the state file (`~/.vereino-capacity/state.json`)
+holds the synthetic users' tokens (mode 600) —
 delete it with the stack: `docker rm -f` the containers, `docker volume rm` the cache volume, `docker network rm`.
