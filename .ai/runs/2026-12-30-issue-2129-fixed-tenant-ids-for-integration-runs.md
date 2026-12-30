@@ -52,6 +52,7 @@ its first club from a new variable, so an overlaid package can prepare configura
   (generate, typecheck, typecheck:qa, lint, secrets) passed in the first run; lint printed two warnings in untouched files
   (`packages/core/src/club-url.ts`, `packages/ui/src/member/error-summary-model.ts`).
 - `yarn guard` → no blocking findings.
+- Final full `yarn verify` → `all 28 step(s) passed`.
 
 ## Open problems / next steps
 
