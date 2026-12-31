@@ -8,7 +8,7 @@
 
 **What Vereino adds:**
 - **Raw layer:** nothing. No palette; spacing tokens are multiples of `var(--spacing)`; the club accent comes from club settings at runtime.
-- **Semantic layer:** nine new tokens (marked *new*), only where no existing token fits.
+- **Semantic layer:** nine new tokens (marked *new*), only where no existing token fits; the new app style adds fifteen more (`--awaiting-*`, `--person-*`, `--club-pattern-opacity`, `--font-display`; see *The new app style* below), 24 in all.
 - **Component layer:** none needed. Touch targets use `h-11` / `h-12` (R05.1), running text `max-w-prose`.
 - **Colour-named tokens** (`--brand-*`, `--badge-*`, `--chart-*`): Vereino code does not use them (checked in `club_core`, `people`, `foundation`, `packages/ui`), so no semantic names are added over them.
 
@@ -55,7 +55,7 @@ A status is always a word and a Lucide icon (R01.2, R01.8, D-033 §2), in the st
 | success | `CircleCheck` | — |
 | warning | `Clock` | — |
 | error | `CircleAlert` | `CircleX` for a cancelled session or a rejection |
-| neutral | `CircleDashed` | `X` for "Not attending", `CalendarX` for "Deadline passed" |
+| neutral | `CircleDashed` | `X` for "Not attending", `CalendarX` for "Deadline passed", `Timer` for "Late" (never yellow; new app style DD-VS05) |
 | info | `Info` | `Users` for "Called up" |
 
 The mockup's `.badge` (`docs/ux-concept/mockups/app.ts`, `badge()`) follows this map.
@@ -120,6 +120,58 @@ The mockup audit's estimates are confirmed on the app values: ring 2.59 (≈ 2.6
 | red #e53935 | black 4.97 | 4.23 → `--foreground` | 4.68 ok |
 | navy #0b2a5b | white 14.03 | 14.03 ok | 1.41 → `--foreground` |
 | mid grey #767676 | black 4.62 | 4.54 ok | 4.36 → `--foreground` |
+
+## The new app style (scoped; phase 1, #2162)
+
+Source: [`.ai/specs/2026-12-30-vereino-new-app-style.md`](../../.ai/specs/2026-12-30-vereino-new-app-style.md), decision D-074. Behind the instance switch `VEREINO_STYLE_REFRESH` (`off` | `member` | `all`): the root layout writes the class `vr` and `data-surface="member|panel"` on `<html>` only when the switch covers the page's surface, and every value below applies only under `html.vr` (light: `html.vr:not(.dark)`, and the same for a `.light` subtree; dark: `html.vr.dark`). With the switch `off` the tables above hold unchanged. The values and their contrast are data in `@vereino/core` (`style-refresh-tokens.ts`, TEST-VS01), whose unit test checks that `vereino-tokens.css` declares the same values.
+
+### Scoped values of existing tokens
+
+| Token | Light (scoped) | Dark (scoped) | Note |
+|---|---|---|---|
+| `--background` | #f2f4f7 | platform #0a0a0a | DD-VS01, DD-VS13 |
+| `--card`, `--popover` / their `-foreground` | #ffffff / #131a26 | platform | |
+| `--foreground`, `--primary` | #131a26 | platform | `--focus-indicator` and `--focus-ring-outer` follow `--foreground` (DD-VS06) |
+| `--primary-foreground` | #ffffff | platform | |
+| `--muted-foreground` | #566070 | platform | |
+| `--border` | #dde2e9 | platform | decorative edge, not a meaningful boundary |
+| `--input`, `--ring` | #7c8696 | platform (Vereino override) | 3.68:1 on a card, better than today's 3.36 |
+| `--font-geist-sans` (behind `--font-sans`) | Roboto 400/500/700 → system stack | same | self-hosted, `next/font/local` (DD-VS02, Q-VS01) |
+| `--radius` / `--om-radius-button`, `-field` / `-card` / `-badge` | 0.75rem / 10 px / 14 px / 6 px | same | chips stay pills (`rounded-full`) |
+| `--status-warning-bg`, `-text`, `-border`, `-icon` | `var(--awaiting-bg)`, `var(--awaiting-foreground)`, `var(--awaiting-bg)`, `var(--awaiting-border)` | the dark awaiting pair | one yellow: the warning kind of `StatusTag` and `Alert` is the decision yellow (DD-VS05); the `Alert` light style paints `-border`, hence the fill |
+
+Member pages read body text at 17 px / 1.35 (the panel keeps the platform sizes); `h1`–`h3` and `Button` use `--font-display` (headings weight 800 unless a utility sets another, letter spacing −0.5 px).
+
+### New tokens
+
+| Token | Light | Dark | Use for | Do not use for |
+|---|---|---|---|---|
+| `--awaiting-bg` / `-foreground` / `-border` | #ffe9a8 / #131a26 / #8a6100 | #3d2e00 / #ffe9a8 / #c99a1f | only "waits for your decision or action": `DecisionCard`, the warning kind of `StatusTag` and the `Alert` wrapper (`ds:check` rule `awaiting-token-outside-decision`) | a child colour, a chart segment, a category, "late", others' pending payments |
+| `--person-1` … `--person-5` / `-foreground` | navy #1b4b9b, blue-violet #5b3fb8, teal #0f6e74, magenta #a3237a, slate #44546a / white | #8db2f2, #b4a2f5, #5fc9cf, #ee97cf, #a7b4c8 / #131a26 | a guardian's child (`PersonMarker`, slot `personMarkerIndex`), always with the initial or name | the coach view; colour alone. Hues 183°–321° only: no yellow, amber, orange, green or red |
+| `--club-pattern-opacity` | 0.17 | same | the header's line drawing (`ClubLineArt`, `currentColor`) | — |
+| `--font-display` | Manrope 700/800 → `--font-geist-sans` (outside the scope: `--font-geist-sans`) | same | headings, buttons, big numbers (`font-heading`) | running text |
+
+The active bottom-bar tab carries a 4 px indicator in the club colour where that colour reaches 3:1 on the theme's page and card (`accentIndicatorColors`), else in `--foreground` (DD-VS06); the tab label is `--foreground`, weight 700, never the accent.
+
+### Contrast (scoped)
+
+| Theme | Pair | Ratio | Threshold |
+|---|---|---|---|
+| light | `--foreground` on `--background` / `--card` | 15.84 / 17.45 | 4.5 |
+| light | `--muted-foreground` on `--background` / `--card` / `--muted` | 5.77 / 6.36 / 5.83 | 4.5 |
+| light | `--primary-foreground` on `--primary` | 17.45 | 4.5 |
+| light | `--input` on `--card` / `--background` | 3.68 / 3.34 | 3 |
+| light | focus indicator (`--foreground`) on `--background` | 15.84 | 3 |
+| light | `--awaiting-foreground` on `--awaiting-bg` | 14.52 | 4.5 |
+| light | `--awaiting-border` on `--background` / on `--awaiting-bg` (warning icon) | 5.03 / 4.61 | 3 |
+| dark | `--awaiting-foreground` on `--awaiting-bg`; `--foreground` on `--awaiting-bg` (`Alert`) | 10.99; 12.66 | 4.5 |
+| dark | `--awaiting-border` on `--background` / `--card` / `--awaiting-bg` | 7.66 / 6.94 / 5.11 | 3 |
+| light | `--person-n-foreground` on `--person-n` (1…5) | 8.31, 7.37, 6.00, 6.82, 7.71 | 4.5 |
+| light | `--person-n` on `--background` (1…5) | 7.54, 6.69, 5.44, 6.19, 7.00 | 3 |
+| dark | `--person-n-foreground` on `--person-n` (1…5) | 8.13, 7.83, 8.93, 8.28, 8.31 | 4.5 |
+| dark | `--person-n` on `--background` / `--card` (lowest) | 8.89 / 8.05 | 3 |
+
+Club colour as the tab indicator (3:1 on page and card): green #1b8f3a 3.78 light, 4.30 dark (club colour in both); yellow #ffd400 1.30 light → `--foreground`, 12.52 dark (club colour); navy #0b2a5b 12.74 light (club colour), 1.28 dark → `--foreground`; sky #6ec6ff 1.70 light → `--foreground`, 9.55 dark (club colour).
 
 ## Decisions that are not tokens
 

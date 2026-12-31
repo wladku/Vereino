@@ -49,7 +49,14 @@ export const TEXT_CONTRAST = 4.5
 export const NON_TEXT_CONTRAST = 3
 
 /** One measured pair: what is drawn on what, the threshold it must reach and its contrast. */
-export type TokenPair = { name: string; theme: StyleTheme; front: string; back: string; threshold: number; ratio: number }
+export type TokenPair = {
+  name: string
+  theme: StyleTheme
+  front: string
+  back: string
+  threshold: number
+  ratio: number
+}
 
 function pair(name: string, theme: StyleTheme, front: string, back: string, threshold: number): TokenPair {
   return { name, theme, front, back, threshold, ratio: Math.round(contrastRatio(front, back) * 100) / 100 }
@@ -72,23 +79,53 @@ export function styleRefreshTokenPairs(): TokenPair[] {
     ['card', PLATFORM_DARK_SURFACES.card],
   ] as const
   pairs.push(
-    pair('awaiting-foreground on awaiting-bg', 'light', AWAITING_TOKENS.light.foreground, AWAITING_TOKENS.light.bg, TEXT_CONTRAST),
+    pair(
+      'awaiting-foreground on awaiting-bg',
+      'light',
+      AWAITING_TOKENS.light.foreground,
+      AWAITING_TOKENS.light.bg,
+      TEXT_CONTRAST,
+    ),
     pair('awaiting-border on background', 'light', AWAITING_TOKENS.light.border, light.background, NON_TEXT_CONTRAST),
-    pair('awaiting-border on awaiting-bg', 'light', AWAITING_TOKENS.light.border, AWAITING_TOKENS.light.bg, NON_TEXT_CONTRAST),
-    pair('awaiting-foreground on awaiting-bg', 'dark', AWAITING_TOKENS.dark.foreground, AWAITING_TOKENS.dark.bg, TEXT_CONTRAST),
+    pair(
+      'awaiting-border on awaiting-bg',
+      'light',
+      AWAITING_TOKENS.light.border,
+      AWAITING_TOKENS.light.bg,
+      NON_TEXT_CONTRAST,
+    ),
+    pair(
+      'awaiting-foreground on awaiting-bg',
+      'dark',
+      AWAITING_TOKENS.dark.foreground,
+      AWAITING_TOKENS.dark.bg,
+      TEXT_CONTRAST,
+    ),
     ...darkBacks.map(([name, back]) =>
       pair(`awaiting-border on ${name}`, 'dark', AWAITING_TOKENS.dark.border, back, NON_TEXT_CONTRAST),
     ),
   )
   PERSON_TOKENS.light.forEach(({ color, foreground }, index) => {
     pairs.push(
-      pair(`person-${String(index + 1)}-foreground on person-${String(index + 1)}`, 'light', foreground, color, TEXT_CONTRAST),
+      pair(
+        `person-${String(index + 1)}-foreground on person-${String(index + 1)}`,
+        'light',
+        foreground,
+        color,
+        TEXT_CONTRAST,
+      ),
       pair(`person-${String(index + 1)} on background`, 'light', color, light.background, NON_TEXT_CONTRAST),
     )
   })
   PERSON_TOKENS.dark.forEach(({ color, foreground }, index) => {
     pairs.push(
-      pair(`person-${String(index + 1)}-foreground on person-${String(index + 1)}`, 'dark', foreground, color, TEXT_CONTRAST),
+      pair(
+        `person-${String(index + 1)}-foreground on person-${String(index + 1)}`,
+        'dark',
+        foreground,
+        color,
+        TEXT_CONTRAST,
+      ),
       ...darkBacks.map(([name, back]) =>
         pair(`person-${String(index + 1)} on ${name}`, 'dark', color, back, NON_TEXT_CONTRAST),
       ),
@@ -109,8 +146,9 @@ export function hueOf(hex: string): number {
   const max = Math.max(red, green, blue)
   const delta = max - Math.min(red, green, blue)
   if (delta === 0) return 0
-  const sector = max === red ? ((green - blue) / delta) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4
-  return Math.round(((sector * 60) + 360) % 360)
+  const sector =
+    max === red ? ((green - blue) / delta) % 6 : max === green ? (blue - red) / delta + 2 : (red - green) / delta + 4
+  return Math.round((sector * 60 + 360) % 360)
 }
 
 /** The yellow, amber and orange hue range no palette entry may fall into (DD-VS05, TEST-VS01). */
@@ -127,7 +165,8 @@ export function isInAwaitingHueRange(hex: string): boolean {
  * both the page and the card of that theme, else null (the indicator then falls back to `--foreground`).
  */
 export function accentIndicatorColors(color: string): Readonly<Record<StyleTheme, string | null>> {
-  const passes = (backs: readonly string[]): boolean => backs.every((back) => contrastRatio(color, back) >= NON_TEXT_CONTRAST)
+  const passes = (backs: readonly string[]): boolean =>
+    backs.every((back) => contrastRatio(color, back) >= NON_TEXT_CONTRAST)
   return {
     light: passes([STYLE_REFRESH_LIGHT.background, STYLE_REFRESH_LIGHT.card]) ? color : null,
     dark: passes([PLATFORM_DARK_SURFACES.background, PLATFORM_DARK_SURFACES.card]) ? color : null,

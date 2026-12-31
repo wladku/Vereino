@@ -21,17 +21,30 @@ test('waiting: the awaiting tokens, the title, the actions in two columns from 3
     html,
     /^<section aria-labelledby="d1-title" class="rounded-card relative flex flex-col overflow-hidden border bg-awaiting text-awaiting-foreground border-awaiting-border" data-testid="dc" data-decision="awaiting">/,
   )
-  assert.match(html, /<h3 id="d1-title" class="font-heading text-lg font-extrabold">Match Saturday<\/h3><div class="text-sm">Answer by Fri 18:00<\/div>/)
-  assert.match(html, /<div class="grid gap-2 xs:grid-cols-2"><button type="button">Yes<\/button><button type="button">No<\/button><\/div>/)
+  assert.match(
+    html,
+    /<h3 id="d1-title" class="font-heading text-lg font-extrabold">Match Saturday<\/h3><div class="text-sm">Answer by Fri 18:00<\/div>/,
+  )
+  assert.match(
+    html,
+    /<div class="xs:grid-cols-2 grid gap-2"><button type="button">Yes<\/button><button type="button">No<\/button><\/div>/,
+  )
   assert.match(html, /<div role="status" class="sr-only" data-testid="dc-outcome"><\/div><\/section>$/)
   assert.doesNotMatch(html, /role="alert"/)
 })
 
 test('answered yes: the card surface and a success band with the check icon and the word', () => {
   const html = renderToStaticMarkup(
-    h(DecisionCard, { id: 'd2', title: 'T', outcome: { kind: 'success', label: 'Attending' } }, h('button', null, 'Change')),
+    h(
+      DecisionCard,
+      { id: 'd2', title: 'T', outcome: { kind: 'success', label: 'Attending' } },
+      h('button', null, 'Change'),
+    ),
   )
-  assert.match(html, /class="rounded-card relative flex flex-col overflow-hidden border bg-card text-card-foreground" data-decision="success"/)
+  assert.match(
+    html,
+    /class="rounded-card relative flex flex-col overflow-hidden border bg-card text-card-foreground" data-decision="success"/,
+  )
   assert.match(
     html,
     /<div role="status" class="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-status-success-bg text-status-success-text"><svg[^>]*class="lucide[^"]*lucide-circle-check[^"]*size-4 shrink-0"[^>]*>.*<\/svg><span>Attending<\/span><\/div>/,
@@ -40,9 +53,14 @@ test('answered yes: the card surface and a success band with the check icon and 
 })
 
 test('answered no: neutral, never error, with the X icon', () => {
-  const html = renderToStaticMarkup(h(DecisionCard, { id: 'd3', title: 'T', outcome: { kind: 'neutral', label: 'Not attending' } }))
+  const html = renderToStaticMarkup(
+    h(DecisionCard, { id: 'd3', title: 'T', outcome: { kind: 'neutral', label: 'Not attending' } }),
+  )
   assert.match(html, /data-decision="neutral"/)
-  assert.match(html, /bg-status-neutral-bg text-status-neutral-text"><svg[^>]*lucide-x[^>]*>.*<\/svg><span>Not attending<\/span>/)
+  assert.match(
+    html,
+    /bg-status-neutral-bg text-status-neutral-text"><svg[^>]*lucide-x[^>]*>.*<\/svg><span>Not attending<\/span>/,
+  )
   assert.doesNotMatch(html, /error|grid gap-2/)
 })
 

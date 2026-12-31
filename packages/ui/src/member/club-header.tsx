@@ -24,7 +24,7 @@ function ClubShield({ name }: { name: string }) {
   return (
     <span
       aria-hidden="true"
-      className="relative hidden size-10 shrink-0 items-center justify-center refresh:flex"
+      className="refresh:flex relative hidden size-10 shrink-0 items-center justify-center"
       data-testid="club-shield"
     >
       <svg viewBox="0 0 32 36" fill="currentColor" focusable="false" className="absolute inset-0 size-full">
@@ -47,14 +47,14 @@ export function ClubHeaderHero({ children }: { children: React.ReactNode }) {
 export function ClubHeader({ name, logoUrl, action, hero }: ClubHeaderProps) {
   return (
     <div
-      className="bg-club-accent text-club-accent-foreground relative refresh:overflow-hidden"
+      className="bg-club-accent text-club-accent-foreground refresh:overflow-hidden relative"
       data-testid="club-header-bar"
     >
-      <ClubLineArt className="absolute inset-0 hidden size-full refresh:block" />
-      <div className="relative mx-auto flex max-w-3xl items-center gap-2 px-4 refresh:min-h-16 refresh:gap-3">
+      <ClubLineArt className="refresh:block absolute inset-0 hidden size-full" />
+      <div className="refresh:min-h-16 refresh:gap-3 relative mx-auto flex max-w-3xl items-center gap-2 px-4">
         {logoUrl ? null : <ClubShield name={name} />}
         <p
-          className="flex min-w-0 flex-1 items-center gap-2 py-2 text-sm font-semibold refresh:font-heading refresh:gap-3 refresh:text-lg refresh:font-extrabold"
+          className="refresh:font-heading refresh:gap-3 refresh:text-lg refresh:font-extrabold flex min-w-0 flex-1 items-center gap-2 py-2 text-sm font-semibold"
           data-testid="club-name"
         >
           {logoUrl ? (
@@ -63,7 +63,7 @@ export function ClubHeader({ name, logoUrl, action, hero }: ClubHeaderProps) {
               alt=""
               width={32}
               height={32}
-              className="bg-muted size-8 rounded object-contain refresh:size-10 refresh:rounded-md"
+              className="bg-muted refresh:size-10 refresh:rounded-md size-8 rounded object-contain"
               data-testid="club-logo"
             />
           ) : null}
@@ -71,7 +71,7 @@ export function ClubHeader({ name, logoUrl, action, hero }: ClubHeaderProps) {
         </p>
         {action}
       </div>
-      {hero ? <div className="hidden refresh:block">{hero}</div> : null}
+      {hero ? <div className="refresh:block hidden">{hero}</div> : null}
     </div>
   )
 }

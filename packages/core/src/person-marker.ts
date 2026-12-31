@@ -21,6 +21,6 @@ export function personMarkerIndex(wardIds: readonly string[], personId: string):
 
 /** The initial a marker shows: the first letter of the name, upper case, or `?` for an empty name. */
 export function personInitial(name: string): string {
-  const first = [...name.trim()][0]
-  return first ? first.toLocaleUpperCase() : '?'
+  const point = name.trim().codePointAt(0)
+  return point === undefined ? '?' : String.fromCodePoint(point).toLocaleUpperCase()
 }

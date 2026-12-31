@@ -78,7 +78,7 @@ function TabContent({ icon, label, current }: { icon: MemberTabIcon; label: stri
       {current ? (
         <span
           aria-hidden="true"
-          className="bg-club-indicator absolute inset-x-3 top-0 hidden h-1 rounded-b-sm refresh:block"
+          className="bg-club-indicator refresh:block absolute inset-x-3 top-0 hidden h-1 rounded-b-sm"
           data-testid="club-tab-indicator"
         />
       ) : null}
@@ -149,7 +149,7 @@ function BottomBar({
   return (
     <nav
       aria-label={navLabel}
-      className="bg-card fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] refresh:shadow-md"
+      className="bg-card refresh:shadow-md fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)]"
       data-testid="club-bottom-bar"
     >
       <div className="mx-auto flex max-w-3xl items-stretch gap-1 px-2 py-1">

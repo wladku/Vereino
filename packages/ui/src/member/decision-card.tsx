@@ -41,7 +41,15 @@ const OUTCOME_ICON: Readonly<Record<DecisionCardOutcome['kind'], typeof CircleCh
   neutral: X,
 }
 
-export function DecisionCard({ id, title, description, outcome, children, error, 'data-testid': testId }: DecisionCardProps) {
+export function DecisionCard({
+  id,
+  title,
+  description,
+  outcome,
+  children,
+  error,
+  'data-testid': testId,
+}: DecisionCardProps) {
   const waiting = outcome === null
   const Icon = outcome ? OUTCOME_ICON[outcome.kind] : null
   return (
@@ -61,7 +69,7 @@ export function DecisionCard({ id, title, description, outcome, children, error,
           </h3>
           {description ? <div className="text-sm">{description}</div> : null}
         </div>
-        {children ? <div className="grid gap-2 xs:grid-cols-2">{children}</div> : null}
+        {children ? <div className="xs:grid-cols-2 grid gap-2">{children}</div> : null}
         {error ? (
           <p id={`${id}-error`} role="alert" tabIndex={-1} className="flex items-start gap-2 text-sm font-medium">
             <CircleAlert aria-hidden="true" focusable="false" className="text-destructive mt-0.5 size-4 shrink-0" />
@@ -71,7 +79,9 @@ export function DecisionCard({ id, title, description, outcome, children, error,
       </div>
       <div
         role="status"
-        className={outcome ? `flex items-center gap-2 px-4 py-2 text-sm font-medium ${OUTCOME_CLASS[outcome.kind]}` : 'sr-only'}
+        className={
+          outcome ? `flex items-center gap-2 px-4 py-2 text-sm font-medium ${OUTCOME_CLASS[outcome.kind]}` : 'sr-only'
+        }
         data-testid={testId ? `${testId}-outcome` : undefined}
       >
         {outcome && Icon ? (

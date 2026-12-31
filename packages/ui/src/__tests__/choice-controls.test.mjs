@@ -14,10 +14,20 @@ function element(component, props, ...children) {
 }
 
 test('a chip is a toggle button: pressed in the primary colour, idle on the card', () => {
-  const pressed = renderToStaticMarkup(h(FilterChip, { pressed: true, onPressedChange: () => undefined, 'data-testid': 'c' }, 'Ola'))
-  assert.match(pressed, /^<button type="button" aria-pressed="true" class="focus-visible:focus-indicator inline-flex min-h-11 max-w-full[^"]*whitespace-normal[^"]*bg-primary text-primary-foreground border-primary" data-testid="c"><svg[^>]*lucide-check[^>]*>.*<\/svg>Ola<\/button>$/)
-  const idle = renderToStaticMarkup(h(FilterChip, { pressed: false, onPressedChange: () => undefined, disabled: true }, 'Jan'))
-  assert.match(idle, /aria-pressed="false" disabled="" class="[^"]*bg-card text-foreground border-input hover:bg-muted">Jan<\/button>$/)
+  const pressed = renderToStaticMarkup(
+    h(FilterChip, { pressed: true, onPressedChange: () => undefined, 'data-testid': 'c' }, 'Ola'),
+  )
+  assert.match(
+    pressed,
+    /^<button type="button" aria-pressed="true" class="focus-visible:focus-indicator inline-flex min-h-11 max-w-full[^"]*whitespace-normal[^"]*bg-primary text-primary-foreground border-primary" data-testid="c"><svg[^>]*lucide-check[^>]*>.*<\/svg>Ola<\/button>$/,
+  )
+  const idle = renderToStaticMarkup(
+    h(FilterChip, { pressed: false, onPressedChange: () => undefined, disabled: true }, 'Jan'),
+  )
+  assert.match(
+    idle,
+    /aria-pressed="false" disabled="" class="[^"]*bg-card text-foreground border-input hover:bg-muted">Jan<\/button>$/,
+  )
 })
 
 test('clicking a chip asks for the opposite state', () => {
@@ -40,23 +50,49 @@ test('an option card is a label around a native radio; checked uses the primary 
       'data-testid': 'o',
     }),
   )
-  assert.match(html, /^<label class="rounded-card has-focus-visible:focus-indicator relative flex min-h-11 cursor-pointer items-center gap-3 border-2 p-3 border-primary bg-card" data-testid="o" data-checked="true">/)
-  assert.match(html, /<input type="radio" class="size-5 shrink-0 focus-visible:outline-none" name="child" checked="" value="ola"\/><span>O<\/span>/)
-  assert.match(html, /<span class="font-medium">Ola<\/span><span class="text-muted-foreground text-sm">Trampkarze<\/span>/)
+  assert.match(
+    html,
+    /^<label class="rounded-card has-focus-visible:focus-indicator relative flex min-h-11 cursor-pointer items-center gap-3 border-2 p-3 border-primary bg-card" data-testid="o" data-checked="true">/,
+  )
+  assert.match(
+    html,
+    /<input type="radio" class="size-5 shrink-0 focus-visible:outline-none" name="child" checked="" value="ola"\/><span>O<\/span>/,
+  )
+  assert.match(
+    html,
+    /<span class="font-medium">Ola<\/span><span class="text-muted-foreground text-sm">Trampkarze<\/span>/,
+  )
 })
 
 test('an unchecked, disabled checkbox card without description', () => {
   const html = renderToStaticMarkup(
-    h(OptionCard, { type: 'checkbox', name: 'c', value: 'v', checked: false, disabled: true, onChange: () => undefined, label: 'L' }),
+    h(OptionCard, {
+      type: 'checkbox',
+      name: 'c',
+      value: 'v',
+      checked: false,
+      disabled: true,
+      onChange: () => undefined,
+      label: 'L',
+    }),
   )
   assert.match(html, /border-border bg-card hover:bg-muted cursor-not-allowed opacity-50" data-checked="false">/)
-  assert.match(html, /<input type="checkbox" disabled="" class="size-5 shrink-0 focus-visible:outline-none" name="c" value="v"\/>/)
+  assert.match(
+    html,
+    /<input type="checkbox" disabled="" class="size-5 shrink-0 focus-visible:outline-none" name="c" value="v"\/>/,
+  )
   assert.doesNotMatch(html, /text-muted-foreground/)
 })
 
 test('a change reports the input checked state', () => {
   const calls = []
-  const label = element(OptionCard, { name: 'n', value: 'v', checked: false, onChange: (value) => calls.push(value), label: 'L' })
+  const label = element(OptionCard, {
+    name: 'n',
+    value: 'v',
+    checked: false,
+    onChange: (value) => calls.push(value),
+    label: 'L',
+  })
   const input = label.props.children[0]
   input.props.onChange({ currentTarget: { checked: true } })
   assert.deepEqual(calls, [true])

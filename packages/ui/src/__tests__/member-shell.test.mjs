@@ -54,18 +54,18 @@ test('renders the brand, the body above the bar and the bar with the current tab
   // drawing and shield (#2162) are hidden outside `html.vr`; `club-header.test.mjs` covers the header itself.
   assert.match(
     html,
-    /<header class="bg-card border-b"><div class="bg-club-accent text-club-accent-foreground relative refresh:overflow-hidden" data-testid="club-header-bar">/,
+    /<header class="bg-card border-b"><div class="bg-club-accent text-club-accent-foreground refresh:overflow-hidden relative" data-testid="club-header-bar">/,
   )
   assert.match(html, /data-testid="club-name"><span>KS Avocado<\/span><\/p><\/div><\/div>/)
   assert.doesNotMatch(html, /club-switchers/)
   assert.match(html, /<main class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 pb-28"><p>body<\/p><\/main>/)
   assert.match(
     html,
-    /<nav aria-label="Member area" class="bg-card fixed inset-x-0 bottom-0 z-40 border-t[^"]*" data-testid="club-bottom-bar">/,
+    /<nav aria-label="Member area" class="bg-card refresh:shadow-md fixed inset-x-0 bottom-0 z-40 border-t[^"]*" data-testid="club-bottom-bar">/,
   )
   assert.match(
     html,
-    /<a href="\/club" class="[^"]*min-h-14 min-w-12[^"]*text-primary font-semibold refresh:text-foreground refresh:font-bold" aria-current="page"><span aria-hidden="true" class="bg-club-indicator absolute inset-x-3 top-0 hidden h-1 rounded-b-sm refresh:block" data-testid="club-tab-indicator"><\/span><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span>Today<\/span><\/a>/,
+    /<a href="\/club" class="[^"]*min-h-14 min-w-12[^"]*text-primary font-semibold refresh:text-foreground refresh:font-bold" aria-current="page"><span aria-hidden="true" class="bg-club-indicator refresh:block absolute inset-x-3 top-0 hidden h-1 rounded-b-sm" data-testid="club-tab-indicator"><\/span><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span>Today<\/span><\/a>/,
   )
   assert.match(html, /<a href="\/club\/calendar" class="[^"]*text-muted-foreground hover:text-foreground"><svg/)
   // Only the current tab carries the new look's indicator.
@@ -98,7 +98,10 @@ test('marks More and Profile current on the profile and offers the admin panel t
   const html = render({
     nav: memberNav({ pathname: '/club/profile', contexts: ['self', 'coordinator'], labels, features: [] }),
   })
-  assert.match(html, /<summary class="[^"]*text-primary font-semibold refresh:text-foreground refresh:font-bold" aria-current="page"><span aria-hidden="true" class="bg-club-indicator/)
+  assert.match(
+    html,
+    /<summary class="[^"]*text-primary font-semibold refresh:text-foreground refresh:font-bold" aria-current="page"><span aria-hidden="true" class="bg-club-indicator/,
+  )
   assert.match(html, /<a href="\/club\/profile" class="[^"]*font-semibold" aria-current="page">Profile<\/a>/)
   assert.match(html, /<a href="\/backend" class="hover:bg-accent[^"]*">Admin panel<\/a>/)
 })
@@ -162,7 +165,7 @@ test('renders the logo as a decorative 32 px image when the brand has one', () =
   const html = render({ brand: { name: 'KS Avocado', logoUrl: '/logo.png' } })
   assert.match(
     html,
-    /<img src="\/logo.png" alt="" width="32" height="32" class="bg-muted size-8 rounded object-contain refresh:size-10 refresh:rounded-md" data-testid="club-logo"\/><span>KS Avocado<\/span>/,
+    /<img src="\/logo.png" alt="" width="32" height="32" class="bg-muted refresh:size-10 refresh:rounded-md size-8 rounded object-contain" data-testid="club-logo"\/><span>KS Avocado<\/span>/,
   )
 })
 

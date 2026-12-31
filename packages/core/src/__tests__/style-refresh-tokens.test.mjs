@@ -17,13 +17,17 @@ test('every pair reaches its threshold', () => {
   const pairs = styleRefreshTokenPairs()
   assert.ok(pairs.length >= 30)
   for (const pair of pairs) {
-    assert.ok(pair.ratio >= pair.threshold, `${pair.theme} ${pair.name}: ${String(pair.ratio)} < ${String(pair.threshold)}`)
+    assert.ok(
+      pair.ratio >= pair.threshold,
+      `${pair.theme} ${pair.name}: ${String(pair.ratio)} < ${String(pair.threshold)}`,
+    )
   }
   assert.deepEqual(new Set(pairs.map((pair) => pair.theme)), new Set(['light', 'dark']))
 })
 
 test('the measured ratios match the spec values', () => {
-  const ratio = (theme, name) => styleRefreshTokenPairs().find((pair) => pair.theme === theme && pair.name === name)?.ratio
+  const ratio = (theme, name) =>
+    styleRefreshTokenPairs().find((pair) => pair.theme === theme && pair.name === name)?.ratio
   assert.equal(ratio('light', 'awaiting-foreground on awaiting-bg'), 14.52)
   assert.equal(ratio('light', 'awaiting-border on background'), 5.03)
   assert.equal(ratio('dark', 'awaiting-foreground on awaiting-bg'), 10.99)

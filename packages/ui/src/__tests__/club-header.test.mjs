@@ -22,10 +22,13 @@ test('the line drawing is decorative and drawn only in currentColor at the patte
 test('without a logo: the shield with the initial, hidden outside the new look; the name keeps its text', () => {
   const html = renderToStaticMarkup(h(ClubHeader, { name: 'ks Avocado' }))
   assert.match(html, /data-testid="club-header-bar"/)
-  assert.match(html, /<svg[^>]*class="[^"]*absolute inset-0 hidden size-full refresh:block" data-testid="club-line-art"/)
   assert.match(
     html,
-    /<span aria-hidden="true" class="relative hidden size-10 shrink-0 items-center justify-center refresh:flex" data-testid="club-shield">.*<span class="text-club-accent font-heading relative text-lg font-extrabold">K<\/span><\/span><p /,
+    /<svg[^>]*class="[^"]*refresh:block absolute inset-0 hidden size-full" data-testid="club-line-art"/,
+  )
+  assert.match(
+    html,
+    /<span aria-hidden="true" class="refresh:flex relative hidden size-10 shrink-0 items-center justify-center" data-testid="club-shield">.*<span class="text-club-accent font-heading relative text-lg font-extrabold">K<\/span><\/span><p /,
   )
   assert.match(html, /data-testid="club-name"><span>ks Avocado<\/span><\/p>/)
   assert.doesNotMatch(html, /club-logo|club-header-hero/)
@@ -36,7 +39,10 @@ test('with a logo: the image inside the name, no shield; the action after the na
     h(ClubHeader, { name: 'KS', logoUrl: '/l.png', action: h('button', { type: 'button' }, 'Switch') }),
   )
   assert.doesNotMatch(html, /club-shield/)
-  assert.match(html, /<img src="\/l.png" alt=""[^>]*data-testid="club-logo"\/><span>KS<\/span><\/p><button type="button">Switch<\/button>/)
+  assert.match(
+    html,
+    /<img src="\/l.png" alt=""[^>]*data-testid="club-logo"\/><span>KS<\/span><\/p><button type="button">Switch<\/button>/,
+  )
 })
 
 test('the hero slot renders under the name row, only in the new look', () => {
@@ -45,6 +51,6 @@ test('the hero slot renders under the name row, only in the new look', () => {
   )
   assert.match(
     html,
-    /<\/p><\/div><div class="hidden refresh:block"><div class="relative mx-auto flex max-w-3xl flex-col gap-3 px-4 pb-5" data-testid="club-header-hero"><p>Next session<\/p><\/div><\/div><\/div>$/,
+    /<\/p><\/div><div class="refresh:block hidden"><div class="relative mx-auto flex max-w-3xl flex-col gap-3 px-4 pb-5" data-testid="club-header-hero"><p>Next session<\/p><\/div><\/div><\/div>$/,
   )
 })
