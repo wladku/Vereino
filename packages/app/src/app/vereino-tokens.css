@@ -145,6 +145,9 @@ html.vr .light {
   --ring: #7c8696;
   /* green-700: the platform's green-600 is 2.92:1 on the scoped page, under 3:1 for a swatch or an icon (TEST-R12). */
   --status-success-icon: #15803d;
+  /* red-700: the platform's red-600 is 4.38:1 on the scoped page, under 4.5:1 for the error texts (`text-destructive`)
+     that sit on it (field errors, error summaries); red-700 is 5.87 on the page and 6.47 on a card or under white. */
+  --destructive: #b91c1c;
 }
 
 /* Scoped typography: member pages read body text at 17 px / 1.35 (the panel keeps the platform sizes); headings and
@@ -167,10 +170,13 @@ html.vr[data-surface='member'] body {
 
 /* The active tab's 4 px indicator (DD-VS06): the club colour where it reaches 3:1 on that theme's page and card, else
    `--foreground`. `MemberShell` sets `--club-indicator-light` / `--club-indicator-dark` only for a colour that passes
-   (`accentIndicatorColors` in @vereino/core). */
+   (`accentIndicatorColors` in @vereino/core). The dark value is a top-level rule with the platform's dark-variant
+   condition (`.dark *` outside a `.light` subtree), not a selector nested in `@utility`. */
 @utility bg-club-indicator {
   background-color: var(--club-indicator-light, var(--foreground));
-  &:is(.dark *):not(:is(.light *)) {
+}
+@layer utilities {
+  .dark .bg-club-indicator:not(.light *) {
     background-color: var(--club-indicator-dark, var(--foreground));
   }
 }

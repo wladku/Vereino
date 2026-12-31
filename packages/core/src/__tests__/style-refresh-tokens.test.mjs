@@ -33,6 +33,8 @@ test('the measured ratios match the spec values', () => {
   assert.equal(ratio('dark', 'awaiting-foreground on awaiting-bg'), 10.99)
   assert.equal(ratio('light', 'input on card'), 3.68)
   assert.equal(ratio('light', 'person-1-foreground on person-1'), 8.31)
+  assert.equal(ratio('light', 'destructive on background'), 5.87)
+  assert.equal(ratio('light', 'destructive on card'), 6.47)
 })
 
 test('no child colour falls in the yellow, amber or orange range, nor is green or red', () => {

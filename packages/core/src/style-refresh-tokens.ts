@@ -17,6 +17,8 @@ export const STYLE_REFRESH_LIGHT = {
   input: '#7c8696',
   /** green-700: the platform's green-600 icon is 2.92:1 on the scoped page, under the 3:1 a graphic needs. */
   successIcon: '#15803d',
+  /** red-700: the platform's red-600 (`--destructive`) is 4.38:1 on the scoped page, under 4.5:1 for error text. */
+  destructive: '#b91c1c',
 } as const
 
 /** The platform's dark page and card (`--background`, `--card`), which the scope keeps (DD-VS13). */
@@ -77,6 +79,9 @@ export function styleRefreshTokenPairs(): TokenPair[] {
     pair('input on background', 'light', light.input, light.background, NON_TEXT_CONTRAST),
     pair('status-success-icon on background', 'light', light.successIcon, light.background, NON_TEXT_CONTRAST),
     pair('status-success-icon on card', 'light', light.successIcon, light.card, NON_TEXT_CONTRAST),
+    pair('destructive on background', 'light', light.destructive, light.background, TEXT_CONTRAST),
+    pair('destructive on card', 'light', light.destructive, light.card, TEXT_CONTRAST),
+    pair('primary-foreground on destructive', 'light', light.primaryForeground, light.destructive, TEXT_CONTRAST),
   ]
   const darkBacks = [
     ['background', PLATFORM_DARK_SURFACES.background],

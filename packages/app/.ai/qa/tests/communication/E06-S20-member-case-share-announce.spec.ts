@@ -136,8 +136,11 @@ test('E06-S20 member inbox on the phone: case mark and banner, ward filter, copy
     expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(44)
     const labelBox = await page.getByTestId('club-switcher-ward').locator('label').boundingBox()
     expect(Math.abs((labelBox?.y ?? 0) + (labelBox?.height ?? 0) / 2 - ((triggerBox?.y ?? 0) + 22))).toBeLessThan(4)
+    // Measured against the club bar itself: the new app style makes the bar taller (DD-VS03, #2162), the ward row stays
+    // one 44 px row with its 4 px padding and the header's border.
     const headerBox = await page.locator('header').first().boundingBox()
-    expect(headerBox?.height ?? 999).toBeLessThanOrEqual(92)
+    const barBox = await page.getByTestId('club-header-bar').boundingBox()
+    expect((headerBox?.height ?? 999) - (barBox?.height ?? 0)).toBeLessThanOrEqual(53)
     const pickWard = async (name: string | RegExp) => {
       await trigger.click()
       await page.getByRole('option', { name }).click()
