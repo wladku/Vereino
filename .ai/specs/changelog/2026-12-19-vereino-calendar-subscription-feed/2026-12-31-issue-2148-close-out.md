@@ -1,0 +1,1 @@
+| 2026-12-31 | #2148: moved to `implemented/` with `Status: Implemented` (owner decision 2026-12-30): production waits for L-CF1/L-CF2; TEST-CF08 (the owner's check on iOS, Android and Outlook, AC-CF01) stays open and is tracked in G-18 of `docs/ops/go-live.md`; links to the spec fixed. |

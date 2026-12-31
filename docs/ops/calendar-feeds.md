@@ -1,6 +1,6 @@
 # Calendar on your phone (calendar feeds)
 
-Issues #1827 (E56-S02, phase 1) and #1852 (E56-S03, phase 2), spec [`2026-12-19-vereino-calendar-subscription-feed.md`](../../.ai/specs/2026-12-19-vereino-calendar-subscription-feed.md),
+Issues #1827 (E56-S02, phase 1) and #1852 (E56-S03, phase 2), spec [`2026-12-19-vereino-calendar-subscription-feed.md`](../../.ai/specs/implemented/2026-12-19-vereino-calendar-subscription-feed.md),
 epic E56 (#1771). A guardian or an adult member turns on a personal calendar address in `/club/profile` →
 *Calendar on your phone*. Their own calendar app (Google Calendar, Apple Calendar, Outlook) then reads the sessions of
 their own and their wards' groups — and, for a coach who ticks it, the sessions of the groups they coach and the
