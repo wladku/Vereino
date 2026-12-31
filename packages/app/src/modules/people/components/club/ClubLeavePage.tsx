@@ -116,9 +116,9 @@ function LeaveContent({ profile }: { profile: MemberProfile }) {
     <div className="flex flex-col gap-4">
       {header}
       {declined.map((row) => (
-        <Alert style="light" key={row.id} status="warning" data-testid="club-leave-declined">
+        <Notice key={row.id} data-testid="club-leave-declined">
           <p className="max-w-prose">{t('people.club.leave.declined', { reason: row.declineReason ?? '' })}</p>
-        </Alert>
+        </Notice>
       ))}
       {open.length > 0 ? (
         <OpenRequest rows={open} locale={locale} onWithdrawn={reload} />

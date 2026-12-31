@@ -94,7 +94,7 @@ export function TodoShowcaseForm({ id }: { id?: string }) {
         if (!result.ok) await raiseCrudError(result.response)
         const parsed = responseSchema.safeParse(result.result)
         if (parsed.success && parsed.data.extensionWarnings?.length) {
-          flash(t('example.todoShowcase.warnings.observer'), 'warning')
+          flash(t('example.todoShowcase.warnings.observer'), 'info')
         } else {
           flash(t(id ? 'example.todos.form.flash.saved' : 'example.todos.form.flash.created'), 'success')
         }

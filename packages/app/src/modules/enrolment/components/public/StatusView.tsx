@@ -38,7 +38,7 @@ import {
 const STATE_TONE: Record<string, StatusTagStatus> = {
   new: 'info',
   trial: 'info',
-  waiting: 'warning',
+  waiting: 'neutral',
   accepted: 'success',
   rejected: 'error',
   withdrawn: 'neutral',

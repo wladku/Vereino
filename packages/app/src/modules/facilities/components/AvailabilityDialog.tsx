@@ -20,7 +20,7 @@ import { ISO_WEEKDAYS, isWallTime, minutesOfDay } from '@vereino/core'
 import { MIN_AVAILABILITY_MINUTES } from '../lib/zones'
 import { WeekdayToggles } from './FacilitiesControls'
 import { ZONE_RULES_BULK_URL, codedMessage, errorMessage, type Translate } from './facilities-client'
-import { useClubToday } from '@vereino/ui'
+import { Notice, useClubToday } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 
 /** `POST /api/facilities/zone-rules/bulk` → 200. */
@@ -48,7 +48,7 @@ export function AvailabilitySaveSummary({ result }: { result: BulkResult }) {
         </AlertDescription>
       </Alert>
       {clubOccurrencesInWindows > 0 || pendingRequestsOutside > 0 ? (
-        <Alert style="light" status="warning">
+        <Notice>
           <AlertTitle>{t('facilities.availability.warnings.title')}</AlertTitle>
           <AlertDescription>
             <ul className="flex flex-col gap-1">
@@ -60,7 +60,7 @@ export function AvailabilitySaveSummary({ result }: { result: BulkResult }) {
               ) : null}
             </ul>
           </AlertDescription>
-        </Alert>
+        </Notice>
       ) : null}
     </div>
   )

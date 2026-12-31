@@ -1,5 +1,5 @@
 // `MedicalStatusTag` and its model (training outlines and medical expiry spec M-O1…M-O3, DD-O02; #682): red → error,
-// orange → warning, green → success, the translated word with the formatted day, the filter "not valid" (red only), the
+// orange → neutral, green → success, the translated word with the formatted day, the filter "not valid" (red only), the
 // batched request URLs and the tolerant parse of the answer.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -29,7 +29,7 @@ const labels = {
 const day = (value) => value.split('-').reverse().join('.')
 
 test('each colour maps to its status tone, never brand', () => {
-  assert.deepEqual(MEDICAL_STATUS_TONE, { red: 'error', orange: 'warning', green: 'success' })
+  assert.deepEqual(MEDICAL_STATUS_TONE, { red: 'error', orange: 'neutral', green: 'success' })
 })
 
 test('only red counts as not valid', () => {
@@ -126,7 +126,7 @@ test('the tag renders the tone, the word and the data attributes', () => {
   assert.match(html, /^<span class="inline-flex max-w-full ml-1" data-testid="chip" data-medical-status="orange"/)
   assert.match(html, /data-medical-state="expiring"/)
   assert.match(html, /data-person-id="p1"/)
-  assert.match(html, /data-status-tag="warning"/)
+  assert.match(html, /data-status-tag="neutral"/)
   assert.match(html, />Medical until 01\.12\.2026 \(soon\)<\/div><\/span>$/)
 })
 

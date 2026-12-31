@@ -34,7 +34,7 @@ import { StatusTag, useClubToday } from '@vereino/ui'
 
 const STATE_VARIANT: Record<PersonAccount['state'], StatusBadgeVariant> = {
   none: 'neutral',
-  invited: 'warning',
+  invited: 'neutral',
   active: 'success',
   blocked: 'error',
 }
@@ -121,14 +121,14 @@ function ExistingAccount({
         const minutes = retryAfterMinutes(
           Number(call.result?.retryAfterSeconds ?? call.response.headers.get('Retry-After')),
         )
-        flash(t('people.account.flash.rateLimited', { minutes: String(minutes) }), 'warning')
+        flash(t('people.account.flash.rateLimited', { minutes: String(minutes) }), 'error')
       } else if (call.status === 409 && errorCodeOf(call.result) === 'invitation_not_pending') {
         flash(t('people.account.flash.notPending'), 'info')
         await onChanged()
       } else if (!call.ok) {
         flash(call.result?.error ?? t('people.account.errors.resend'), 'error')
       } else if (call.result?.warning === 'invite_email_failed') {
-        flash(t('people.account.flash.resendFailed'), 'warning')
+        flash(t('people.account.flash.resendFailed'), 'error')
       } else {
         setSentAgain(true)
         flash(t('people.account.flash.resent'), 'success')
@@ -150,7 +150,7 @@ function ExistingAccount({
           { errorMessage: t('people.account.errors.update') },
         ),
       )
-      if (call.result?.warning === 'invite_email_failed') flash(t('people.account.flash.resendFailed'), 'warning')
+      if (call.result?.warning === 'invite_email_failed') flash(t('people.account.flash.resendFailed'), 'error')
       else flash(success, 'success')
       setEditing(false)
       await onChanged()
@@ -335,7 +335,7 @@ function CreateAccount({
         },
         { errorMessage: t('people.account.errors.create') },
       )
-      if (call.result?.warning === 'invite_email_failed') flash(t('people.account.flash.inviteFailed'), 'warning')
+      if (call.result?.warning === 'invite_email_failed') flash(t('people.account.flash.inviteFailed'), 'error')
       else flash(t('people.account.flash.created'), 'success')
       await onChanged()
     } catch (error: unknown) {
@@ -356,7 +356,7 @@ function CreateAccount({
       ) : null}
       {belowThreshold ? (
         <div>
-          <StatusTag status="warning">{t('people.account.belowThreshold', { threshold: String(threshold) })}</StatusTag>
+          <StatusTag status="neutral">{t('people.account.belowThreshold', { threshold: String(threshold) })}</StatusTag>
         </div>
       ) : null}
       <form

@@ -111,7 +111,7 @@ export { instantLabel } from '../../lib/import-display'
 
 /**
  * The membership state of a row's group (#65): before the commit what the commit would do, after it the stored outcome
- * (`lib/import-rules.ts`). Done states read as success or neutral, waiting ones as a warning.
+ * (`lib/import-rules.ts`). Done and waiting states read as success or neutral (#2162).
  */
 const MEMBERSHIP_VARIANTS: Partial<Record<string, StatusBadgeVariant>> = {
   group_found: 'info',
@@ -123,7 +123,7 @@ const MEMBERSHIP_VARIANTS: Partial<Record<string, StatusBadgeVariant>> = {
 export function membershipState(row: ImportRowRow): { key: string; variant: StatusBadgeVariant } | null {
   const key = row.membershipStatus ?? row.membershipPreview
   if (!key) return null
-  return { key, variant: MEMBERSHIP_VARIANTS[key] ?? 'warning' }
+  return { key, variant: MEMBERSHIP_VARIANTS[key] ?? 'neutral' }
 }
 
 /** The translated text of a row problem or review reason (codes declared in `lib/import-rules.ts`). */

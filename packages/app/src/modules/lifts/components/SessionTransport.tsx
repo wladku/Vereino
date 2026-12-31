@@ -80,7 +80,7 @@ function DirectionBlock({
                     <li key={`${passenger.name}-${String(index)}`} className="flex items-center gap-1 text-sm">
                       {passenger.name}
                       {passenger.needsConfirmation ? (
-                        <StatusTag status="warning">{t('lifts.transport.needsConfirmation')}</StatusTag>
+                        <StatusTag status="neutral">{t('lifts.transport.needsConfirmation')}</StatusTag>
                       ) : null}
                     </li>
                   ))}

@@ -140,7 +140,7 @@ function OpenRow({
       <span className="flex flex-wrap items-center gap-2">
         <span className="font-medium break-words">{name}</span>
         {row.state === 'no_confirmer' ? (
-          <StatusTag status="warning" data-testid="club-documents-status-no-confirmer">
+          <StatusTag status="neutral" data-testid="club-documents-status-no-confirmer">
             {t('club_documents.staff.status.noConfirmer')}
           </StatusTag>
         ) : null}

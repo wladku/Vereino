@@ -120,7 +120,7 @@ export function RentalSeriesRecord({ id, variant = 'panel' }: { id: string; vari
               paid: result.warnings.length,
             })
           : t('facilities.rentalSeries.cancel.done', { count: result.cancelled.length }),
-        result.warnings.length > 0 ? 'warning' : 'success',
+        result.warnings.length > 0 ? 'info' : 'success',
       )
       await queryClient.invalidateQueries({ queryKey: [SERIES_KEY] })
       await queryClient.invalidateQueries({ queryKey: [RENTALS_KEY] })

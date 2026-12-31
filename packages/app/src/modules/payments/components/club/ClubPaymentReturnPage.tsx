@@ -141,7 +141,7 @@ function Result({ checkoutId }: { checkoutId: string }) {
                 <span className="break-words">{charge.description}</span>
                 <span className="flex items-center gap-2">
                   <span>{formatZloty(charge.amountDue)}</span>
-                  <ChargeStatusBadge status={charge.status} t={t} />
+                  <ChargeStatusBadge status={charge.status} t={t} payerView />
                 </span>
               </li>
             ))}

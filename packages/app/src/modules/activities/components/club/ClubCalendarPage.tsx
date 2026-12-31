@@ -550,7 +550,7 @@ function Calendar({
           </p>
         ) : null}
         {answered.length > 0 && failed.length > 0 ? (
-          <Alert style="light" status="warning" data-testid="club-calendar-partial">
+          <Alert style="light" status="error" data-testid="club-calendar-partial">
             <div className="flex flex-wrap items-center gap-2">
               <p className="max-w-prose">{t('activities.club.calendar.partial')}</p>
               <Button type="button" variant="outline" className="min-h-11" onClick={retry}>

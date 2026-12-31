@@ -125,10 +125,12 @@ export function SessionDuties({ occurrenceId }: { occurrenceId: string }) {
                     <li key={`${volunteer.name}-${String(index)}`} className="flex flex-wrap items-center gap-1">
                       {volunteer.mine ? t('duties.club.volunteerMine', { name: volunteer.name }) : volunteer.name}
                       {volunteer.status === 'swap_requested' ? (
-                        <StatusTag status="warning">{t('duties.club.state.swapRequested')}</StatusTag>
+                        <StatusTag status="neutral">{t('duties.club.state.swapRequested')}</StatusTag>
                       ) : null}
                       {volunteer.status === 'proposed' ? (
-                        <StatusTag status="warning">{t('duties.club.state.assignmentWaiting')}</StatusTag>
+                        <StatusTag status={volunteer.mine ? 'warning' : 'neutral'}>
+                          {t('duties.club.state.assignmentWaiting')}
+                        </StatusTag>
                       ) : null}
                     </li>
                   ))}

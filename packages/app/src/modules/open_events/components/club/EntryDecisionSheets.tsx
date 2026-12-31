@@ -18,7 +18,7 @@ import { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { StatusTag, browserTimeZone, useClubTimeZone } from '@vereino/ui'
+import { Notice, StatusTag, browserTimeZone, useClubTimeZone } from '@vereino/ui'
 import { SheetContent } from '@/components/ui/dialog'
 import { ENTRY_LIMITS } from '../../lib/entries'
 import type { FeeTier } from '../../lib/fees'
@@ -165,7 +165,7 @@ export function AcceptSheet({ entry, open, side, onOpenChange, onOutcome }: Shee
                 <span className="text-muted-foreground tabular-nums">
                   {t('open_events.entries.accept.places', { places: placesLabel(entry.category) })}
                 </span>
-                {full ? <StatusTag status="warning">{t('open_events.entries.accept.full')}</StatusTag> : null}
+                {full ? <StatusTag status="neutral">{t('open_events.entries.accept.full')}</StatusTag> : null}
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
@@ -209,9 +209,9 @@ export function AcceptSheet({ entry, open, side, onOpenChange, onOutcome }: Shee
             <p className="text-muted-foreground text-xs">{t('open_events.entries.accept.tierHelp')}</p>
           </fieldset>
           {full ? (
-            <Alert style="light" status="warning" data-testid="open-entry-accept-full">
+            <Notice data-testid="open-entry-accept-full">
               <AlertDescription>{t('open_events.entries.accept.fullText')}</AlertDescription>
-            </Alert>
+            </Notice>
           ) : null}
           {problem ? (
             <Alert style="light" status="error">

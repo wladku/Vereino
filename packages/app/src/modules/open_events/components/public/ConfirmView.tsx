@@ -95,7 +95,7 @@ export function ConfirmView({ clubSlug, token }: { clubSlug: string; token: stri
   } else if (state.status === 'expired') {
     body = (
       <>
-        <Alert style="light" status="warning" data-testid="open-event-confirm-expired">
+        <Alert style="lighter" status="information" data-testid="open-event-confirm-expired">
           <AlertTitle>{t('open_events.public.confirm.expired.title')}</AlertTitle>
           <AlertDescription>{t('open_events.public.confirm.expired.text')}</AlertDescription>
         </Alert>
@@ -105,7 +105,7 @@ export function ConfirmView({ clubSlug, token }: { clubSlug: string; token: stri
   } else if (state.status === 'unavailable') {
     body = (
       <>
-        <Alert style="light" status="warning" data-testid="open-event-confirm-unavailable">
+        <Alert style="light" status="error" data-testid="open-event-confirm-unavailable">
           <AlertTitle>{t('open_events.public.confirm.unavailable.title')}</AlertTitle>
           <AlertDescription>{t('open_events.public.confirm.unavailable.text')}</AlertDescription>
         </Alert>
@@ -115,7 +115,7 @@ export function ConfirmView({ clubSlug, token }: { clubSlug: string; token: stri
   } else if (state.status === 'closed') {
     body = (
       <>
-        <Alert style="light" status="warning" data-testid="open-event-confirm-closed">
+        <Alert style="lighter" status="information" data-testid="open-event-confirm-closed">
           <AlertTitle>{t('open_events.public.confirm.closed.title')}</AlertTitle>
           <AlertDescription>{t('open_events.public.confirm.closed.text')}</AlertDescription>
         </Alert>

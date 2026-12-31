@@ -114,7 +114,7 @@ function SettlementDialog({
       await onDone()
     } catch (error: unknown) {
       if (errorCode(error) === 'course_leave_stale') {
-        flash(t('payments.course.settlement.stale'), 'warning')
+        flash(t('payments.course.settlement.stale'), 'info')
         onClose()
         await onDone()
       } else {

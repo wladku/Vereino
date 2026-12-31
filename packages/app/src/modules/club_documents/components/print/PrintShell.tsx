@@ -7,11 +7,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useContentSecurityPolicyNonce } from '@open-mercato/ui/theme/ContentSecurityPolicyProvider'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, Notice } from '@vereino/ui'
 import { bodyParagraphs } from '../member/documents-client'
 
 /** Everything but the sheet is hidden in print media; the sheet fills an A4 page. */
@@ -74,9 +73,9 @@ export function PrintShell<T>({
     )
   } else if (!data) {
     body = (
-      <Alert style="light" status="warning" data-testid={`${testId}-no-access`}>
+      <Notice data-testid={`${testId}-no-access`}>
         <p className="max-w-prose">{t('club_documents.print.noAccess')}</p>
-      </Alert>
+      </Notice>
     )
   } else {
     body = children(data)

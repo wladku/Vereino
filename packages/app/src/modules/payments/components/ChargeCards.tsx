@@ -6,7 +6,7 @@
 import type * as React from 'react'
 import Link from 'next/link'
 import { Button } from '@open-mercato/ui/primitives/button'
-import { TableLoadError } from '@vereino/ui'
+import { StatusTag, TableLoadError } from '@vereino/ui'
 import { payerDisplayName, remainingShown } from '../lib/charge-ledger'
 import { ChargeStatusBadge } from './ChargeStatusBadge'
 import { OverdueBadge } from './ChargeOverdueBadge'
@@ -67,9 +67,9 @@ function ChargeCard({ row, t, locale }: { row: ChargeRow; t: Translate; locale: 
         </Detail>
         {row.payerMissing ? (
           <Detail label={t('payments.charges.columns.payer')}>
-            <span className="text-status-warning-text font-medium" data-testid="charge-payer-missing">
+            <StatusTag status="warning" data-testid="charge-payer-missing">
               {t('payments.charges.payerMissing')}
-            </span>
+            </StatusTag>
           </Detail>
         ) : null}
       </dl>

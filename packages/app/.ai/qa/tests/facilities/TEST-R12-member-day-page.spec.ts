@@ -210,7 +210,7 @@ test('TEST-R12 member day page: one tap books a tournament, details sheet, renta
     for (const [kind, swatch] of [
       ['session', 'success'],
       ['booking', 'info'],
-      ['rental', 'warning'],
+      ['rental', 'neutral'],
       ['closure', 'neutral'],
       ['maintenance', 'neutral'],
     ]) {

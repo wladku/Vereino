@@ -13,7 +13,6 @@ import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
@@ -88,9 +87,9 @@ function CoverRequestDetail({ id, timeZone }: { id: string; timeZone: string }) 
     return (
       <>
         {back}
-        <Alert style="light" status="warning" data-testid={testId}>
+        <Notice data-testid={testId}>
           <p className="max-w-prose">{text}</p>
-        </Alert>
+        </Notice>
         <p className="sr-only" aria-live="polite">
           {announcement}
         </p>
@@ -153,7 +152,14 @@ function CoverRequestDetail({ id, timeZone }: { id: string; timeZone: string }) 
           })}
         </h1>
         <div>
-          <StatusTag status={request.status === 'open' || request.status === 'accepted' ? 'warning' : 'neutral'}>
+          <StatusTag
+            status={
+              (request.role === 'candidate' && request.status === 'open') ||
+              (request.role === 'confirmer' && request.status === 'accepted')
+                ? 'warning'
+                : 'neutral'
+            }
+          >
             {t(`activities.cover.status.${request.status}`, { name: request.acceptedByName ?? '' })}
           </StatusTag>
         </div>

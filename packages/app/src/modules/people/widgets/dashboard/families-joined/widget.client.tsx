@@ -99,7 +99,7 @@ const FamiliesJoinedWidget: React.FC<DashboardWidgetComponentProps<Record<string
                   </span>
                 </span>
                 <span className="mt-1 flex flex-wrap gap-1">
-                  <StatusTag status="warning">
+                  <StatusTag status="neutral">
                     {t('people.invitations.summary.invited', { count: row.invited })}
                   </StatusTag>
                   <StatusTag status="neutral">

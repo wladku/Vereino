@@ -16,7 +16,7 @@ import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { addCalendarDays, calendarDateInZone, type ClubAccent } from '@vereino/core'
-import { ClubAccentRoot, MemberSkeleton, StatusTag, vocabularyT } from '@vereino/ui'
+import { ClubAccentRoot, MemberSkeleton, Notice, StatusTag, vocabularyT } from '@vereino/ui'
 import { AllClubsFrame } from './AllClubsFrame'
 import {
   fetchAllClubsActions,
@@ -76,7 +76,7 @@ function useOpenInClub() {
 function ClubUnavailable({ club, onRetry }: { club: AllClubsClub; onRetry: () => void }) {
   const t = useT()
   return (
-    <Alert style="light" status="warning" data-testid="all-clubs-club-unavailable" data-club={club.membershipId}>
+    <Alert style="light" status="error" data-testid="all-clubs-club-unavailable" data-club={club.membershipId}>
       <div className="flex flex-col gap-2">
         <p>{t('account_links.all.clubUnavailable', { club: club.shortName || club.name })}</p>
         <div>
@@ -401,11 +401,7 @@ function AllClubsContent() {
         </Link>
         <h1 className="text-xl font-semibold">{t('account_links.all.title')}</h1>
       </div>
-      {!online ? (
-        <Alert style="light" status="warning" data-testid="all-clubs-offline">
-          {t('account_links.all.offline')}
-        </Alert>
-      ) : null}
+      {!online ? <Notice data-testid="all-clubs-offline">{t('account_links.all.offline')}</Notice> : null}
       {openRow.failed ? (
         <p role="alert" className="text-destructive text-sm" data-testid="all-clubs-open-error">
           {t('account_links.all.openError')}

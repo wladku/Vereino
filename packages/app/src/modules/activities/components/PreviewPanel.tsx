@@ -179,7 +179,7 @@ export function PreviewPanel({
             </Notice>
           ) : null}
           {result.providerFailed ? (
-            <Alert style="light" status="warning" data-testid="activities-preview-provider-failed">
+            <Alert style="light" status="error" data-testid="activities-preview-provider-failed">
               <AlertDescription>{t('activities.preview.providerFailed')}</AlertDescription>
             </Alert>
           ) : null}

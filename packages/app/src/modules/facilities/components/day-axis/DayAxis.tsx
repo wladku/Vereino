@@ -38,7 +38,6 @@ import { dayEntryText } from './DayEntries'
 /** The status tokens of each `Tag` variant, for the blocks, bands and swatches (the classes `Tag` itself uses). */
 const TONES: Record<AxisTone, string> = {
   success: 'border-status-success-border bg-status-success-bg text-status-success-text',
-  warning: 'border-status-warning-border bg-status-warning-bg text-status-warning-text',
   error: 'border-status-error-border bg-status-error-bg text-status-error-text',
   info: 'border-status-info-border bg-status-info-bg text-status-info-text',
   neutral: 'border-status-neutral-border bg-status-neutral-bg text-status-neutral-text',
@@ -50,7 +49,6 @@ const TONES: Record<AxisTone, string> = {
  */
 const SWATCHES: Record<AxisTone, string> = {
   success: 'border-status-success-icon bg-status-success-bg',
-  warning: 'border-status-warning-icon bg-status-warning-bg',
   error: 'border-status-error-icon bg-status-error-bg',
   info: 'border-status-info-icon bg-status-info-bg',
   neutral: 'border-status-neutral-icon bg-status-neutral-bg',

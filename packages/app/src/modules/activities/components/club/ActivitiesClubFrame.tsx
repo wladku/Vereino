@@ -8,7 +8,6 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { RecordConflictBanner } from '@open-mercato/ui/backend/conflicts'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
@@ -31,6 +30,7 @@ import {
   clubVocabularyOf,
   personVocabularyOf,
   useVocabulary,
+  Notice,
 } from '@vereino/ui'
 import { BACKEND_HREF, useClubProfile, type ClubProfile } from './club-client'
 
@@ -94,7 +94,7 @@ export function ActivitiesClubFrame({
     )
   } else if (query.data.status === 'not_linked') {
     body = (
-      <Alert style="light" status="warning" data-testid="club-not-linked">
+      <Notice data-testid="club-not-linked">
         <div className="flex flex-col gap-3">
           <p className="max-w-prose">{t('activities.club.notLinked')}</p>
           <div>
@@ -103,7 +103,7 @@ export function ActivitiesClubFrame({
             </Button>
           </div>
         </div>
-      </Alert>
+      </Notice>
     )
   } else {
     // The club zone of the profile decides "today" on the page (#231), e.g. the month the units page opens on.

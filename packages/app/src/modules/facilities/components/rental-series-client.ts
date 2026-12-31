@@ -151,7 +151,7 @@ export function cancelSeriesFrom(
 const SERIES_STATUS_VARIANTS: Record<SeriesStatus, StatusBadgeVariant> = {
   active: 'success',
   ended: 'neutral',
-  cancelled: 'warning',
+  cancelled: 'neutral',
 }
 
 export function seriesStatusVariant(status: SeriesStatus): StatusBadgeVariant {

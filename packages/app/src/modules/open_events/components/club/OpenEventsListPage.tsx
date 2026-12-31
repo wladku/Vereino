@@ -24,7 +24,7 @@ import {
 const STATUS_TAG: Readonly<Record<EventSignupStatus, StatusTagStatus>> = {
   on: 'success',
   off: 'neutral',
-  none: 'warning',
+  none: 'neutral',
   cancelled: 'canceled',
 }
 

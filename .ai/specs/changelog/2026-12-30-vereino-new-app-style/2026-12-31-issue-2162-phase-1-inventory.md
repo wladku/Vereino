@@ -1,0 +1,1 @@
+| 2026-12-31 | Phase 1, second PR (#2162): the warning-use inventory (`docs/ux-concept/warning-inventory.md`); every warning use kept as "waits for your decision or action" or moved to neutral, `late`, info or error; the allow-list `packages/app/.ds-warning-inventory.json` and the `ds:check` rule `warning-kind-outside-inventory`; `StatusDot` for the club switcher's to-do dot. |

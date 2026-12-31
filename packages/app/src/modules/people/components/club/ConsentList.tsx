@@ -41,7 +41,7 @@ export function EarlierWording({
   if (!givenToEarlierWording(consent, texts?.[textKey]?.changedAt)) return null
   return (
     <span data-testid={`club-consent-earlier-${textKey}`}>
-      <StatusTag status="warning">{t('people.club.consents.earlierWording')}</StatusTag>
+      <StatusTag status="info">{t('people.club.consents.earlierWording')}</StatusTag>
     </span>
   )
 }

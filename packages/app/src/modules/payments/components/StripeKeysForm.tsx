@@ -44,7 +44,7 @@ function isKeyField(value: unknown): value is StripeKeyField {
 function StoredKeys({ keys }: { keys: StripeKeysResponse }) {
   const t = useT()
   const status = keys.configured && keys.enabled ? (keys.mode ?? 'unknown') : 'none'
-  const variant = status === 'live' ? 'success' : status === 'test' ? 'warning' : 'neutral'
+  const variant = status === 'live' ? 'success' : status === 'test' ? 'info' : 'neutral'
   return (
     <dl className="space-y-2 text-sm" data-testid="stripe-keys-stored" data-status={status}>
       <div className="flex flex-wrap items-center gap-2">

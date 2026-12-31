@@ -556,7 +556,7 @@ export function ThreadRecord({ id }: { id: string }) {
           <span>{formatDateTime(thread.createdAt, locale)}</span>
           {thread.isCase ? (
             <span data-testid="thread-case-badge">
-              <StatusTag status="warning">{t('communication.cases.badge')}</StatusTag>
+              <StatusTag status="neutral">{t('communication.cases.badge')}</StatusTag>
             </span>
           ) : null}
           {thread.unread ? <StatusTag status="info">{t('communication.threads.unread')}</StatusTag> : null}

@@ -105,7 +105,7 @@ export function EntryDetails({
           ) : null}
           {entry.needsReschedule ? (
             <div>
-              <StatusTag status="warning">{t('facilities.places.entry.needsReschedule')}</StatusTag>
+              <StatusTag status="neutral">{t('facilities.places.entry.needsReschedule')}</StatusTag>
             </div>
           ) : null}
         </dl>

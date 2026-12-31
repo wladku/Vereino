@@ -9,11 +9,10 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, Notice } from '@vereino/ui'
 import { isBookablePlace, placeFamilyOf } from '../../lib/place-scope'
 import { CLUB_FACILITY_HREF, useFacilityFeatures } from '../club-facility/facility-client'
 import { CLUB_MAINTENANCE_HREF } from '../maintenance-client'
@@ -104,9 +103,9 @@ function PlacesList({ profile }: { profile: PlacesProfile }) {
     )
   } else if (!query.data && calendarErrorStatus(query.error) === 403) {
     body = (
-      <Alert style="light" status="warning" data-testid="club-places-denied">
+      <Notice data-testid="club-places-denied">
         <p className="max-w-prose">{t('facilities.places.errors.forbidden')}</p>
-      </Alert>
+      </Notice>
     )
   } else if (!query.data) {
     body = (

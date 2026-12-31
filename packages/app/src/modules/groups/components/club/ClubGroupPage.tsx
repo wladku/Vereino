@@ -542,7 +542,7 @@ function Roster({ group }: { group: GroupDetail }) {
                     setNotValidOnly(true)
                   }}
                 >
-                  <StatusTag status="warning">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
+                  <StatusTag status="neutral">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
                 </Button>
               ) : null}
             </div>

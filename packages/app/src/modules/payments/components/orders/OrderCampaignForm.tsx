@@ -17,7 +17,6 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { createCrud, updateCrud } from '@open-mercato/ui/backend/utils/crud'
 import { createCrudFormError } from '@open-mercato/ui/backend/utils/serverErrors'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
 import { Input } from '@open-mercato/ui/primitives/input'
@@ -782,7 +781,7 @@ export function OrderCampaignEditForm({ id }: { id: string }) {
   if (query.error) return <ErrorMessage label={errorMessage(query.error, t('payments.orders.errors.load'))} />
   if (detail && !isCampaignEditable(detail.status)) {
     return (
-      <Alert style="light" status="warning" data-testid="order-campaign-locked">
+      <Notice data-testid="order-campaign-locked">
         <div className="flex flex-col items-start gap-2">
           <strong>{t('payments.orders.edit.lockedTitle')}</strong>
           <span>{t('payments.orders.edit.lockedText')}</span>
@@ -794,7 +793,7 @@ export function OrderCampaignEditForm({ id }: { id: string }) {
             {t('payments.orders.edit.backToCampaign')}
           </Link>
         </div>
-      </Alert>
+      </Notice>
     )
   }
   const collecting = detail?.status === 'open' && detail.kpis.orders > 0 ? detail.kpis.orders : 0

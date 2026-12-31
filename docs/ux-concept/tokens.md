@@ -44,6 +44,8 @@ The panel keeps Open Mercato's spacing and density (R03.2); no Vereino spacing t
 
 **Checkbox and radio** (D-033 §6): `input[type="checkbox"], input[type="radio"] { accent-color: var(--primary) }` replaces Open Mercato's `--accent-indigo`; a token override in `globals.css`, no ejection. The OM `Checkbox` and `Radio` (`button[role=checkbox|radio]`) get `--accent-indigo: var(--primary)` on those elements only, with the tick and the radio dot on `--primary-foreground` (built in #492).
 
+**Warning means "waits for you"** (new app style DD-VS05, #2162): the warning kind is kept only where the viewer must decide or act; every other former warning use is neutral, `late`, info or error. The classification is `docs/ux-concept/warning-inventory.md`; its allow-list `packages/app/.ds-warning-inventory.json` is enforced by `ds:check` (rule `warning-kind-outside-inventory`). A small to-do dot is `StatusDot` (beside `StatusTag`).
+
 **Notices** (#492): an information notice is the `Notice` component of `@vereino/ui` (`<Alert status="information" style="lighter">`, background `--status-info-bg`); error, warning and success alerts stay `<Alert>` with an explicit `style`. `ds:check` (rule `alert-without-style`) rejects an `<Alert>` without one, because the OM default `light` paints the saturated `--status-*-border`.
 
 ### Status icons

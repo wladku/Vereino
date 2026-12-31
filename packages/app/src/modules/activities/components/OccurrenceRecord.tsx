@@ -25,6 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import { Notice } from '@vereino/ui'
 import { AssignCoachDialog } from './AssignCoachDialog'
 import { CancelOccurrenceDialog } from './CancelOccurrenceDialog'
 import { ClosedByLine } from './ClosedByLine'
@@ -388,14 +389,14 @@ export function OccurrenceRecord({ id }: { id: string }) {
         ) : null}
       </header>
       {occurrence.status === 'cancelled' ? (
-        <Alert style="light" status="warning" data-testid="occurrence-cancelled">
+        <Notice data-testid="occurrence-cancelled">
           <AlertTitle>{t('activities.occurrences.cancelled.title')}</AlertTitle>
           <AlertDescription className="break-words whitespace-pre-wrap">
             {occurrence.cancelReason
               ? t('activities.occurrences.cancelled.reason', { reason: occurrence.cancelReason })
               : t('activities.occurrences.cancelled.noReason')}
           </AlertDescription>
-        </Alert>
+        </Notice>
       ) : null}
       {occurrence.needsReschedule && planned ? (
         <Alert style="light" status="warning">

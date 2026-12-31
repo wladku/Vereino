@@ -228,7 +228,7 @@ function CoachName({ occurrence }: { occurrence: CalendarEntry['occurrence'] }) 
   if (badge === 'needs_coach') {
     return (
       <span data-testid="club-session-coach-needed">
-        <StatusTag status="warning">{t('activities.club.session.needsCoach')}</StatusTag>
+        <StatusTag status="neutral">{t('activities.club.session.needsCoach')}</StatusTag>
       </span>
     )
   }

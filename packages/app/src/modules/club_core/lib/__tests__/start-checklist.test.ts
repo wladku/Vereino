@@ -102,7 +102,7 @@ describe('checklistResponse', () => {
 
 describe('widget helpers', () => {
   it('maps each state to its badge variant', () => {
-    expect(START_STATE_BADGE).toEqual({ done: 'success', open: 'neutral', unknown: 'warning' })
+    expect(START_STATE_BADGE).toEqual({ done: 'success', open: 'neutral', unknown: 'neutral' })
   })
 
   it('names the extra links next to the title key', () => {

@@ -550,13 +550,13 @@ function GroupOption({
           {group.full || fit === 'outside' ? (
             <span className="flex flex-wrap gap-1">
               {group.full ? <StatusTag status="info">{t('enrolment.public.group.full')}</StatusTag> : null}
-              {fit === 'outside' ? <StatusTag status="warning">{t('enrolment.public.group.outside')}</StatusTag> : null}
+              {fit === 'outside' ? <StatusTag status="neutral">{t('enrolment.public.group.outside')}</StatusTag> : null}
             </span>
           ) : null}
         </span>
       </label>
       {checked && fit === 'outside' ? (
-        <p className="text-status-warning-text text-sm" role="status" data-testid="enrolment-outside-warning">
+        <p className="text-status-info-text text-sm" role="status" data-testid="enrolment-outside-warning">
           {t(
             kind === 'adult' ? 'enrolment.public.group.outsideWarningAdult' : 'enrolment.public.group.outsideWarning',
             {

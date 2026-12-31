@@ -144,7 +144,7 @@ function Inspection() {
                     ) : null}
                   </div>
                 ) : (
-                  <StatusTag status="warning" data-testid="training-inspection-no-outline">
+                  <StatusTag status="neutral" data-testid="training-inspection-no-outline">
                     {t('training.inspection.noOutline')}
                   </StatusTag>
                 )}

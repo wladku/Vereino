@@ -22,6 +22,7 @@ import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primiti
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
+import { Notice } from '@vereino/ui'
 import { RENTER_CATEGORIES } from '../lib/rates'
 import { APPROVAL_NOTE_MAX_LENGTH, REJECT_REASON_MAX_LENGTH, REJECT_REASON_MIN_LENGTH } from '../lib/request-form'
 import { amountToMinor, codedMessage, errorMessage, minorToAmount, type Translate } from './facilities-client'
@@ -123,7 +124,7 @@ export function RequestWarnings({ item, timeZone }: { item: RequestQueueItem; ti
   return (
     <>
       {item.conflicts.length > 0 ? (
-        <Alert style="light" status="warning" data-testid="facilities-request-conflicts">
+        <Notice data-testid="facilities-request-conflicts">
           <AlertTitle>{t('facilities.requests.conflicts.title', { count: item.conflicts.length })}</AlertTitle>
           <AlertDescription>
             <ul className="list-disc ps-4">
@@ -138,7 +139,7 @@ export function RequestWarnings({ item, timeZone }: { item: RequestQueueItem; ti
               ))}
             </ul>
           </AlertDescription>
-        </Alert>
+        </Notice>
       ) : null}
       {item.entryBanMatch ? (
         <Alert style="light" status="error" data-testid="facilities-request-ban">

@@ -36,9 +36,9 @@ export const LEGEND_STATES: readonly PublicSlotState[] = [
 ]
 
 /** The status token family of a state: an extra cue next to its label, never the only one. */
-export const STATE_TONE: Record<PublicSlotState, 'success' | 'info' | 'warning' | 'error' | 'neutral'> = {
+export const STATE_TONE: Record<PublicSlotState, 'success' | 'info' | 'error' | 'neutral'> = {
   public_free: 'success',
-  bookable: 'warning',
+  bookable: 'info',
   club_training: 'info',
   club: 'neutral',
   booked: 'neutral',
@@ -51,7 +51,6 @@ export const STATE_TONE: Record<PublicSlotState, 'success' | 'info' | 'warning' 
 export const TONE_CLASSES: Record<(typeof STATE_TONE)[PublicSlotState], string> = {
   success: 'border-status-success-border bg-status-success-bg text-status-success-text',
   info: 'border-status-info-border bg-status-info-bg text-status-info-text',
-  warning: 'border-status-warning-border bg-status-warning-bg text-status-warning-text',
   error: 'border-status-error-border bg-status-error-bg text-status-error-text',
   neutral: 'border-status-neutral-border bg-status-neutral-bg text-status-neutral-text',
 }

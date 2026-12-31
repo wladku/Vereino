@@ -11,7 +11,7 @@ import { ENTRY_TABS_ORDER, type EntryState, type EntryTab, type FeeTier } from '
 const STATE_TAG: Readonly<Record<EntryState, StatusTagStatus>> = {
   unconfirmed: 'neutral',
   new: 'info',
-  waiting: 'warning',
+  waiting: 'neutral',
   accepted: 'success',
   rejected: 'canceled',
   withdrawn: 'declined',
@@ -20,7 +20,7 @@ const STATE_TAG: Readonly<Record<EntryState, StatusTagStatus>> = {
 
 const FEE_TAG: Readonly<Record<FeeState, StatusTagStatus>> = {
   none: 'neutral',
-  due: 'warning',
+  due: 'neutral',
   paid: 'success',
   cancelled: 'canceled',
 }

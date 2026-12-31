@@ -203,7 +203,7 @@ const widget: InjectionWidgetModule<any, any> = {
       if (fieldId === 'title' && typeof value === 'string' && value.toUpperCase().includes('TEST')) {
         sharedState?.set('lastFieldChangeWarning', 'Title contains "TEST" — is this intentional?')
         return {
-          message: { text: 'Title contains "TEST" — is this intentional?', severity: 'warning' },
+          message: { text: 'Title contains "TEST" — is this intentional?', severity: 'info' },
         }
       }
     },

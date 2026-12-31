@@ -24,7 +24,7 @@ import {
   type CoachUnitsReportData,
 } from '../coach-units-client'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
-import { CLUB_CALENDAR_HREF, MemberSkeleton, monthOf, useClubToday } from '@vereino/ui'
+import { CLUB_CALENDAR_HREF, MemberSkeleton, Notice, monthOf, useClubToday } from '@vereino/ui'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
@@ -80,11 +80,7 @@ function MyUnits({ t }: { t: Translate }) {
       />
     )
   } else if (query.data.status === 'forbidden') {
-    body = (
-      <Alert style="light" status="warning">
-        {t('activities.club.units.forbidden')}
-      </Alert>
-    )
+    body = <Notice>{t('activities.club.units.forbidden')}</Notice>
   } else if (!row) {
     body = (
       <div className="flex flex-col items-start gap-2" data-testid="club-units-empty">

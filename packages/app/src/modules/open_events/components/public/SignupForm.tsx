@@ -420,7 +420,7 @@ function CategoryOption({
           <span className="text-sm">{feeText(category, locale, t)}</span>
           {category.full ? (
             <span className="flex flex-wrap gap-1">
-              <StatusTag status="warning">{t('open_events.public.signup.category.full')}</StatusTag>
+              <StatusTag status="neutral">{t('open_events.public.signup.category.full')}</StatusTag>
             </span>
           ) : null}
         </span>
@@ -861,7 +861,7 @@ function Form({
               ))}
             </ul>
             {category?.full ? (
-              <p className="text-status-warning-text text-sm" role="status" data-testid="open-event-signup-full-note">
+              <p className="text-status-info-text text-sm" role="status" data-testid="open-event-signup-full-note">
                 {t('open_events.public.signup.category.fullNote')}
               </p>
             ) : null}

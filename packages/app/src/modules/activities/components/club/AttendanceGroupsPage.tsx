@@ -73,7 +73,7 @@ function GroupRow({ row, t }: { row: GroupListView['items'][number]; t: Translat
           </span>
         </span>
         {row.unsettledCount > 0 ? (
-          <span className="text-status-warning-text text-sm" data-testid="attendance-groups-row-unsettled">
+          <span className="text-status-neutral-text text-sm" data-testid="attendance-groups-row-unsettled">
             {t('activities.attendanceStats.list.unsettled', { count: row.unsettledCount })}
           </span>
         ) : null}

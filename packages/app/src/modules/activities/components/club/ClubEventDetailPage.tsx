@@ -108,7 +108,7 @@ function PartCard({
         <span className="flex flex-wrap items-center gap-2">
           <StatusTag status={statusVariant(part.status)}>{statusLabel(t, part.status)}</StatusTag>
           {part.kind === 'group' && !part.coachName && part.status === 'planned' ? (
-            <StatusTag status="warning">{t('activities.clubEvents.part.needsCoach')}</StatusTag>
+            <StatusTag status="neutral">{t('activities.clubEvents.part.needsCoach')}</StatusTag>
           ) : null}
         </span>
       </div>

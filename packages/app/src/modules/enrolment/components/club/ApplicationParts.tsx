@@ -23,8 +23,8 @@ import {
 
 const FLAG_STATUS: Readonly<Record<ApplicationFlag, StatusTagStatus>> = {
   group_closed: 'error',
-  outside_age: 'warning',
-  group_full: 'warning',
+  outside_age: 'neutral',
+  group_full: 'neutral',
   overdue: 'warning',
   wants_trial: 'info',
   possible_duplicate: 'info',
@@ -47,7 +47,7 @@ export function FlagTags({ flags }: { flags: readonly ApplicationFlag[] }) {
 const STATE_STATUS: Readonly<Record<string, StatusTagStatus>> = {
   new: 'info',
   trial: 'info',
-  waiting: 'warning',
+  waiting: 'neutral',
   accepted: 'success',
   rejected: 'canceled',
   withdrawn: 'declined',

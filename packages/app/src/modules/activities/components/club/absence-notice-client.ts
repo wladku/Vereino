@@ -55,7 +55,7 @@ export type AbsenceNoticeWriteResult = {
 
 /** The category's tag tone (spec *Design-system and theming*): never the `brand` variant. */
 export const CATEGORY_TONE: Readonly<Record<AbsenceCategory, StatusTagTone>> = {
-  injury: 'warning',
+  injury: 'neutral',
   illness: 'info',
   other: 'neutral',
 }

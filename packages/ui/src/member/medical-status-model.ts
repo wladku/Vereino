@@ -31,10 +31,13 @@ export type MedicalStatusLabels = {
   valid: (date: string) => string
 }
 
-/** The status tone of each colour: red is an error, orange a warning, green a success (never `brand`). */
+/**
+ * The status tone of each colour: red is an error, orange neutral, green a success (never `brand`). Orange is neutral,
+ * not yellow: the chip shows on coaches' lists, where the renewal waits for the family (new app style DD-VS05, #2162).
+ */
 export const MEDICAL_STATUS_TONE: Readonly<Record<MedicalStatus, StatusTagTone>> = {
   red: 'error',
-  orange: 'warning',
+  orange: 'neutral',
   green: 'success',
 }
 

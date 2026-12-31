@@ -10,9 +10,9 @@ import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { Notice } from '@vereino/ui'
 import { FEES_HREF, courseSessionsText, courseTermText, errorCode, errorMessage, type FeeRow } from './client-helpers'
 
 type IssueSummary = { generationId: string; created: number; skipped: number; payerMissing: number }
@@ -83,9 +83,9 @@ export function CourseIssuePanel({ fee }: { fee: FeeRow }) {
           .join(' · ')}
       </p>
       {planned !== null && planned < sessions ? (
-        <Alert style="light" status="warning" data-testid="course-sessions-warning">
+        <Notice data-testid="course-sessions-warning">
           {t('payments.course.issue.fewerSessions', { planned, sessions })}
-        </Alert>
+        </Notice>
       ) : null}
       <ul className="text-muted-foreground list-disc pl-5 text-sm">
         <li>{t('payments.course.issue.rule.missed')}</li>

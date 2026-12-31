@@ -75,7 +75,7 @@ type CourseOverviewResponse = {
 
 const STATUS_TONE: Record<OverviewStatus, 'success' | 'warning' | 'error' | 'neutral'> = {
   paid: 'success',
-  partially_paid: 'warning',
+  partially_paid: 'neutral',
   overdue: 'error',
   open: 'neutral',
 }

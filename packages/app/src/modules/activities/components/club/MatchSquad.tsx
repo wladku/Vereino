@@ -22,6 +22,7 @@ import {
   fieldProblemProps,
   focusFirstProblem,
   MedicalStatusTag,
+  Notice,
   notValidPersonIds,
   useVocabularyT,
   type FieldProblem,
@@ -226,7 +227,7 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
         {announcement}
       </p>
       {notice?.kind === 'conflict' ? (
-        <Alert style="light" status="warning" data-testid="club-session-squad-conflict">
+        <Notice data-testid="club-session-squad-conflict">
           <p className="max-w-prose">
             {notice.squad?.sentBy.name
               ? t('activities.club.squad.conflict', {
@@ -235,7 +236,7 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
                 })
               : t('activities.club.squad.conflictUnknown')}
           </p>
-        </Alert>
+        </Notice>
       ) : null}
       {notice?.kind === 'error' ? (
         <Alert style="light" status="error" data-testid="club-session-squad-error">
@@ -253,19 +254,14 @@ export function MatchSquad({ occurrenceId }: { occurrenceId: string }) {
         </p>
       ) : null}
       {notValidNames.length > 0 ? (
-        <Alert
-          style="light"
-          status="warning"
-          data-testid="club-session-medical-warning"
-          data-count={notValidNames.length}
-        >
+        <Notice data-testid="club-session-medical-warning" data-count={notValidNames.length}>
           <p className="max-w-prose">
             {t('activities.club.medical.squad.warning', {
               count: notValidNames.length,
               names: notValidNames.join(', '),
             })}
           </p>
-        </Alert>
+        </Notice>
       ) : null}
       {rows.length === 0 ? (
         <p className="text-muted-foreground text-sm" data-testid="club-session-squad-empty">

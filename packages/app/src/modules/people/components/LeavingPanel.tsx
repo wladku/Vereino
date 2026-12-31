@@ -34,7 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { errorCodeOf } from '@vereino/core'
-import { StatusTag, useClubToday, useClubVocabularyT } from '@vereino/ui'
+import { Notice, StatusTag, useClubToday, useClubVocabularyT } from '@vereino/ui'
 import { errorMessage, personName, textOrNull, type PersonDetail, type Translate } from './client-helpers'
 import { AnonymiseAction, AnonymisedState, DeleteAction } from './ErasurePanel'
 
@@ -259,7 +259,7 @@ function LeftSection({
   return (
     <div className="flex flex-col gap-3" data-testid="people-leaving-left">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusTag status={former ? 'neutral' : 'warning'}>
+        <StatusTag status="neutral">
           {t(former ? 'people.leaving.leftOn' : 'people.leaving.leavesOn', { date: formatDay(leftOn, locale) })}
         </StatusTag>
       </div>
@@ -774,7 +774,7 @@ function DepartureSection({
             </table>
           )}
           {plan.persons.some((row) => row.warnings.length > 0) ? (
-            <Alert style="light" status="warning">
+            <Notice>
               <AlertDescription>
                 <ul className="list-disc pl-4">
                   {plan.persons.flatMap((row) =>
@@ -786,7 +786,7 @@ function DepartureSection({
                   )}
                 </ul>
               </AlertDescription>
-            </Alert>
+            </Notice>
           ) : null}
           {plan.blocked ? (
             <div ref={firstBlockerRef} tabIndex={-1} role="alert" data-testid="people-leaving-blockers">

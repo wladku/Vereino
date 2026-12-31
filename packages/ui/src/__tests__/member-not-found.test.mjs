@@ -1,5 +1,5 @@
-// #1910: a member page whose record is missing shows its back link, one `h1` and the sentence in a warning alert that
-// carries the test id.
+// #1910: a member page whose record is missing shows its back link, one `h1` and the sentence in an information notice
+// (new app style DD-VS05) that carries the test id.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as React from 'react'
@@ -8,7 +8,7 @@ import { MemberNotFound } from '../member/member-not-found.tsx'
 
 const h = React.createElement
 
-test('back link, one heading, then the sentence in a warning alert', () => {
+test('back link, one heading, then the sentence in an information notice', () => {
   const html = renderToStaticMarkup(
     h(MemberNotFound, {
       title: 'Session not found',
@@ -21,7 +21,7 @@ test('back link, one heading, then the sentence in a warning alert', () => {
   assert.equal(html.split('<h1').length - 1, 1)
   assert.match(
     html,
-    /<div role="alert" [^>]*data-status="warning" data-style="light" data-testid="club-session-missing">/,
+    /<div role="alert" [^>]*data-status="information" data-style="lighter" data-testid="club-session-missing">/,
   )
   assert.match(html, /<p class="max-w-prose">This session is not in your calendar\.<\/p><\/div><\/div>$/)
 })

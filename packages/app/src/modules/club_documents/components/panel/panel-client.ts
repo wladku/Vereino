@@ -285,7 +285,7 @@ export function documentStatusTag(status: DocumentStatus): StatusTagStatus {
 
 const STATE_TAG: Record<StatusState, StatusTagStatus> = {
   confirmed: 'success',
-  missing: 'warning',
+  missing: 'neutral',
   no_confirmer: 'error',
 }
 

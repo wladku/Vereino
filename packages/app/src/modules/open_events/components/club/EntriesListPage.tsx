@@ -16,7 +16,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, browserTimeZone, useClubTimeZone } from '@vereino/ui'
+import { MemberSkeleton, Notice, browserTimeZone, useClubTimeZone } from '@vereino/ui'
 import { clubCheckInHref, clubEntryHref, clubStandingsHref, clubStartListPrintHref } from '../../lib/paths'
 import { AddEntrySheet, type AddEntryCategory } from './AddEntrySheet'
 import { EntryStateTag, EntryTabs, FIELD_CLASS, FeeStateTag, tierLabel, useDebounced } from './EntryParts'
@@ -107,9 +107,9 @@ function PaidAfterClose({ clubEventId }: { clubEventId: string }) {
       <h2 id="open-entries-paid-after-close-heading" className="text-lg font-semibold">
         {t('open_events.entries.list.paidAfterClose')}
       </h2>
-      <Alert style="light" status="warning">
+      <Notice>
         <AlertDescription>{t('open_events.entries.list.paidAfterCloseHelp')}</AlertDescription>
-      </Alert>
+      </Notice>
       <ul className="flex flex-col gap-3">
         {list.items.map((item) => (
           <EntryCard key={item.id} item={item} />

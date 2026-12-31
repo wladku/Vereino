@@ -42,7 +42,7 @@ export default function OpenEventsTodayTileWidget() {
         >
           <StatusTag status="info">{t('open_events.today.new', { count: summary.newEntries })}</StatusTag>
           {summary.waiting > 0 ? (
-            <StatusTag status="warning">{t('open_events.today.waiting', { count: summary.waiting })}</StatusTag>
+            <StatusTag status="neutral">{t('open_events.today.waiting', { count: summary.waiting })}</StatusTag>
           ) : null}
         </Link>
       ) : (

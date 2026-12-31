@@ -234,7 +234,7 @@ export function SessionDutiesStaff({ occurrenceId }: { occurrenceId: string }) {
                           ) : null}
                           {volunteer.status === 'proposed' ? (
                             <span data-testid="duties-staff-proposed">
-                              <StatusTag status="warning">{t('duties.club.state.assignmentWaiting')}</StatusTag>
+                              <StatusTag status="neutral">{t('duties.club.state.assignmentWaiting')}</StatusTag>
                             </span>
                           ) : null}
                         </span>

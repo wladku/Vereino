@@ -42,9 +42,9 @@ type SettingsResponse = {
   updatedAt: string | null
 }
 
-const CONNECTION_VARIANTS: Record<OnlineConnection, 'success' | 'warning' | 'error' | 'neutral'> = {
+const CONNECTION_VARIANTS: Record<OnlineConnection, 'success' | 'info' | 'error' | 'neutral'> = {
   connected_live: 'success',
-  connected_test: 'warning',
+  connected_test: 'info',
   not_connected: 'error',
   unknown: 'neutral',
 }
