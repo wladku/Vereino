@@ -210,6 +210,8 @@ export function PaymentsClubFrame({
       switchers={switchers}
       // The member header's actions (the notification bell, #1665; the club switcher of linked accounts, #1139).
       headerAction={profile ? <InjectionSpot spotId="vereino:club:shell:header" context={{}} /> : null}
+      // The guardian's children at the top of More, in the new look (#2163).
+      people={profile ? { label: t('payments.club.nav.wards'), wards: profile.wards } : null}
       Link={MemberLink}
       banner={<RecordConflictBanner />}
     >

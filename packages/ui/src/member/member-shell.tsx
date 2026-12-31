@@ -5,12 +5,16 @@
 // the router's link component, the navigation (`memberNav`) and every string come in through props. More is a native
 // disclosure (`<details>`), so the shell holds no state; sign-out posts to the installed `auth` logout route, which
 // ends the session and redirects to `/login`; a page restored from the back-forward cache reloads, so Back after
-// sign-out never shows the previous member's page. Every bar target is at least 48 × 48 px.
+// sign-out never shows the previous member's page. Every bar target is at least 48 × 48 px. In the new look (new app
+// style spec, phase 2, `guardian-more`; #2163) More starts with the guardian's children, each with their marker
+// (`PersonMarker`, REQ-VS04), as a legend of the child colours: plain text, not links, so More keeps the same entries,
+// order and hrefs; the frames feed them from the member profile they already load.
 import * as React from 'react'
 import { CalendarDays, Download, House, LogOut, MapPin, Menu, MessageSquare, Wallet } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
-import { accentIndicatorColors, type ClubAccent } from '@vereino/core'
+import { accentIndicatorColors, personMarkerIndex, type ClubAccent } from '@vereino/core'
 import { ClubHeader } from '#tsx/member/club-header'
+import { PersonMarker } from '#tsx/member/person-marker'
 import { MemberInstallLabelContext, promptInstall, useInstallAvailable } from '#src/member/install-prompt'
 import { reloadOnBackForwardRestore } from '#src/member/member-context'
 import { SIGN_OUT_ACTION, type MemberNav, type MemberTabIcon } from '#src/member/member-nav'
@@ -33,6 +37,13 @@ export type MemberSwitcher = {
   onChange: (value: string) => void
 }
 
+/** The guardian's children in More (new look only), in the member profile's ward order, which picks each colour. */
+export type MemberShellPeople = {
+  /** The list's heading ("Your children"). */
+  label: string
+  wards: readonly { personId: string; firstName: string; lastName: string }[]
+}
+
 export type MemberShellProps = {
   /** The club's name, logo and colour (#486; null or absent: the theme's primary pair). */
   brand: { name: string; logoUrl?: string | null; accent?: ClubAccent | null }
@@ -45,6 +56,8 @@ export type MemberShellProps = {
   switchers?: MemberSwitcher[]
   /** An action at the end of the club's header bar (the club switcher of linked accounts, #1139). */
   headerAction?: React.ReactNode
+  /** The guardian's children at the top of More, in the new look only (#2163); absent or empty: none. */
+  people?: MemberShellPeople | null
   Link: React.ComponentType<MemberLinkProps>
   banner?: React.ReactNode
   children: React.ReactNode
@@ -131,17 +144,46 @@ function InstallItem() {
   )
 }
 
+/**
+ * The children at the top of More (`guardian-more`): each child's marker beside the name, hidden outside the new look
+ * (`refresh:`). Text only, so the entries of More stay its links and buttons.
+ */
+function MorePeople({ people }: { people: MemberShellPeople }) {
+  const headingId = React.useId()
+  const wardIds = people.wards.map((ward) => ward.personId)
+  return (
+    <div className="refresh:flex hidden flex-col gap-1 border-b pb-1" data-testid="club-more-people">
+      <p id={headingId} className="text-muted-foreground px-3 pt-2 text-xs font-medium">
+        {people.label}
+      </p>
+      <ul aria-labelledby={headingId} className="flex flex-col">
+        {people.wards.map((ward) => (
+          <li key={ward.personId} className="flex min-h-11 items-center px-3 py-1 text-sm font-medium">
+            <PersonMarker
+              name={`${ward.firstName} ${ward.lastName}`}
+              index={personMarkerIndex(wardIds, ward.personId)}
+              size="sm"
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function BottomBar({
   nav,
   navLabel,
   signOutLabel,
   onSignOut,
+  people,
   Link,
 }: {
   nav: MemberNav
   navLabel: string
   signOutLabel: string
   onSignOut?: () => void
+  people?: MemberShellPeople | null
   Link: React.ComponentType<MemberLinkProps>
 }) {
   // Its height (border + `py-1` + `min-h-14` tabs + safe-area inset) is `--member-nav-height` in the app's
@@ -170,7 +212,8 @@ function BottomBar({
           >
             <TabContent icon="more" label={nav.more.label} current={nav.more.current} />
           </summary>
-          <div className="bg-popover text-popover-foreground absolute right-0 bottom-full mb-2 flex w-56 flex-col gap-1 rounded-lg border p-1 shadow-md">
+          <div className="bg-popover text-popover-foreground refresh:w-64 refresh:rounded-card refresh:p-2 absolute right-0 bottom-full mb-2 flex w-56 flex-col gap-1 rounded-lg border p-1 shadow-md">
+            {people && people.wards.length > 0 ? <MorePeople people={people} /> : null}
             {nav.more.items.map((item) => (
               <Link
                 key={item.href}
@@ -214,6 +257,7 @@ export function MemberShell({
   onSignOut,
   switchers = [],
   headerAction,
+  people,
   Link,
   banner,
   children,
@@ -237,7 +281,14 @@ export function MemberShell({
       {banner}
       <main className={nav ? MAIN_WITH_BAR_CLASS : MAIN_CLASS}>{children}</main>
       {nav ? (
-        <BottomBar nav={nav} navLabel={navLabel} signOutLabel={signOutLabel} onSignOut={onSignOut} Link={Link} />
+        <BottomBar
+          nav={nav}
+          navLabel={navLabel}
+          signOutLabel={signOutLabel}
+          onSignOut={onSignOut}
+          people={people}
+          Link={Link}
+        />
       ) : null}
     </div>
   )
