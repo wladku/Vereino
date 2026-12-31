@@ -160,6 +160,8 @@ export function ClubFrame({
       // The member header's actions: the notification bell of `communication` (#1665) and the club switcher of
       // `account_links` (guardian account spec J-GA02, #1139), which renders nothing for a single club.
       headerAction={profile ? <InjectionSpot spotId="vereino:club:shell:header" context={{}} /> : null}
+      // The guardian's children at the top of More, in the new look (#2163).
+      people={profile ? { label: t('people.club.nav.wards'), wards: profile.wards } : null}
       Link={MemberLink}
       banner={<RecordConflictBanner />}
     >

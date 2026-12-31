@@ -203,7 +203,7 @@ export function ClubOrderPage({ campaignId }: { campaignId: string }) {
   }
   return (
     <PaymentsClubFrame skeleton="fields" loadErrorKey="payments.orders.club.errors.load">
-      {() => {
+      {(profile) => {
         if (query.data?.status === 'not_found') {
           return (
             <Notice data-testid="order-not-found">
@@ -231,6 +231,7 @@ export function ClubOrderPage({ campaignId }: { campaignId: string }) {
             queryKey={queryKey}
             childId={childId}
             childHref={(personId) => clubOrderHref(campaignId, personId)}
+            wardIds={profile.wards.map((ward) => ward.personId)}
           />
         )
       }}

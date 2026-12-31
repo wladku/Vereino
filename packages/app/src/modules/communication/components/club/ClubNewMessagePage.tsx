@@ -5,7 +5,9 @@
 // `GET /api/communication/direct`; `POST` starts the thread and the page opens it. States: loading, error with retry,
 // empty (no group to write to), and the refusals 403 (outside the household), 422 (nobody to address) and 429 (the
 // daily limit). "Send" stays enabled: a send without a subject or a message shows the error summary and the field errors
-// and moves the focus to the first field to fill (R04.1–R04.3; #490). Phone-first.
+// and moves the focus to the first field to fill (R04.1–R04.3; #490). Phone-first. In the new look (new app style
+// spec, phase 2, `guardian-new-message`; #2163) each "To" choice is an option card whose border turns `--primary` when
+// chosen (DD-VS06), and the send button spans the phone's width (`refresh:` classes only).
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -236,12 +238,14 @@ function Composer({ options, staff }: { options: DirectOption[]; staff: boolean 
             <label
               key={entry.key}
               htmlFor={`${id}-${entry.key}`}
-              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
+              className="refresh:min-h-14 refresh:rounded-card refresh:border-2 refresh:bg-card refresh:p-3 refresh:has-aria-checked:border-primary flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
               data-testid="club-direct-recipient"
             >
               <Radio id={`${id}-${entry.key}`} value={entry.key} />
               <span className="flex flex-col">
-                <span className="text-sm font-medium break-words">{entry.label}</span>
+                <span className="refresh:text-base refresh:font-bold text-sm font-medium break-words">
+                  {entry.label}
+                </span>
                 <span className="text-muted-foreground text-sm break-words">{entry.names}</span>
               </span>
             </label>
@@ -295,7 +299,12 @@ function Composer({ options, staff }: { options: DirectOption[]; staff: boolean 
         </Alert>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11" disabled={pending} data-testid="club-direct-send">
+        <Button
+          type="submit"
+          className="refresh:h-auto refresh:min-h-12 refresh:w-full refresh:whitespace-normal refresh:sm:w-auto min-h-11"
+          disabled={pending}
+          data-testid="club-direct-send"
+        >
           {pending ? t('communication.direct.sending') : t('communication.direct.send')}
         </Button>
         <Button asChild variant="outline" className="min-h-11">

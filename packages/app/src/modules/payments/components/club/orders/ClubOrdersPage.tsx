@@ -4,7 +4,8 @@
 // loading, error with retry, empty ("no campaign for your children"), and the payer gate of the frame (a minor sees
 // no orders and no prices). Since #299 (payments parity spec REQ-C11): each campaign shows its stage badge, "orders
 // until {date}", "ready for pickup from the coach" or "closed on {date}", and the payment deadline; each child its
-// payment badge and, apart from it, "picked up".
+// payment badge and, apart from it, "picked up". In the new look (`guardian-kit-order`, #2163) each child row carries
+// the child's marker and the rows of a campaign are separated by lines (`refresh:` classes only).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -12,7 +13,8 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, Notice, StatusTag, useClubVocabularyT } from '@vereino/ui'
+import { personMarkerIndex } from '@vereino/core'
+import { MemberSkeleton, Notice, PersonMarker, StatusTag, useClubVocabularyT } from '@vereino/ui'
 import { campaignDeadlineLine, childPaymentState, type ChildOrderState } from '../../../lib/orders'
 import { formatMoney } from '../../client-helpers'
 import { STAGE_VARIANTS } from '../../orders/orders-client'
@@ -44,7 +46,7 @@ function formatDate(value: string, locale: string): string {
   )
 }
 
-function Campaigns() {
+function Campaigns({ wardIds }: { wardIds: readonly string[] }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
   const query = useQuery({
@@ -105,15 +107,24 @@ function Campaigns() {
                 return (
                   <li
                     key={child.personId}
-                    className="flex flex-wrap items-center justify-between gap-2"
+                    className="refresh:border-t refresh:pt-3 refresh:first:border-t-0 refresh:first:pt-0 flex flex-wrap items-center justify-between gap-2"
                     data-testid="club-order-child"
                     data-child={child.firstName}
                   >
-                    <span className="flex flex-col">
-                      <span className="font-medium">{child.firstName}</span>
-                      {child.groupName ? (
-                        <span className="text-muted-foreground text-sm">{child.groupName}</span>
-                      ) : null}
+                    <span className="refresh:flex-row refresh:items-center refresh:gap-3 flex flex-col">
+                      <span className="refresh:inline-flex hidden">
+                        <PersonMarker
+                          name={child.firstName}
+                          index={personMarkerIndex(wardIds, child.personId)}
+                          showName={false}
+                        />
+                      </span>
+                      <span className="flex flex-col">
+                        <span className="font-medium">{child.firstName}</span>
+                        {child.groupName ? (
+                          <span className="text-muted-foreground text-sm">{child.groupName}</span>
+                        ) : null}
+                      </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-2">
                       <span data-testid="club-order-child-payment" data-state={payment}>
@@ -153,7 +164,7 @@ function Campaigns() {
 export function ClubOrdersPage() {
   return (
     <PaymentsClubFrame skeleton="tiles" loadErrorKey="payments.orders.club.errors.load">
-      {() => <Campaigns />}
+      {(profile) => <Campaigns wardIds={profile.wards.map((ward) => ward.personId)} />}
     </PaymentsClubFrame>
   )
 }
