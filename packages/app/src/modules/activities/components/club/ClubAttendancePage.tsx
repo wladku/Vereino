@@ -566,10 +566,13 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
               ? t('activities.occurrences.cancelled.reason', { reason: occurrence.cancelReason })
               : t('activities.occurrences.cancelled.title')}
           </p>
-          {/* #2094 (P41): who can restore it; a coach cannot (owner decision 2026-12-28). */}
-          <p className="max-w-prose text-sm" data-testid="club-attendance-cancelled-recovery">
-            {t('activities.club.recovery.cancelled')}
-          </p>
+          {/* #2094 (P41): who can restore it; a coach cannot (owner decision 2026-12-28). #2128 (P53): only while the
+              session has not ended (`closesEarly`), as the restore is refused after that. */}
+          {closesEarly(occurrence.endAt, new Date()) ? (
+            <p className="max-w-prose text-sm" data-testid="club-attendance-cancelled-recovery">
+              {t('activities.club.recovery.cancelled')}
+            </p>
+          ) : null}
         </Alert>
       ) : null}
       {occurrence.status === 'done' ? (

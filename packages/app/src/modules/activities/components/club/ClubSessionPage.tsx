@@ -49,6 +49,7 @@ import {
 import { sessionPageView, sessionPerspectives, type SessionReadState } from '../../lib/member-session'
 import { coachBadge } from '../../lib/occurrence-list'
 import { formatDeadline } from '../../lib/confirm-by'
+import { closesEarly } from '../../lib/attendance-sheet'
 import { placeMapHref } from '../../lib/venue'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { clubFirstScore } from '../../lib/score'
@@ -497,8 +498,9 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
               ? t('activities.occurrences.cancelled.reason', { reason: occurrence.cancelReason })
               : t('activities.occurrences.cancelled.title')}
           </p>
-          {/* #2094 (P41): the reader who runs the session learns who can restore it; members need no such line. */}
-          {coachEntry ? (
+          {/* #2094 (P41): the reader who runs the session learns who can restore it; members need no such line.
+              #2128 (P53): only while the session has not ended, as the restore is refused after that. */}
+          {coachEntry && closesEarly(occurrence.endAt, new Date()) ? (
             <p className="max-w-prose text-sm" data-testid="club-session-cancelled-recovery">
               {t('activities.club.recovery.cancelled')}
             </p>

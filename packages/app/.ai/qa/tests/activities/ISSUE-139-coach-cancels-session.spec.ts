@@ -193,6 +193,16 @@ test('ISSUE-139 a coach cancels from the phone, the coordinator is told in the a
     )
     await expect(page.getByTestId('club-attendance-cancel-section')).toHaveCount(0)
 
+    // #2128 (P53): once the session has ended the restore is refused (`occurrence_already_ended`), so neither page
+    // offers the recovery line any more; the cancellation itself stays visible. The browser's clock is three days on.
+    await page.clock.setFixedTime(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000))
+    await page.reload()
+    await expect(page.getByTestId('club-attendance-cancelled')).toContainText('Brak sędziego')
+    await expect(page.getByTestId('club-attendance-cancelled-recovery')).toHaveCount(0)
+    await page.goto(`/club/occurrences/${firstId}`)
+    await expect(page.getByTestId('club-session-cancelled')).toContainText('Pitch closed')
+    await expect(page.getByTestId('club-session-cancelled-recovery')).toHaveCount(0)
+
     // Marek is told (the subscriber ran); Krystyna, who cancelled, gets no notice about her own cancellation.
     const secondNotice = `&type=${SESSION_NOTICE}&sourceEntityId=${secondId}`
     await expect
