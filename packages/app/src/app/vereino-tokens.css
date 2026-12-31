@@ -143,6 +143,8 @@ html.vr .light {
   --border: #dde2e9;
   --input: #7c8696;
   --ring: #7c8696;
+  /* green-700: the platform's green-600 is 2.92:1 on the scoped page, under 3:1 for a swatch or an icon (TEST-R12). */
+  --status-success-icon: #15803d;
 }
 
 /* Scoped typography: member pages read body text at 17 px / 1.35 (the panel keeps the platform sizes); headings and

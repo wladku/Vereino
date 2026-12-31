@@ -25,6 +25,7 @@ The issue allows phase 1 in one or two PRs, with the warning-use inventory as it
 
 - The scoped `--status-warning-border` is the yellow fill, not a darker border: the platform `Alert` light style paints that token as its background.
 - Only the latin files are preloaded (≈ 98 KB). The spec estimated 60 KB for two files; `next/font/local` preloads every weight of a preloaded family.
+- The scoped `--status-success-icon` is green-700 #15803d: TEST-R12 failed with the facilities legend's "Club training" and "sessions" swatches at 2.92:1 (green-600 on #f2f4f7). Green-700 gives 4.55 on the page, 5.02 on a card. The other status icons stay at 3:1 or above on the new page.
 - The `DecisionCard` error text keeps the card's text colour with a destructive icon: `text-destructive` on the yellow fill is 3.97:1.
 - The shield's testid is `club-shield`, outside `club-name`, so older `club-name` text assertions and `/club-logo/` matches are unaffected.
 - TEST-VS03's focus check reaches the element by the keyboard (Shift+Tab, Tab) and polls the box shadow: the platform segmented control animates its ring (`transition`), so a read right after focusing sees the transparent start value.
@@ -43,6 +44,8 @@ The issue allows phase 1 in one or two PRs, with the warning-use inventory as it
 - Lint `no-misused-spread` in `personInitial`: rewritten with `codePointAt`.
 - Coverage holes in `.tsx` files that begin with a type-only import (known, lesson `typescript-eslint-bump-tightens-react-and-zod-rules`): a value import first.
 - `vereino-ephemeral.test.mjs` "startDatabase loads the testcontainers package by default" failed once locally, also with this work set aside; the later full `yarn test:scripts` run passed it (transient).
+- `yarn verify` failed once at `test`: the app's jest `src/__tests__/ui/member-shell.test.tsx` matched the old tab and logo classes; updated.
+- ISSUE-1450 failed once with `ChunkLoadError`: the `yarn verify` build rewrote `.mercato/next` under the running `--no-build` server. Never run `yarn verify` while a `--no-build` integration run is in progress; rerun on the finished build.
 - `yarn format` sorts the unknown `refresh:` variant to the front of a class list (Tailwind class sorting); the ui unit tests that match class strings were updated to the formatted order.
 
 ## Open problems / next steps

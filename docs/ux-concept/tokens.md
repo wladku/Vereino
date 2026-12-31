@@ -136,6 +136,7 @@ Source: [`.ai/specs/2026-12-30-vereino-new-app-style.md`](../../.ai/specs/2026-1
 | `--muted-foreground` | #566070 | platform | |
 | `--border` | #dde2e9 | platform | decorative edge, not a meaningful boundary |
 | `--input`, `--ring` | #7c8696 | platform (Vereino override) | 3.68:1 on a card, better than today's 3.36 |
+| `--status-success-icon` | #15803d (green-700) | platform (green-500) | the platform's green-600 (`oklch(0.627 0.194 149.214)`) measures 2.92:1 on the scoped page, under 3:1 for an icon or a swatch (TEST-R12 legend) |
 | `--font-geist-sans` (behind `--font-sans`) | Roboto 400/500/700 → system stack | same | self-hosted, `next/font/local` (DD-VS02, Q-VS01) |
 | `--radius` / `--om-radius-button`, `-field` / `-card` / `-badge` | 0.75rem / 10 px / 14 px / 6 px | same | chips stay pills (`rounded-full`) |
 | `--status-warning-bg`, `-text`, `-border`, `-icon` | `var(--awaiting-bg)`, `var(--awaiting-foreground)`, `var(--awaiting-bg)`, `var(--awaiting-border)` | the dark awaiting pair | one yellow: the warning kind of `StatusTag` and `Alert` is the decision yellow (DD-VS05); the `Alert` light style paints `-border`, hence the fill |
@@ -161,6 +162,7 @@ The active bottom-bar tab carries a 4 px indicator in the club colour where that
 | light | `--muted-foreground` on `--background` / `--card` / `--muted` | 5.77 / 6.36 / 5.83 | 4.5 |
 | light | `--primary-foreground` on `--primary` | 17.45 | 4.5 |
 | light | `--input` on `--card` / `--background` | 3.68 / 3.34 | 3 |
+| light | `--status-success-icon` on `--background` / `--card` / `--status-success-bg` | 4.55 / 5.02 / 4.79 | 3 |
 | light | focus indicator (`--foreground`) on `--background` | 15.84 | 3 |
 | light | `--awaiting-foreground` on `--awaiting-bg` | 14.52 | 4.5 |
 | light | `--awaiting-border` on `--background` / on `--awaiting-bg` (warning icon) | 5.03 / 4.61 | 3 |
