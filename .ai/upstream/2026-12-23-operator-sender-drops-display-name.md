@@ -1,8 +1,8 @@
 ---
 title: "feat(channel-resend): keep a caller's display name in front of the operator sender address"
-status: draft
+status: filed
 channel: issue
-upstream: ""
+upstream: "https://github.com/open-mercato/open-mercato/issues/14528"
 found: 2026-12-23
 open_mercato_version: 0.11.0
 ---
@@ -21,9 +21,11 @@ Checked in the installed 0.11.0 package (`@open-mercato/channel-resend`, `src/mo
 
 ## Vereino workaround
 
-None in code: since #1930 e-mails go out from the bare operator address (`docs/ops/email.md` step 3), and
-`NOTIFICATIONS_EMAIL_FROM` must be a bare address. The club display name (many clubs spec REQ-M03) comes back with the
-follow-up #1932 or with this change upstream.
+A local patch of the installed package since #1932 (`.yarn/patches/@open-mercato-channel-resend-npm-0.11.0-*.patch`,
+row in `CONTRIBUTING.md` "Local patches to platform files"): the adapter keeps the operator address but takes the display
+name from the caller's `from` (else from the operator value), and `resendCredentialsSchema.fromAddress` accepts
+`Name <address>`, validating only the address. Drop the patch when upstream ships the same behaviour; the unit test
+`packages/app/src/modules/foundation/services/__tests__/resend-operator-sender.test.ts` proves the header either way.
 
 ## Text to file
 

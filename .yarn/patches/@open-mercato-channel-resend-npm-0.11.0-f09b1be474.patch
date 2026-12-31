@@ -1,0 +1,140 @@
+diff --git a/dist/modules/channel_resend/lib/adapter.js b/dist/modules/channel_resend/lib/adapter.js
+index adfb605eae8254c024d0daa769e7c8ee8688cdfe..efa8e891f7c08fdbe618c475da0e1523b2859e61 100644
+--- a/dist/modules/channel_resend/lib/adapter.js
++++ b/dist/modules/channel_resend/lib/adapter.js
+@@ -7,7 +7,7 @@ import {
+   toAddressList
+ } from "@open-mercato/core/modules/communication_channels/lib/email-mime";
+ import { resendCapabilities } from "../capabilities.js";
+-import { resendCredentialsSchema } from "./credentials.js";
++import { formatMailbox, parseMailbox, resendCredentialsSchema } from "./credentials.js";
+ function resolveResendErrorMessage(result) {
+   const value = result;
+   if (typeof value.error === "string") return value.error;
+@@ -66,11 +66,12 @@ class ResendChannelAdapter {
+     const usesOperatorCredentials = Boolean(operatorApiKey && normalizeEnvString(credentials.apiKey) === operatorApiKey);
+     let from = headerOrUndefined(meta.from) ?? credentials.fromAddress;
+     if (usesOperatorCredentials) {
+-      const operatorFrom = resendCredentialsSchema.shape.fromAddress.safeParse(resolveDefaultEmailFromAddress());
+-      if (!operatorFrom.success) {
++      const operatorFrom = parseMailbox(resolveDefaultEmailFromAddress());
++      if (!operatorFrom) {
+         return { externalMessageId: "", status: "failed", error: "[internal] Operator email sender is not configured or invalid" };
+       }
+-      from = operatorFrom.data;
++      const callerName = parseMailbox(meta.from)?.name;
++      from = formatMailbox(callerName ? { ...operatorFrom, name: callerName } : operatorFrom);
+     }
+     const client = new Resend(credentials.apiKey);
+     const resendAttachments = attachmentsFromMeta(meta.attachments);
+diff --git a/dist/modules/channel_resend/lib/credentials.js b/dist/modules/channel_resend/lib/credentials.js
+index 2a08b3b4ca23ceffb828d4ca1e52a314daa29f7a..2baae0694f66b1f0e78388e87751a64fe7cc23c8 100644
+--- a/dist/modules/channel_resend/lib/credentials.js
++++ b/dist/modules/channel_resend/lib/credentials.js
+@@ -1,9 +1,32 @@
+ import { z } from "zod";
++// Vereino local patch (#1932, `.ai/upstream/2026-12-23-operator-sender-drops-display-name.md`): a sender is
++// `address` or `Name <address>`; only the address is validated, and the display name is kept.
++const emailAddressSchema = z.string().email();
++function unquoteDisplayName(raw) {
++  const trimmed = raw.trim();
++  const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(trimmed);
++  const name = quoted ? quoted[1].replace(/\\(.)/g, "$1") : trimmed;
++  return name.replace(/\s+/g, " ").trim();
++}
++function parseMailbox(value) {
++  if (typeof value !== "string") return null;
++  const text = value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
++  const angled = /^(.*)<([^<>]*)>$/.exec(text);
++  const address = (angled ? angled[2] : text).trim();
++  if (!emailAddressSchema.safeParse(address).success) return null;
++  const name = angled ? unquoteDisplayName(angled[1]) : "";
++  return name ? { name, address } : { address };
++}
++function formatMailbox(mailbox) {
++  return mailbox.name ? `"${mailbox.name.replace(/(["\\])/g, "\\$1")}" <${mailbox.address}>` : mailbox.address;
++}
+ const resendCredentialsSchema = z.object({
+   apiKey: z.string().min(1),
+-  fromAddress: z.string().email()
++  fromAddress: z.string().refine((value) => parseMailbox(value) !== null, { message: "Invalid email address" })
+ });
+ export {
++  formatMailbox,
++  parseMailbox,
+   resendCredentialsSchema
+ };
+ //# sourceMappingURL=credentials.js.map
+diff --git a/src/modules/channel_resend/lib/adapter.ts b/src/modules/channel_resend/lib/adapter.ts
+index 70feb0139c7e75fbe89d66e2fdb6eee399faf195..9af460fd9f7b6849bc6c8a0bd6d2e8ada7d32ed2 100644
+--- a/src/modules/channel_resend/lib/adapter.ts
++++ b/src/modules/channel_resend/lib/adapter.ts
+@@ -19,7 +19,7 @@ import {
+   toAddressList,
+ } from '@open-mercato/core/modules/communication_channels/lib/email-mime'
+ import { resendCapabilities } from '../capabilities'
+-import { resendCredentialsSchema } from './credentials'
++import { formatMailbox, parseMailbox, resendCredentialsSchema } from './credentials'
+ 
+ type ResendAttachment = {
+   filename: string
+@@ -103,11 +103,14 @@ class ResendChannelAdapter implements ChannelAdapter {
+     const usesOperatorCredentials = Boolean(operatorApiKey && normalizeEnvString(credentials.apiKey) === operatorApiKey)
+     let from = headerOrUndefined(meta.from) ?? credentials.fromAddress
+     if (usesOperatorCredentials) {
+-      const operatorFrom = resendCredentialsSchema.shape.fromAddress.safeParse(resolveDefaultEmailFromAddress())
+-      if (!operatorFrom.success) {
++      // Vereino local patch (#1932): the operator address always wins, but the caller's display name (else the
++      // operator's own) stays in front of it.
++      const operatorFrom = parseMailbox(resolveDefaultEmailFromAddress())
++      if (!operatorFrom) {
+         return { externalMessageId: '', status: 'failed', error: '[internal] Operator email sender is not configured or invalid' }
+       }
+-      from = operatorFrom.data
++      const callerName = parseMailbox(meta.from)?.name
++      from = formatMailbox(callerName ? { ...operatorFrom, name: callerName } : operatorFrom)
+     }
+ 
+     const client = new Resend(credentials.apiKey)
+diff --git a/src/modules/channel_resend/lib/credentials.ts b/src/modules/channel_resend/lib/credentials.ts
+index 92d59993ccd91c865473bee45dc3e6b472c3a413..4014ec46528f6a6e5ee81fa87c6a890f074f8170 100644
+--- a/src/modules/channel_resend/lib/credentials.ts
++++ b/src/modules/channel_resend/lib/credentials.ts
+@@ -1,8 +1,36 @@
+ import { z } from 'zod'
+ 
++// Vereino local patch (#1932, `.ai/upstream/2026-12-23-operator-sender-drops-display-name.md`): a sender is
++// `address` or `Name <address>`; only the address is validated, and the display name is kept.
++const emailAddressSchema = z.string().email()
++
++export type Mailbox = { name?: string; address: string }
++
++function unquoteDisplayName(raw: string): string {
++  const trimmed = raw.trim()
++  const quoted = /^"((?:[^"\\]|\\.)*)"$/.exec(trimmed)
++  const name = quoted ? quoted[1].replace(/\\(.)/g, '$1') : trimmed
++  return name.replace(/\s+/g, ' ').trim()
++}
++
++export function parseMailbox(value: unknown): Mailbox | null {
++  if (typeof value !== 'string') return null
++  // eslint-disable-next-line no-control-regex
++  const text = value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()
++  const angled = /^(.*)<([^<>]*)>$/.exec(text)
++  const address = (angled ? angled[2] : text).trim()
++  if (!emailAddressSchema.safeParse(address).success) return null
++  const name = angled ? unquoteDisplayName(angled[1]) : ''
++  return name ? { name, address } : { address }
++}
++
++export function formatMailbox(mailbox: Mailbox): string {
++  return mailbox.name ? `"${mailbox.name.replace(/(["\\])/g, '\\$1')}" <${mailbox.address}>` : mailbox.address
++}
++
+ export const resendCredentialsSchema = z.object({
+   apiKey: z.string().min(1),
+-  fromAddress: z.string().email(),
++  fromAddress: z.string().refine((value) => parseMailbox(value) !== null, { message: 'Invalid email address' }),
+ })
+ 
+ export type ResendCredentials = z.infer<typeof resendCredentialsSchema>

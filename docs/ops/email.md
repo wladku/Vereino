@@ -63,18 +63,19 @@ accepts either setup.
 |---|---|
 | `SYSTEM_EMAIL_PROVIDER` | `resend` |
 | `RESEND_API_KEY` | the key from step 1.4, sealed |
-| `NOTIFICATIONS_EMAIL_FROM` | `noreply@mail.vereino.org` — a bare address on the sending subdomain, no display name |
+| `NOTIFICATIONS_EMAIL_FROM` | `Vereino <noreply@mail.vereino.org>` — the address on the sending subdomain, with the display name `Vereino` |
 | `EMAIL_FROM` | the same address |
 
 - The app picks `NOTIFICATIONS_EMAIL_FROM`, then `EMAIL_FROM`, then `ADMIN_EMAIL` ([`packages/app/.env.example`](../../packages/app/.env.example)).
   Every one that is set must be on `mail.vereino.org`, or the provider refuses the message or DMARC fails.
-- Since Open Mercato 0.11.0 (#1930) the Resend channel sends every message through the instance key from the operator
-  sender and refuses a value that is not one bare address: `Vereino <noreply@mail.vereino.org>` makes every e-mail
-  fail. Set the bare address before deploying 0.11.0; the app prints a `[vereino] Warning` at start while it is not.
-- The same platform change replaces the sender Vereino builds, so the display name "<club> via Vereino"
-  ([`deploy.md` → *Club addresses*](deploy.md); many clubs spec REQ-M03) is not shown while the instance key sends;
-  receivers see the bare operator address. Bringing the club name back is #1932 (follow-up of #1930). The address itself
-  never changes per club.
+- Since Open Mercato 0.11.0 (#1930) the Resend channel sends every message of the instance key from the operator
+  sender's address, whatever address the caller asked for. Vereino's local patch of the adapter (#1932; CONTRIBUTING.md
+  "Local patches to platform files") keeps the display name: a club e-mail shows `"<club> via Vereino"
+  <noreply@mail.vereino.org>` ([`deploy.md` → *Club addresses*](deploy.md); many clubs spec REQ-M03), and an e-mail
+  without a club sender (an operator's password reset) shows the display name of this variable, `Vereino`.
+- The value is a bare address or `Name <address>`; only the address is checked. A value whose address is not an
+  e-mail address makes every e-mail fail, and the app prints a `[vereino] Warning` at start while it is so. The
+  address itself never changes per club.
 - Staging uses the same subdomain and its own API key, or a second sending subdomain checked the same way.
 
 ## 4. Check the records

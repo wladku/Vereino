@@ -12,6 +12,7 @@ import {
   RATE_LIMIT_RULES,
   REQUIRED_VARIABLES,
   runCli,
+  senderAddress,
   VEREINO_ENVIRONMENTS,
 } from '../vereino-boot-env.mjs'
 
@@ -380,24 +381,31 @@ test('every key-store rule names its problem', () => {
   for (const rule of KEY_STORE_RULES) assert.ok(rule.problem.length > 0)
 })
 
-test('the operator sender must be a bare address while the instance Resend key sends (#1930)', () => {
+test('the operator sender is an address or "Name <address>" while the instance Resend key sends (#1930, #1932)', () => {
   const resend = { RESEND_API_KEY: 're_secret_key' }
   assert.equal(operatorSenderProblem({}), null)
-  assert.equal(operatorSenderProblem({ NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.example.org>' }), null)
+  assert.equal(operatorSenderProblem({ NOTIFICATIONS_EMAIL_FROM: 'bad' }), null)
   assert.equal(operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' noreply@mail.example.org ' }), null)
+  assert.equal(
+    operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.example.org>' }),
+    null,
+  )
   assert.equal(operatorSenderProblem({ ...resend, ADMIN_EMAIL: 'ops@example.org' }), null)
-  const named = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply@mail.example.org>' })
-  assert.match(String(named), /^NOTIFICATIONS_EMAIL_FROM is not a bare e-mail address/)
-  assert.doesNotMatch(String(named), /noreply@|re_secret_key/)
-  const fallback = operatorSenderProblem({
-    ...resend,
-    NOTIFICATIONS_EMAIL_FROM: ' ',
-    EMAIL_FROM: 'Vereino <x@example.org>',
-  })
-  assert.match(String(fallback), /^EMAIL_FROM is not a bare e-mail address/)
+  const invalid = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: 'Vereino <noreply-at-example.org>' })
+  assert.match(String(invalid), /^NOTIFICATIONS_EMAIL_FROM is not an e-mail address or "Name <address>"/)
+  assert.doesNotMatch(String(invalid), /noreply|re_secret_key/)
+  const fallback = operatorSenderProblem({ ...resend, NOTIFICATIONS_EMAIL_FROM: ' ', EMAIL_FROM: 'Vereino' })
+  assert.match(String(fallback), /^EMAIL_FROM is not an e-mail address/)
   assert.match(
     String(operatorSenderProblem(resend)),
     new RegExp(`^${OPERATOR_SENDER_VARIABLES.join(' or ')} is missing`),
   )
   assert.deepEqual(findBootEnvWarnings({ ...resend, EMAIL_FROM: 'bad' }).length, 1)
+})
+
+test('senderAddress reads the address of a bare or named sender', () => {
+  assert.equal(senderAddress(' noreply@mail.example.org '), 'noreply@mail.example.org')
+  assert.equal(senderAddress('"Club A via Vereino" < noreply@mail.example.org >'), 'noreply@mail.example.org')
+  assert.equal(senderAddress('Vereino <>'), null)
+  assert.equal(senderAddress('noreply'), null)
 })
