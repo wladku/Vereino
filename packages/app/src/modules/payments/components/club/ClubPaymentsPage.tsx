@@ -11,7 +11,10 @@
 // what remains (DD-C07); the fee line always shows ("0 zł — paid by the club" in `club_pays`); the discount names its
 // rule; the first open order campaign covering the caller's children is announced above the list; a ward another
 // guardian pays reads "{child}: paid by {first name}" without a checkbox or an amount (DD-C06); on a phone the summary
-// and the pay button stay in view above the bottom navigation.
+// and the pay button stay in view above the bottom navigation. In the new look (new app style spec, phase 2,
+// `guardian-payments`; #2163) the title and the sum still to pay stand in a hero in the club colour, the charges are
+// tick rows on one card, the payer code is large and the paid list is one card of rows; every change is a `refresh:`
+// class or an element hidden outside `html.vr`, so the old look is unchanged.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -143,7 +146,7 @@ function ChargeRow({
   const name = charge.person ? `${charge.person.firstName} ${charge.person.lastName}` : null
   return (
     <li
-      className="bg-card rounded-lg border"
+      className="bg-card refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 rounded-lg border"
       data-testid="club-charge"
       data-charge-id={charge.id}
       data-payable={charge.payable ? 'true' : 'false'}
@@ -154,7 +157,7 @@ function ChargeRow({
         <input
           id={inputId}
           type="checkbox"
-          className="mt-1 size-5 shrink-0"
+          className="refresh:size-6 refresh:accent-primary mt-1 size-5 shrink-0"
           checked={selected}
           disabled={!charge.payable || disabled}
           aria-labelledby={`${inputId}-title`}
@@ -187,7 +190,9 @@ function ChargeRow({
             </span>
           ) : null}
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{formatZloty(charge.remaining)}</span>
+            <span className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-medium">
+              {formatZloty(charge.remaining)}
+            </span>
             {charge.overdue ? <StatusTag status="error">{t('payments.club.charges.overdue')}</StatusTag> : null}
             {charge.status === 'partially_paid' ? (
               <StatusTag status="warning">{t('payments.club.charges.status.partially_paid')}</StatusTag>
@@ -233,7 +238,10 @@ function QuoteLines({ quote }: { quote: Quote }) {
 function OtherPayerRow({ other }: { other: OtherPayer }) {
   const t = useClubVocabularyT(useT(), apiCall)
   return (
-    <li className="bg-card text-muted-foreground rounded-lg border p-4 text-sm" data-testid="club-other-payer">
+    <li
+      className="bg-card text-muted-foreground refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 rounded-lg border p-4 text-sm"
+      data-testid="club-other-payer"
+    >
       {t('payments.club.otherPayer', { child: other.wardFirstName, name: other.payerFirstName })}
     </li>
   )
@@ -360,7 +368,10 @@ export function TransferDetails({
             {formatBankAccount(transfer.bankAccount)}
           </dd>
           <dt className="text-muted-foreground">{t('payments.club.transfer.reference')}</dt>
-          <dd className="font-medium sm:col-span-2" data-testid="club-payments-transfer-code">
+          <dd
+            className="refresh:font-heading refresh:text-2xl refresh:font-extrabold font-medium sm:col-span-2"
+            data-testid="club-payments-transfer-code"
+          >
             {transfer.payerCode}
           </dd>
         </dl>
@@ -371,7 +382,10 @@ export function TransferDetails({
           </p>
           <p className="text-sm">
             {t('payments.club.transfer.reference')}:{' '}
-            <span className="font-medium" data-testid="club-payments-transfer-code">
+            <span
+              className="refresh:font-heading refresh:text-2xl refresh:font-extrabold font-medium"
+              data-testid="club-payments-transfer-code"
+            >
               {transfer.payerCode}
             </span>
           </p>
@@ -477,11 +491,23 @@ function Payments() {
   const otherPayers = charges.data.otherPayers
   const history = charges.data.history
   const inProgress = charges.data.checkouts.find((checkout) => checkout.state === 'in_progress')
+  // The hero's sum (new look): what is still to pay on the listed charges, from the list itself.
+  const dueTotal = toPay.reduce((sum, charge) => sum + charge.remaining, 0)
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t('payments.club.title')}</h1>
+        <div className="refresh:flex refresh:basis-full refresh:flex-col refresh:gap-3 refresh:rounded-card refresh:bg-club-accent refresh:p-5 refresh:text-club-accent-foreground">
+          <h1 className="text-2xl font-semibold">{t('payments.club.title')}</h1>
+          {toPay.length > 0 ? (
+            <p className="refresh:flex hidden flex-col gap-1" data-testid="club-payments-due-total">
+              <span className="text-base font-medium">{t('payments.club.toPay')}</span>
+              <span className="font-heading text-4xl leading-none font-extrabold break-words">
+                {formatZloty(dueTotal)}
+              </span>
+            </p>
+          ) : null}
+        </div>
         <Button asChild variant="outline" className="min-h-11">
           <Link href="/club/orders" data-testid="club-payments-orders">
             {t('payments.orders.club.listTitle')}
@@ -516,7 +542,7 @@ function Payments() {
               {t('payments.club.allPaid')}
             </p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="refresh:gap-0 refresh:overflow-hidden refresh:rounded-card refresh:border refresh:bg-card flex flex-col gap-3">
               {toPay.map((charge) => (
                 <ChargeRow
                   key={charge.id}
@@ -553,7 +579,7 @@ function Payments() {
               <div>
                 <Button
                   type="button"
-                  className="min-h-11"
+                  className="refresh:h-auto refresh:min-h-14 refresh:w-full refresh:text-lg refresh:whitespace-normal min-h-11"
                   disabled={starting || !quote.data}
                   onClick={() => void startPayment()}
                   data-testid="club-payments-pay"
@@ -572,11 +598,11 @@ function Payments() {
           <h2 id="club-payments-paid" className="text-lg font-semibold">
             {t('payments.club.paid')}
           </h2>
-          <ul className="flex flex-col gap-2">
+          <ul className="refresh:gap-0 refresh:overflow-hidden refresh:rounded-card refresh:border refresh:bg-card flex flex-col gap-2">
             {history.map((charge) => (
               <li
                 key={charge.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                className="refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
                 data-testid="club-charge-paid"
               >
                 <span className="flex min-w-0 flex-col">

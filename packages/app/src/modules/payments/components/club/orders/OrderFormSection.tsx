@@ -11,6 +11,9 @@
 // are links (`?child=`, `aria-current`) that scroll sideways at 375 px, with a check mark and a screen-reader text for a
 // child with an order; the summary shows when the order was placed, its notes, "ready for pickup from the coach" after
 // the delivery, who handed the kit over and when, and "Pay online {amount}", which opens M-08 with that charge only.
+// In the new look (new app style spec, phase 2, `guardian-kit-order`; #2163) the child chips are option cards with the
+// child's marker (in the app, where the guardian's ward order is known) and the sent order is a card with a status
+// band; no garment drawings (LQ-07). Sizes stay the select they are (chips would change how a size is picked).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
@@ -27,7 +30,8 @@ import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { cn } from '@open-mercato/shared/lib/utils'
-import { Notice, StatusTag, useClubTimeZone, useClubVocabularyT } from '@vereino/ui'
+import { personMarkerIndex } from '@vereino/core'
+import { Notice, PersonMarker, StatusTag, useClubTimeZone, useClubVocabularyT } from '@vereino/ui'
 import { unitPrice } from '../../../lib/order-campaigns'
 import { NOT_ORDERING, ORDERING, PRINT_NAME_MAX, orderPickup, type ChildOrderState } from '../../../lib/orders'
 import { formatMoney } from '../../client-helpers'
@@ -163,6 +167,8 @@ export type OrderFormSectionProps = {
   childId?: string | null
   /** The page of one child: the chips link there. */
   childHref: (personId: string) => string
+  /** The guardian's ward order from the member profile (the app page): picks each child's marker colour (#2163). */
+  wardIds?: readonly string[]
 }
 
 export function OrderFormSection({
@@ -172,6 +178,7 @@ export function OrderFormSection({
   queryKey,
   childId: requested,
   childHref,
+  wardIds = [],
 }: OrderFormSectionProps) {
   const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
@@ -367,13 +374,24 @@ export function OrderFormSection({
                     scroll={false}
                     aria-current={current ? 'page' : undefined}
                     className={cn(
-                      'focus-visible:focus-indicator inline-flex min-h-11 items-center gap-1 rounded-full border px-4 text-sm font-medium outline-none',
-                      current ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-accent',
+                      'focus-visible:focus-indicator refresh:min-h-14 refresh:gap-2 refresh:rounded-card refresh:border-2 refresh:text-base inline-flex min-h-11 items-center gap-1 rounded-full border px-4 text-sm font-medium outline-none',
+                      current
+                        ? 'bg-primary text-primary-foreground border-primary refresh:bg-card refresh:text-foreground'
+                        : 'bg-card hover:bg-accent refresh:border-border',
                     )}
                     data-testid="order-child-chip"
                     data-child={entry.firstName}
                     data-ordered={ordered ? 'true' : 'false'}
                   >
+                    {wardIds.length > 0 ? (
+                      <span className="refresh:inline-flex hidden">
+                        <PersonMarker
+                          name={entry.firstName}
+                          index={personMarkerIndex(wardIds, entry.personId)}
+                          showName={false}
+                        />
+                      </span>
+                    ) : null}
                     {ordered ? <Check aria-hidden="true" className="size-4" /> : null}
                     {entry.firstName}
                     {ordered ? <span className="sr-only">{` — ${t('payments.orders.club.childOrdered')}`}</span> : null}
@@ -398,7 +416,10 @@ export function OrderFormSection({
       ) : null}
 
       {child && order && !showForm ? (
-        <section className="bg-card flex flex-col gap-4 rounded-lg border p-4" data-testid="order-summary">
+        <section
+          className="bg-card refresh:border-t-4 refresh:border-t-primary flex flex-col gap-4 rounded-lg border p-4"
+          data-testid="order-summary"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">
               {t('payments.orders.club.summary.title', { child: child.firstName })}
@@ -434,7 +455,7 @@ export function OrderFormSection({
           <OrderPickup status={form.campaign.status} order={order} />
           <dl className="grid grid-cols-2 gap-1 text-sm sm:max-w-sm">
             <dt className="text-muted-foreground">{t('payments.orders.club.summary.total')}</dt>
-            <dd className="font-semibold" data-testid="order-summary-total">
+            <dd className="refresh:font-heading refresh:font-extrabold font-semibold" data-testid="order-summary-total">
               {formatMoney(order.total, locale)}
             </dd>
             <dt className="text-muted-foreground">{t('payments.orders.club.summary.paid')}</dt>
@@ -692,7 +713,11 @@ export function OrderFormSection({
             </div>
           ) : null}
 
-          <p className="text-lg" aria-live="polite" data-testid="order-total">
+          <p
+            className="refresh:font-heading refresh:text-xl refresh:font-extrabold text-lg"
+            aria-live="polite"
+            data-testid="order-total"
+          >
             {t('payments.orders.club.total', { amount: formatMoney(liveTotal(form.products, draft), locale) })}
           </p>
           <div className="flex flex-wrap gap-2">
