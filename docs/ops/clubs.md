@@ -294,6 +294,22 @@ entries never count), only for groups that had a completed session in the period
 under each section of `GET /api/activities/reports/declaration-share`. Counts only, never a name. Compare the baseline
 group's row with its Messenger count recorded before the send (step 5, *Before you invite: record the baseline*).
 
+**The A01 threshold** (owner decision of 2026-12-30, #2148): the test passes when at least **50 % of the invited
+families** answer for matches in Vereino within **4 weeks** of their invitation. No existing count shows exactly this,
+and no code is changed for it:
+
+- the declaration share counts answers per participant and session, not families: a family that answered once and a
+  family that answered every match both add to the share, and a guardian of two children answers twice;
+- it counts by declaration kind, not by activity type: the club setting `declaration_kinds` gives each activity type
+  its kind, matches reach the **confirm** row only when the club asks for confirmation for matches, and every other
+  activity type that asks for confirmation (training, if the club chose so) shares that row;
+- the activation report counts families, but only accounts, not answers.
+
+The nearest count is the invited group's **confirm** share in *Declarations in Vereino by group* for the 28 days that
+start on the day of the send (the report's default length; set the period's first day to the send day), read next to
+the `invited` count of `people invitations status`. Record both numbers and the period in the club's onboarding issue;
+the owner reads the result against the threshold.
+
 ## A run that stopped halfway
 
 `status: "incomplete"` (exit 1) names the `step` that failed (`tenant` — the platform setup after the tenant and

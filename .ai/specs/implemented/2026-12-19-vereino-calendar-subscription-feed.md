@@ -1,7 +1,7 @@
 # Personal calendar subscription feed: the club's sessions in the phone's own calendar
 
 **Date**: 2026-12-19
-**Status**: In progress — owner decision 2026-12-20 on PR #1804 (story #1772, epic #1771): the Ask First items Q-CF10, Q-CF11 and Q-CF12 approved; Q-CF01…Q-CF09 and Q-CF13 resolved with the recommended defaults; L-CF1…L-CF3 stay with the lawyer and gate only the production switch. Both phases are built: phase 1 (PR #1829) and phase 2 (PR #1855) are merged. Open: only the manual staging check TEST-CF08 (AC-CF01, the owner's iOS and Google Calendar subscription; the two generic criteria close with that exit gate) and the lawyer items L-CF1…L-CF3, which gate the production switch (close-out round 3, #2046).
+**Status**: Implemented — production waits for L-CF1/L-CF2; TEST-CF08 open (owner decision 2026-12-30, #2148: both phases built, phase 1 PR #1829 and phase 2 PR #1855; Ask First Q-CF10…Q-CF12 approved by the owner on PR #1804, 2026-12-20; the owner's manual check TEST-CF08 on iOS, Android and Outlook is tracked in G-18 of `docs/ops/go-live.md`)
 
 > Epic E56 (#1771), story E56-S01 (#1772); gap analysis `.ai/analysis/2026-12-19-gap-analysis.md` section P6. Answers
 > Q-048 of the club spec (`.ai/specs/implemented/2026-10-20-vereino-club-management.md`): the feed is its own specification, separate
@@ -511,8 +511,8 @@ alert.
 
 - **Sensitive data:** no encryption-map change; no contact data, health data or declarations. A child's first name and
   the place appear only by the member's choice. The phase that ships the feed adds a processing activity to
-  [`ropa.md`](../../docs/compliance/ropa.md), a row to the DPIA, and a row to *Sessionless route inventory* in
-  [`asvs-checklist.md`](../../docs/compliance/asvs-checklist.md). Production use waits for L-CF1.
+  [`ropa.md`](../../../docs/compliance/ropa.md), a row to the DPIA, and a row to *Sessionless route inventory* in
+  [`asvs-checklist.md`](../../../docs/compliance/asvs-checklist.md). Production use waits for L-CF1.
 - **Minors:** a minor without an own account has no feed. A participant 16+ with an own account (S9.3) may turn one on
   for their own sessions. R10 (no payments for minors) is untouched: the feed holds no payment data.
 - **⚠ Lawyer items (for the batched list in `docs/compliance/legal-verification.md`; not decided here; the owner left
@@ -629,7 +629,7 @@ route always answers 404.
   after the owner's approval (given 2026-12-20 on PR #1804). It is never run against a dev or real database to validate it.
 - **`AGENTS.md` exception (Ask First Q-CF10, approved 2026-12-20 on PR #1804 in this wording; added to `AGENTS.md` by
   the phase 1 PR):** "The calendar subscription feed spec
-  (`.ai/specs/2026-12-19-vereino-calendar-subscription-feed.md`) adds the lookup of
+  (`.ai/specs/implemented/2026-12-19-vereino-calendar-subscription-feed.md`) adds the lookup of
   `activities_calendar_feeds.token_hash` in `activities/services/calendar-feeds.ts`
   (`GET /api/activities/calendar-feeds/{token}`, only on a club's own address, after the D-024 host lookup). It returns
   at most one feed, which must belong to the host's club, and narrows every further query to that feed's tenant and
@@ -658,7 +658,7 @@ route always answers 404.
 ## Acceptance Criteria
 
 - [ ] **AC-CF01** — A KS Victoria guardian turns the feed on from `/club/profile` and subscribes on iOS and in Google
-  Calendar in at most three taps from the profile; the address is shown once. — open: the address shown once is proven by TEST-CF01 and TEST-CF09; subscribing on real iOS and Google Calendar is the manual staging check TEST-CF08 (#1875)
+  Calendar in at most three taps from the profile; the address is shown once. — open: the address shown once is proven by TEST-CF01 and TEST-CF09; subscribing on real iOS and Google Calendar is the manual staging check TEST-CF08 (#1875); tracked in G-18 of `docs/ops/go-live.md` since the close-out (#2148)
 - [x] **AC-CF02** — The feed lists exactly the sessions `/club/calendar` would show the guardian for `self` and their
   wards in the window, and follows grant changes on the next read. — #1827, PR #1829: `activities/TEST-CF01-calendar-feed-content-and-changes.spec.ts`, `activities/TEST-CF03-calendar-feed-follows-grants.spec.ts` (#1875)
 - [x] **AC-CF03** — A coach's feed with `coach` lists their coached and substituted sessions while they hold
