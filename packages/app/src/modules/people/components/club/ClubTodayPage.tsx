@@ -119,7 +119,7 @@ function Today({ profile }: { profile: MemberProfile }) {
     <>
       {/* The new look's greeting band in the club colour (text in the computed foreground, DD-VS04); `contents` keeps
           the old layout, where both are items of the page's column. */}
-      <div className="refresh:flex refresh:flex-col refresh:gap-2 refresh:rounded-card refresh:bg-club-accent refresh:p-4 refresh:text-club-accent-foreground contents">
+      <div className="refresh:flex refresh:flex-col refresh:gap-2 refresh:rounded-card refresh:bg-club-accent refresh:p-5 refresh:text-club-accent-foreground contents">
         <ClubHeader profile={profile} />
         <h1 className="refresh:text-3xl refresh:font-extrabold text-2xl font-semibold">
           {t('people.club.today.title', { name: profile.person.firstName })}
