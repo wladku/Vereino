@@ -1,0 +1,1 @@
+| 2026-12-31 | Owner approval (#2147, comment "Owner decision (2026-12-31)"): Q-VS01…Q-VS07 resolved as recommended (fonts approved as an Ask First item); status set to Ready for implementation; decision record D-074 written (number confirmed free on main) |
