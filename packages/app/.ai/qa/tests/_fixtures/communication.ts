@@ -248,22 +248,27 @@ export async function shareText(request: APIRequestContext, token: string, query
   )
 }
 
-/** The captured e-mails to `address` whose subject contains `subject`, once there are `count` of them. */
-export async function awaitEmails(address: string, subject: string, count = 1): Promise<CapturedMessage[]> {
+/** Whether a subject contains `subject`, or matches it (a `uiText(...)` pattern names one template's subject). */
+function subjectMatches(actual: string, subject: string | RegExp): boolean {
+  return typeof subject === 'string' ? actual.includes(subject) : subject.test(actual)
+}
+
+/** The captured e-mails to `address` whose subject contains (or matches) `subject`, once there are `count` of them. */
+export async function awaitEmails(address: string, subject: string | RegExp, count = 1): Promise<CapturedMessage[]> {
   let found: CapturedMessage[] = []
   await expect
     .poll(
       () => {
-        found = capturedTo([address]).filter((message) => message.subject.includes(subject))
+        found = capturedTo([address]).filter((message) => subjectMatches(message.subject, subject))
         return found.length
       },
-      { timeout: 60_000, message: `${String(count)} e-mail(s) "${subject}" to ${address}` },
+      { timeout: 60_000, message: `${String(count)} e-mail(s) "${String(subject)}" to ${address}` },
     )
     .toBeGreaterThanOrEqual(count)
   return found
 }
 
-/** The captured e-mails to `address` whose subject contains `subject` (no waiting). */
-export function emailsTo(address: string, subject: string): CapturedMessage[] {
-  return capturedTo([address]).filter((message) => message.subject.includes(subject))
+/** The captured e-mails to `address` whose subject contains (or matches) `subject` (no waiting). */
+export function emailsTo(address: string, subject: string | RegExp): CapturedMessage[] {
+  return capturedTo([address]).filter((message) => subjectMatches(message.subject, subject))
 }

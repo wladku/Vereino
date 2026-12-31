@@ -20,6 +20,7 @@ import {
   cashHandoverSettledTemplate,
   cashReceivedTemplate,
   chargeReminderTemplate,
+  chargesIssuedTemplate,
   orderCopyTemplate,
   orderLinkTemplate,
   orderReminderTemplate,
@@ -107,6 +108,8 @@ export function register(container: AppContainer) {
   registerEmailTemplate(container, orderCopyTemplate)
   registerEmailTemplate(container, orderLinkTemplate)
   registerEmailTemplate(container, chargeReminderTemplate)
+  // The month's charges issued (#2139): one notice per payer of a month's generation, e-mail and in the app.
+  registerEmailTemplate(container, chargesIssuedTemplate)
   // The two-sided cash handover's notices (D-042, REQ-033a, #791): in the app and by e-mail.
   registerEmailTemplate(container, cashHandoverSentTemplate)
   registerEmailTemplate(container, cashHandoverConfirmedTemplate)

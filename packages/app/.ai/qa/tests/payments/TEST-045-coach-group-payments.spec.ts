@@ -371,7 +371,11 @@ test('TEST-045 coach group payments: fees and kit of my group, cash with one rec
     // Piotr has an address and no account: e-mail only, nobody missed (#1799).
     expect(reminded.body).toMatchObject({ sent: 1, withoutEmail: 0, unreachable: 0 })
     expect(reminded.body?.charges).toBeGreaterThanOrEqual(1)
-    const [reminder] = await awaitEmails(piotrEmail, 'Adam')
+    // The reminder's subject, not the current month's "charges issued" notice to the same payer (#2139).
+    const [reminder] = await awaitEmails(
+      piotrEmail,
+      uiText('payments.email.chargeReminder.subject', { params: { name: 'Adam' } }),
+    )
     expect(reminder?.text).toContain(adamOlder.description ?? 'Żaki')
     const campaignReminded = await call<CodedBody & { children?: number }>(
       request,
