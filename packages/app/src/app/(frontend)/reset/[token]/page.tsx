@@ -3,6 +3,8 @@ import ResetWithTokenPage from '@open-mercato/core/modules/auth/frontend/reset/[
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { parseStyleRefresh, styleRefreshCovers } from '@vereino/core'
+import { AuthPageHeader } from '@/modules/club_core/components/SignInClubHeader'
 import { LogoMark } from '@/modules/club_core/components/public/PublicFrame'
 import { clubBrandForScope, type ClubBrand } from '@/modules/club_core/services/club-brand'
 import { requestClub } from '@/modules/club_core/services/request-club'
@@ -60,12 +62,31 @@ async function invitedClub(token: string, hint: unknown): Promise<ClubBrand | nu
 export default async function ResetTokenRoutePage({ params, searchParams }: ResetTokenRouteProps) {
   const { token } = await params
   const club = await invitedClub(token, (await searchParams)[TENANT_HINT_PARAM])
-  if (!club) return <ResetWithTokenPage params={{ token }} />
+  // The new app style (spec phase 2, `password-reset` mockup; #2163): the platform page gets the reset pages' header
+  // and the `vereino-reset-body` look, the club's page its club header (`InvitedPasswordPage`, logo on the header's
+  // text colour). With the switch off both are exactly as before.
+  const refresh = styleRefreshCovers(parseStyleRefresh(process.env.VEREINO_STYLE_REFRESH).mode, 'member')
+  if (!club) {
+    if (!refresh) return <ResetWithTokenPage params={{ token }} />
+    const { translate } = await resolveTranslations()
+    return (
+      <div className="flex min-h-svh flex-col">
+        <AuthPageHeader
+          title={translate('auth.resetPassword', 'Reset password')}
+          backLabel={translate('auth.reset.backToLogin', 'Back to login')}
+          brand={translate('auth.login.brandName', 'Vereino')}
+        />
+        <div className="vereino-reset-body flex flex-1 flex-col">
+          <ResetWithTokenPage params={{ token }} />
+        </div>
+      </div>
+    )
+  }
   return (
     <InvitedPasswordPage
       token={token}
       club={{ name: club.name, accent: club.accent }}
-      logo={<LogoMark logo={club.logo} />}
+      logo={<LogoMark logo={club.logo} onAccent={refresh} />}
     />
   )
 }
