@@ -40,10 +40,12 @@ import { ButtonGroup } from '@open-mercato/ui/primitives/button-group'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 import { SessionCardFacts } from '../../../components/club/SessionCardFacts'
+import { WardMarkerCircle, WardMarkers } from '../../../components/club/WardMarker'
 import { AttendanceStatsTodayPart } from '../../../components/club/AttendanceStatsTodayPart'
 import { addCalendarDays, calendarDateInZone } from '@vereino/core'
 import {
   badgeVariant,
+  DecisionCard,
   formatClockTime,
   formatTimeRange,
   memberSideScope,
@@ -51,6 +53,7 @@ import {
   MemberSkeleton,
   StatusTag,
   useMemberContext,
+  useStyleRefresh,
 } from '@vereino/ui'
 import {
   declarationButtons,
@@ -86,6 +89,7 @@ import { useTodayCoverRequests } from '../../../components/club/cover-client'
 import { needsCoach } from '../../../lib/activities-rules'
 import { sessionGroupLine, sessionTitle } from '../../../lib/session-title'
 import { formatDeadline } from '../../../lib/confirm-by'
+import { declarationDecision } from '../../../lib/declaration-decision'
 import { coachesAGroup, staffWithoutGroup } from '../../../lib/member-session'
 import { unsettledEntries } from '../../../lib/substitutions'
 import {
@@ -106,28 +110,81 @@ export type ClubTodayContext = {
   }
 }
 
-const TILE_CLASS = 'bg-card flex h-full flex-col gap-3 rounded-lg border p-4'
+const TILE_CLASS = 'bg-card refresh:rounded-card flex h-full flex-col gap-3 rounded-lg border p-4'
+/** A tile's heading: Manrope in the new look (#2163). */
+const TILE_HEADING_CLASS = 'refresh:text-xl refresh:font-extrabold font-semibold'
 /** A session row inside a tile: a line under it, none under the last one (no card inside the card). */
 const ROW_CLASS = 'flex flex-col gap-2 border-b py-3 first:pt-0 last:border-b-0 last:pb-0'
 const LINK_CLASS =
   'hover:bg-accent focus-visible:focus-indicator flex min-h-11 flex-col rounded-md px-2 py-1 outline-none'
+/**
+ * The hero of the new look (guardian-today mockup, J-VS01; #2163): the next session's link in the club colour, its
+ * text in the computed foreground (black or white by contrast, DD-VS04). Only `refresh:` classes, so the old look keeps
+ * the plain row.
+ */
+const HERO_LINK_CLASS = `${LINK_CLASS} refresh:bg-club-accent refresh:text-club-accent-foreground refresh:hover:bg-club-accent refresh:rounded-card refresh:gap-1 refresh:p-4`
+/** Muted text of a row, in the club colour's foreground inside the hero. */
+const mutedClass = (hero: boolean) =>
+  hero ? 'text-muted-foreground refresh:text-club-accent-foreground' : 'text-muted-foreground'
 const PENDING_WINDOW_DAYS = 13
 /** How far back the coach tile looks for unsettled sessions (the same two weeks the pending decisions cover). */
 const UNSETTLED_WINDOW_DAYS = 13
 
-function entryLine(entry: CalendarEntry, guardian: boolean): string {
+/**
+ * The row's title, after the wards' names for a guardian ("Jaś, Ola · Training"). In the new look the names move into
+ * child markers (REQ-VS04, AC-VS04): each ward's initial on its colour beside the name.
+ */
+function EntryLine({
+  entry,
+  guardian,
+  wardIds,
+  hero = false,
+}: {
+  entry: CalendarEntry
+  guardian: boolean
+  wardIds: readonly string[]
+  hero?: boolean
+}) {
   const names = guardian ? entry.persons.map((person) => person.firstName).join(', ') : ''
   const title = entry.occurrence.activityName ?? entry.occurrence.groupName ?? ''
-  return names ? `${names} · ${title}` : title
+  return (
+    <>
+      <span
+        className={
+          hero
+            ? 'refresh:font-heading refresh:text-2xl refresh:leading-tight refresh:font-extrabold text-sm'
+            : 'refresh:font-semibold text-sm'
+        }
+      >
+        {names ? <span className="refresh:hidden">{`${names} · `}</span> : null}
+        {title}
+      </span>
+      {guardian ? (
+        <span className="refresh:flex refresh:py-1 hidden">
+          <WardMarkers wardIds={wardIds} persons={entry.persons} />
+        </span>
+      ) : null}
+    </>
+  )
 }
 
 /** "Today" / "Tomorrow", the gathering time (DD-43) and the time range of a session row. */
-function SessionWhen({ entry, today, timeZone }: { entry: CalendarEntry; today: string; timeZone: string }) {
+function SessionWhen({
+  entry,
+  today,
+  timeZone,
+  hero = false,
+}: {
+  entry: CalendarEntry
+  today: string
+  timeZone: string
+  hero?: boolean
+}) {
   const t = useT()
   const locale = useLocale()
   const { occurrence } = entry
   return (
-    <span className="text-sm font-medium">
+    <span className={hero ? 'refresh:text-lg refresh:font-bold text-sm font-medium' : 'text-sm font-medium'}>
       {occurrence.occurrenceDate === today ? t('activities.club.today.today') : t('activities.club.today.tomorrow')}{' '}
       {occurrence.gatheringAt ? (
         <span data-testid="club-today-gathering">
@@ -150,13 +207,18 @@ function SessionWhen({ entry, today, timeZone }: { entry: CalendarEntry; today: 
 function NextSessions({
   entries,
   guardian,
+  wardIds,
   scope,
   timeZone,
+  hero = false,
 }: {
   entries: CalendarEntry[]
   guardian: boolean
+  wardIds: readonly string[]
   scope: MemberCalendarScope
   timeZone: string
+  /** Nothing today or tomorrow: the first next session is the page's hero (new look). */
+  hero?: boolean
 }) {
   const t = useT()
   const locale = useLocale()
@@ -167,8 +229,9 @@ function NextSessions({
         {t('activities.club.today.nextSession')}
       </h3>
       <ul className="flex flex-col">
-        {entries.map((entry) => {
+        {entries.map((entry, index) => {
           const { occurrence } = entry
+          const isHero = hero && index === 0
           // #1907: the group only when the title does not name it; this row has no SessionCardFacts, so the section stays.
           const groupLine = [sessionGroupLine(occurrence.activityName, occurrence.groupName), occurrence.sectionName]
             .filter(Boolean)
@@ -178,18 +241,20 @@ function NextSessions({
             <li key={occurrence.id} className={ROW_CLASS} data-occurrence-id={occurrence.id}>
               <Link
                 href={sessionHref(occurrence.id, scope.as, scope.personId)}
-                className={LINK_CLASS}
+                className={isHero ? HERO_LINK_CLASS : LINK_CLASS}
                 data-testid="club-today-next-session"
               >
-                <span className="text-sm font-medium">
+                <span
+                  className={isHero ? 'refresh:text-lg refresh:font-bold text-sm font-medium' : 'text-sm font-medium'}
+                >
                   {day}
                   {', '}
                   {formatTimeRange(new Date(occurrence.startAt), new Date(occurrence.endAt), locale, timeZone)}
                 </span>
-                <span className="text-sm">{entryLine(entry, guardian)}</span>
-                {groupLine ? <span className="text-muted-foreground text-xs">{groupLine}</span> : null}
+                <EntryLine entry={entry} guardian={guardian} wardIds={wardIds} hero={isHero} />
+                {groupLine ? <span className={`${mutedClass(isHero)} text-xs`}>{groupLine}</span> : null}
                 {occurrence.placeName ? (
-                  <span className="text-muted-foreground text-xs" data-testid="club-today-next-place">
+                  <span className={`${mutedClass(isHero)} text-xs`} data-testid="club-today-next-place">
                     {occurrence.placeName}
                   </span>
                 ) : null}
@@ -405,6 +470,7 @@ function PersonDeclaration({
   person,
   as,
   named,
+  wardIds,
   busy,
   onDeclare,
 }: {
@@ -412,22 +478,43 @@ function PersonDeclaration({
   person: CalendarPerson
   as: Exclude<MemberPerspective, 'coordinator'>
   named: boolean
+  /** The guardian's wards in profile order: the child markers' colours (REQ-VS04). */
+  wardIds: readonly string[]
   busy: boolean
   onDeclare: (person: CalendarPerson, declared: DeclaredValue) => void
 }) {
   const t = useT()
+  const refresh = useStyleRefresh()
   const buttons = declarationButtons(entry, person, as)
   const state = declarationState(entry.declarationKind, person.declaration)
-  return (
-    <div className="flex flex-col gap-2 px-2" data-testid="club-today-person" data-person-id={person.personId}>
-      <div className="flex flex-wrap items-center gap-2">
-        {named ? <span className="text-sm font-medium">{person.firstName}</span> : null}
-        <span data-testid="club-today-declaration">
-          <StatusTag status={badgeVariant(state.tone)}>
-            {declarationLabel(t, entry.declarationKind, person.declaration)}
-          </StatusTag>
-        </span>
-      </div>
+  // New app style (AC-VS03, #2163): the viewer's waiting answer is the yellow decision card, an answer given the white
+  // card with its status band; the same buttons sit inside. With the switch off the row stays as it was.
+  const decision = refresh
+    ? declarationDecision({
+        kind: entry.declarationKind,
+        sessionStatus: entry.occurrence.status,
+        declaration: person.declaration,
+        canAnswer: buttons === 'enabled',
+        guardianDecides: as === 'guardian' && entry.declarationsOpen,
+      })
+    : null
+  const name = named ? (
+    <span className="refresh:flex refresh:items-center refresh:gap-2 text-sm font-medium">
+      {as === 'guardian' ? (
+        <WardMarkerCircle wardIds={wardIds} personId={person.personId} name={person.firstName} />
+      ) : null}
+      <span>{person.firstName}</span>
+    </span>
+  ) : null
+  const tag = (
+    <span data-testid="club-today-declaration">
+      <StatusTag status={badgeVariant(state.tone)}>
+        {declarationLabel(t, entry.declarationKind, person.declaration)}
+      </StatusTag>
+    </span>
+  )
+  const body = (
+    <>
       {person.guardianOnly ? (
         <p className="text-muted-foreground text-sm">{t('activities.club.session.guardianOnly')}</p>
       ) : null}
@@ -444,7 +531,7 @@ function PersonDeclaration({
                 key={choice.declared}
                 type="button"
                 variant={current ? 'default' : 'outline'}
-                className="min-h-11"
+                className="refresh:h-auto refresh:min-h-12 refresh:whitespace-normal min-h-11"
                 disabled={buttons === 'disabled' || busy}
                 aria-pressed={current}
                 data-declared={choice.declared}
@@ -460,6 +547,38 @@ function PersonDeclaration({
           })}
         </ButtonGroup>
       ) : null}
+    </>
+  )
+  if (decision) {
+    return (
+      <div
+        className="px-2"
+        data-testid="club-today-person"
+        data-person-id={person.personId}
+        data-decision={decision.state}
+      >
+        <DecisionCard
+          id={`club-today-person-${entry.occurrence.id}-${person.personId}`}
+          title={name ?? entry.occurrence.activityName ?? entry.occurrence.groupName ?? ''}
+          description={tag}
+          outcome={
+            decision.state === 'decided'
+              ? { kind: decision.kind, label: declarationLabel(t, entry.declarationKind, person.declaration) }
+              : null
+          }
+        >
+          <div className="col-span-full flex flex-col gap-2">{body}</div>
+        </DecisionCard>
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2 px-2" data-testid="club-today-person" data-person-id={person.personId}>
+      <div className="flex flex-wrap items-center gap-2">
+        {name}
+        {tag}
+      </div>
+      {body}
     </div>
   )
 }
@@ -481,6 +600,7 @@ export default function ClubTodayTilesWidget({
       }
     : null
   const [selection] = useMemberContext(profile)
+  const wardIds = (context.profile?.wards ?? []).map((ward) => ward.personId)
   // In the staff context the member tiles step aside; otherwise the coach tile is added to them.
   const actingAsMember = selection.role === 'member'
   // In the staff context a coordinator gets the section tile (#273); the coach tile stays for a person who coaches, and
@@ -568,7 +688,7 @@ export default function ClubTodayTilesWidget({
         <p className="text-muted-foreground text-sm" data-testid="club-today-empty">
           {next.length > 0 ? t('activities.club.today.empty') : t('activities.club.today.nothingPlanned')}
         </p>
-        <NextSessions entries={next} guardian={guardian} scope={scope} timeZone={timeZone} />
+        <NextSessions entries={next} guardian={guardian} wardIds={wardIds} scope={scope} timeZone={timeZone} hero />
         {/* #1803: a staff user who leads no group reads only their own sessions here, not the club's. */}
         {staffWithoutGroup(profile?.contexts ?? []) ? <NoGroupNotice testId="club-today-no-group" muted /> : null}
       </>
@@ -577,8 +697,10 @@ export default function ClubTodayTilesWidget({
     calendarBody = (
       <>
         <ul className="flex flex-col">
-          {soon.map((entry) => {
+          {soon.map((entry, index) => {
             const { occurrence } = entry
+            // The first session of today or tomorrow is the hero of the new look (J-VS01).
+            const hero = index === 0
             const notice = todayEntryNotice(entry)
             const named = guardian || entry.persons.length > 1
             // #1907: the group only when the title does not name it; the section stays with its dot in SessionCardFacts.
@@ -592,14 +714,14 @@ export default function ClubTodayTilesWidget({
               >
                 <Link
                   href={sessionHref(occurrence.id, scope.as, scope.personId)}
-                  className={LINK_CLASS}
+                  className={hero ? HERO_LINK_CLASS : LINK_CLASS}
                   data-testid="club-today-session"
                 >
-                  <SessionWhen entry={entry} today={today} timeZone={timeZone} />
-                  <span className="text-sm">{entryLine(entry, guardian)}</span>
-                  {groupLine ? <span className="text-muted-foreground text-xs">{groupLine}</span> : null}
+                  <SessionWhen entry={entry} today={today} timeZone={timeZone} hero={hero} />
+                  <EntryLine entry={entry} guardian={guardian} wardIds={wardIds} hero={hero} />
+                  {groupLine ? <span className={`${mutedClass(hero)} text-xs`}>{groupLine}</span> : null}
                   {occurrence.placeName ? (
-                    <span className="text-muted-foreground text-xs">{occurrence.placeName}</span>
+                    <span className={`${mutedClass(hero)} text-xs`}>{occurrence.placeName}</span>
                   ) : null}
                 </Link>
                 {/* REQ-A13 (M-02): the type, the section's dot, the map of an away venue, the substitute. */}
@@ -634,6 +756,7 @@ export default function ClubTodayTilesWidget({
                         person={target}
                         as={scope.as}
                         named={named}
+                        wardIds={wardIds}
                         busy={busy}
                         onDeclare={(chosen, declared) => void declare(entry, chosen, declared)}
                       />
@@ -642,7 +765,7 @@ export default function ClubTodayTilesWidget({
             )
           })}
         </ul>
-        <NextSessions entries={next} guardian={guardian} scope={scope} timeZone={timeZone} />
+        <NextSessions entries={next} guardian={guardian} wardIds={wardIds} scope={scope} timeZone={timeZone} />
       </>
     )
   }
@@ -660,7 +783,7 @@ export default function ClubTodayTilesWidget({
       {actingAsMember || coaches ? (
         <section aria-labelledby="club-today-calendar" className={TILE_CLASS} data-testid="club-today-calendar-tile">
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <h2 id="club-today-calendar" className="font-semibold">
+            <h2 id="club-today-calendar" className={TILE_HEADING_CLASS}>
               {t('activities.club.today.calendar')}
             </h2>
             <Link
@@ -692,7 +815,7 @@ export default function ClubTodayTilesWidget({
         </section>
       ) : null}
       <section aria-labelledby="club-today-attendance" className={TILE_CLASS} data-testid="club-today-attendance-tile">
-        <h2 id="club-today-attendance" className="font-semibold">
+        <h2 id="club-today-attendance" className={TILE_HEADING_CLASS}>
           {t('activities.club.today.attendance')}
         </h2>
         {coordinates ? <SectionCounts today={today} /> : null}
@@ -709,12 +832,15 @@ export default function ClubTodayTilesWidget({
                   className={LINK_CLASS}
                   data-testid="club-today-pending"
                 >
-                  <span className="text-sm">
-                    {t('activities.club.today.waiting', {
-                      name: person.firstName,
-                      activity: entry.occurrence.activityName ?? '',
-                      when: sessionMoment(new Date(entry.occurrence.startAt), locale, timeZone),
-                    })}
+                  <span className="refresh:flex refresh:items-center refresh:gap-2 text-sm">
+                    <WardMarkerCircle wardIds={wardIds} personId={person.personId} name={person.firstName} />
+                    <span>
+                      {t('activities.club.today.waiting', {
+                        name: person.firstName,
+                        activity: entry.occurrence.activityName ?? '',
+                        when: sessionMoment(new Date(entry.occurrence.startAt), locale, timeZone),
+                      })}
+                    </span>
                   </span>
                 </Link>
               </li>
