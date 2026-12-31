@@ -7,6 +7,9 @@
 // platform's page (token, password, repeat), so the token handling, expiry, rate limits and the Vereino password check
 // stay the platform's; afterwards the page goes where the platform answers (`/login`, which shows the club again).
 // Field ids and names (`password`, `confirmPassword`) and `data-auth-ready` stay the platform page's.
+// New app style (spec phase 2, `password-reset` mockup; #2163): under `html.vr` the header is the club header — the
+// club's colour, the line drawing, the name in the display face (the route page passes the logo on the header's text
+// colour) — the heading takes the display face, the fields are 52 px and the card is flat; all `refresh:` classes.
 import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { Alert } from '@open-mercato/ui/primitives/alert'
@@ -22,6 +25,7 @@ import {
 } from '@open-mercato/shared/lib/auth/passwordPolicy'
 import {
   ClubAccentRoot,
+  ClubLineArt,
   ErrorSummary,
   FieldErrorMessage,
   RequiredMark,
@@ -71,16 +75,20 @@ export function InvitedPasswordPage({
   const t = useT()
   return (
     <ClubAccentRoot accent={club.accent} className="bg-background text-foreground min-h-svh">
-      <header className="bg-card border-b">
-        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+      <header className="bg-card refresh:relative refresh:overflow-hidden refresh:border-b-0 refresh:bg-club-accent refresh:text-club-accent-foreground border-b">
+        <ClubLineArt className="refresh:block absolute inset-0 hidden size-full" />
+        <div className="refresh:min-h-16 relative mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
           {logo}
-          <span className="font-semibold" data-testid="invited-password-club">
+          <span
+            className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-semibold"
+            data-testid="invited-password-club"
+          >
             {club.name}
           </span>
         </div>
       </header>
       <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 py-8" data-testid="invited-password-page">
-        <h1 className="text-2xl font-semibold">
+        <h1 className="refresh:font-heading refresh:text-3xl refresh:leading-tight refresh:font-extrabold refresh:tracking-tight text-2xl font-semibold">
           {t('people.invitedPassword.title', 'Set your password for {club}', { club: club.name })}
         </h1>
         <p className="text-muted-foreground max-w-prose">
@@ -190,7 +198,7 @@ function SetupForm({ token, clubName }: { token: string; clubName: string }) {
         problems={problems}
         data-testid="invited-password-problems"
       />
-      <div className="bg-card flex flex-col gap-4 rounded-lg border p-4">
+      <div className="bg-card refresh:rounded-card refresh:border-transparent refresh:p-5 flex flex-col gap-4 rounded-lg border p-4">
         <RequiredNote text={t('foundation.forms.requiredNote')} />
         <SetupPasswordField
           field="password"
@@ -221,7 +229,7 @@ function SetupForm({ token, clubName }: { token: string; clubName: string }) {
       ) : null}
       <Button
         type="submit"
-        className="min-h-11 w-full"
+        className="refresh:h-auto refresh:min-h-12 refresh:font-heading refresh:text-lg refresh:font-bold refresh:whitespace-normal min-h-11 w-full"
         disabled={busy || !ready}
         aria-busy={busy}
         data-testid="invited-password-save"
@@ -260,7 +268,7 @@ function SetupPasswordField({
   const t = useT()
   return (
     <div className="flex flex-col gap-1">
-      <Label htmlFor={field}>
+      <Label htmlFor={field} className="refresh:text-base refresh:font-bold">
         {label}
         <RequiredMark srLabel={t('foundation.forms.required')} />
       </Label>
@@ -268,7 +276,8 @@ function SetupPasswordField({
         id={field}
         name={field}
         autoComplete="new-password"
-        className="min-h-11"
+        className="refresh:h-13 min-h-11"
+        inputClassName="refresh:text-base"
         minLength={minLength}
         value={value}
         disabled={busy}

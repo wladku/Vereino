@@ -4,6 +4,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import LoginPage from '@open-mercato/core/modules/auth/frontend/login'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { parseStyleRefresh, styleRefreshCovers } from '@vereino/core'
 import { SignInClubHeader } from '@/modules/club_core/components/SignInClubHeader'
 import { TwaOtherClubLink } from '@/modules/club_core/components/TwaOtherClubLink'
 import { CLUB_FINDER_PATH, VEREINO_PRIVACY_PATH } from '@/modules/club_core/lib/store-app'
@@ -37,9 +38,12 @@ export default async function LoginRoutePage({ searchParams }: LoginRouteProps) 
   const { t } = await resolveTranslations()
   const appUrl = (process.env.APP_URL ?? '').trim().replace(/\/+$/, '')
   const finderHref = request.host.kind === 'club' && appUrl ? `${appUrl}${CLUB_FINDER_PATH}` : null
+  // The new app style (spec phase 2, `sign-in` mockup; #2163): `/login` is a member page, so the switch that puts `vr`
+  // on `<html>` for it also gives the club its tall header; the form's look follows `html.vr .vereino-login-body`.
+  const refresh = styleRefreshCovers(parseStyleRefresh(process.env.VEREINO_STYLE_REFRESH).mode, 'member')
   return (
     <div className="flex min-h-svh flex-col">
-      <SignInClubHeader club={club} />
+      <SignInClubHeader club={club} refresh={refresh} />
       {/* The platform page fills the rest of the screen instead of a whole screen of its own. */}
       <div className="vereino-login-body flex flex-1 flex-col">
         {/* LoginPage reads query params with useSearchParams; keep this boundary so the client-only params hydrate. */}
