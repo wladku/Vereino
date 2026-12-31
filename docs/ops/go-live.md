@@ -5,14 +5,15 @@ passed. Each row names who does it, what it waits for and the issue that tracks 
 no decision. The decisions and the details live in the linked issues, specs and runbooks; when one of them changes,
 update this page in the same PR.
 
-Source: gap analysis P4 (`.ai/analysis/2026-12-19-gap-analysis.md`), epic E55 (#1758), story E55-S02 (#1762). State
-as of 2026-12-19. The example club is the fictional **KS Victoria**.
+Source: gap analysis P4 (`.ai/analysis/2026-12-19-gap-analysis.md`), epic E55 (#1758), story E55-S02 (#1762); G-0
+and G-18 from gap analysis round 5, P55 (`.ai/analysis/2026-12-30-gap-analysis-round-5.md`, #2133). State as of
+2026-12-30. The example club is the fictional **KS Victoria**.
 
 ## How to read it
 
-- **Who:** *owner* = the product owner, acting for Vereino sp. z o.o. once it exists; *agent* = an autonomous run
-  (`cezar`) that picks the issue up when the owner removes `blocked` and adds `cezar`; *lawyer*; *tester* = the
-  external penetration tester.
+- **Who:** *owner* = the product owner, acting for Vereino sp. z o.o. (registered on 2026-12-22); *agent* = an
+  autonomous run (`cezar`) that picks the issue up when the owner removes `blocked` and adds `cezar`; *lawyer*;
+  *tester* = the external penetration tester.
 - **Waits for:** the gate ids (`G-…`) of this page that must be passed first, plus any outside event.
 - A gate is passed when its issue records the evidence (a run log, a drill record, an owner comment). Tick the box here
   in the same PR that links that evidence.
@@ -22,10 +23,11 @@ as of 2026-12-19. The example club is the fictional **KS Victoria**.
 
 | ✓ | Gate | Who | Waits for | Tracked in |
 |---|---|---|---|---|
-| [ ] | **G-0 Found Vereino sp. z o.o. (B-007).** It buys the hosts, signs every agreement (the host's processing agreement, the data processing agreement with each club), goes through Meta's business verification and is the processor of the club. No real club data is processed before it exists. | owner | — | owner decisions of 2026-11-27 on #856 and of 2026-12-08 / 2026-12-17 on #955; [`processors.md`](../compliance/processors.md) P-0 |
+| [x] | **G-0 Found Vereino sp. z o.o. (B-007).** Passed on **2026-12-22**: the company is registered. It is the processor of the club and the party that buys the hosts and signs every agreement. Those steps are not part of G-0; each stays under the gate that needs it: the host's processing agreement under G-8, Meta's business verification under G-13, the data processing agreement with each club under G-15. | owner | — | owner decisions of 2026-11-27 on #856 and of 2026-12-08 / 2026-12-17 on #955; [`processors.md`](../compliance/processors.md) P-0 |
 
-Almost every issue below is parked (`blocked`) on G-0. After G-0 the owner removes `blocked` and adds `cezar` on the
-issues whose next step is an agent's.
+Issues parked (`blocked`) on G-0 alone can move now: the owner removes `blocked` and adds `cezar` on the issues whose
+next step is an agent's. An agent never removes `blocked`. Issues that also wait for another gate below stay parked
+until that gate is passed.
 
 ## Stage 1 — staging on the VPS, then the outside checks
 
@@ -56,7 +58,50 @@ issues whose next step is an agent's.
 |---|---|---|---|---|
 | [ ] | **G-14 The compliance pack is approved and dated (ENG-AC-11).** The owner approves and dates every document listed in [`docs/compliance/README.md`](../compliance/README.md) after the lawyer's review; P-2a (Resend's transfer mechanism) closed, P-1a and P-1b (Railway) closed as not applicable by G-8, P-0 stays open until G-15. | owner, lawyer | G-4, G-5, G-8 | #856 |
 | [ ] | **G-15 The club's data processing agreement.** Vereino sp. z o.o. signs the DPA with the first club (P-0, ENG-Q-03). | owner, club board | G-0, G-14 | #856; [`processors.md`](../compliance/processors.md) P-0 |
-| [ ] | **G-16 First real club data on production.** The club is created on production and its data loaded, following [`clubs.md`](clubs.md) and the release stages of [`deploy.md`](deploy.md) → *Production release*. | owner | G-4, G-6, G-9…G-12, G-15 (G-13 only if the club uses social sign-in) | — |
+| [ ] | **G-16 First real club data on production.** The club is created on production and its data loaded, following [`clubs.md`](clubs.md) and the release stages of [`deploy.md`](deploy.md) → *Production release*. | owner | G-4, G-6, G-9…G-12, G-15, G-18 (G-13 only if the club uses social sign-in) | — |
+
+## Production switches
+
+A lawyer item (G-5, and the later-release items of
+[`legal-verification.md`](../compliance/legal-verification.md#items-for-the-lawyer)) blocks the production use of a
+feature, not its build. G-18 says what turns each such feature on in production once its item is answered, and who
+does it. It adds no legal conclusion: the answer stays the lawyer's and the decision to switch on stays the owner's.
+
+| ✓ | Gate | Who | Waits for | Tracked in |
+|---|---|---|---|---|
+| [ ] | **G-18 Production switches.** Every switch in the tables below is in its listed production state at the first production deploy, and each one is changed only after its lawyer item is answered and the owner decides. A switch turned on later is recorded here in the PR that links the answer. | owner | G-9 | this page; [`deploy.md`](deploy.md) → environment variables |
+
+**Instance switches** (an environment variable on production; the owner sets it and approves the deploy, as every
+production change):
+
+| Lawyer item | Feature | Setting | Production until answered | Who turns it on |
+|---|---|---|---|---|
+| P-0, Q-PR09 | the lapse rule of a pilot that ends without a decision | `VEREINO_PILOT_LAPSE_RULE=on`, app and worker ([`clubs.md`](clubs.md)) | unset (off) | owner |
+| Q-OE11 | sign-up to open events | `OPEN_EVENTS_SIGNUP_PRODUCTION` (a true value) on a host with `VEREINO_ENVIRONMENT=production`; staging always runs sign-up | unset (off) | owner |
+| Q-GA02 | one guardian account across clubs | `VEREINO_ACCOUNT_LINKS` (a true value), and only with `VEREINO_CLUB_DOMAIN` set | unset (off) | owner |
+| Q-WP08 | web push | `VEREINO_WEB_PUSH=on` after the VAPID pair is set up ([`web-push.md`](web-push.md)) | unset (off) | owner |
+| Q-VD04 | volunteer duties | `VEREINO_DUTIES=on`, app and worker ([`deploy.md`](deploy.md)) | unset (off); clubs' saved settings are kept | owner, then each club's administrator switches duties on for the club |
+| E53 (Q-FI06) | the one reminder to families who have not joined | `VEREINO_INVITATION_REMINDERS=on`, worker ([`deploy.md`](deploy.md)) | unset: the job counts and sends nothing | owner; the club setting *Reminder to families who have not joined* (default 5 days) stays the club administrator's |
+| L-CF1, L-CF2 | personal calendar feeds | `VEREINO_CALENDAR_FEEDS=on`, app ([`calendar-feeds.md`](calendar-feeds.md)) | unset (off) | owner |
+| Q-O03, L-EX1, L-EX2, L-EX4 | the shared outline and exercise library | `VEREINO_LIBRARY_TENANT_ID` and `VEREINO_LIBRARY_ORGANIZATION_ID`; unset, the library answers 404 `library_not_configured` | unset (no library) | owner |
+| L-EX3 | the starter base of exercises | the shell command `yarn mercato training starter-sync`, run in the library scope | not run | owner |
+| L-FI01 | the fixture paste (fixture import phase 3) | not built yet; its spec plans `VEREINO_FIXTURE_PASTE` | — (off once built) | owner |
+| D-027 | Google and Facebook sign-in | the production OAuth clients, `VEREINO_OAUTH_GOOGLE_*` and `VEREINO_OAUTH_FACEBOOK_*` | unset | owner, under G-13 |
+
+**Club switches** (a setting each club saves in the panel; nothing to set on the instance):
+
+| Lawyer item | Feature | Setting | Production until answered | Who turns it on |
+|---|---|---|---|---|
+| Q-LF04 | parent lifts | club settings › parent lifts (`lifts_enabled`, default off) | off in every club | the club administrator (`club_core.manage`), told by the owner when the notice text is approved |
+| Q-J09 | online applications to a section (section sign-up phase 2) | the section's "accepts online applications" switch (`accepts_applications`, default off) | off in every section | the club administrator (`club_core.manage`), told by the owner when the information text is approved |
+
+**No switch** (on in every club from the first production deploy that carries the code; the only way to hold one back
+is not to deploy it, or a revert): participation declarations (Q-PD01, Q-PD02, Q-PD11), absence and injury notices
+phase 2 (Q-AN05, Q-AN06), coach substitutions and hours (L-CS01…L-CS03), coach attendance statistics (Q-ST13), the
+medical certificate expiry date (Q-O06), image consents and event pictures (OA-I1, OA-I2: draft texts in the
+catalogs). All of them are on `main` today; no setting holds them back, only the order of the gates (G-5 and G-14
+before G-16). The operator CRM (Q-CR05, Q-CR12) is not built yet; its spec keeps real contacts off production until
+the answer.
 
 ## After the first club: the Play release
 
@@ -68,6 +113,6 @@ Not a gate for the first club's data; the Android app ships after production exi
 
 ## Shortest path
 
-G-0 → G-1 → G-2 → G-3 → G-4 and G-8 → G-9 → G-10, G-11, G-12 → G-14 → G-15 → G-16, with G-5, G-6 and G-7 run in
-parallel from today. The longest outside waits are the company (G-0), the lawyer (G-5), the tester (G-4) and the
+G-0 (passed 2026-12-22) → G-1 → G-2 → G-3 → G-4 and G-8 → G-9 → G-10, G-11, G-12, G-18 → G-14 → G-15 → G-16, with
+G-5, G-6 and G-7 run in parallel from today. The longest outside waits are the lawyer (G-5), the tester (G-4) and the
 upstream release (G-6); start those first.
