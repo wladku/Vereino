@@ -152,9 +152,7 @@ test('E06-S17 all declared present, the close summary, Ctrl+Enter, a 409 that ke
     if (!emptySessionId) throw new Error('[test] the empty group has no session')
     await signInBrowser(page, request, club, family.academyCoordinator.userId, family.academyCoordinator.email)
     await page.goto(`/club/occurrences/${emptySessionId}/attendance`)
-    await expect(page.getByTestId('club-attendance-empty')).toContainText(
-      /The group has no members on the session date|Grupa nie ma członków w dniu terminu/,
-    )
+    await expect(page.getByTestId('club-attendance-empty')).toContainText(uiText('activities.club.attendance.empty'))
     await page.getByTestId('club-attendance-roster-link').click()
     await expect(page).toHaveURL(new RegExp(`/backend/groups/groups/${empty}$`))
   } finally {

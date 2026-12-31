@@ -1090,7 +1090,7 @@
   "payments.coach.help": "Kto w Twoich grupach ma jeszcze do zapłaty składki lub strój. Przyjmij gotówkę, wyślij przypomnienie i wydaj strój.",
   "payments.coach.loading": "Wczytywanie płatności Twoich grup…",
   "payments.coach.errors.load": "Nie udało się wczytać płatności Twoich grup.",
-  "payments.coach.noGroups": "Nie masz grup z płatnościami do pokazania.",
+  "payments.coach.noGroups": "Nie masz grup z płatnościami do pokazania. Koordynator sekcji przypisuje Cię do grup — zapytaj go, jeśli brakuje grupy.",
   "payments.coach.groups": "Grupy",
   "payments.coach.groupChip": "{name} ({count})",
   "payments.coach.filter": "Pokaż",

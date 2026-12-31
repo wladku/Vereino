@@ -6,7 +6,7 @@
   ".ai/qa/tests/activities/E06-S14-coach-contracts-units-report.spec.ts": 1,
   ".ai/qa/tests/activities/E06-S15-coach-runs-session.spec.ts": 4,
   ".ai/qa/tests/activities/E06-S16-today-declarations.spec.ts": 5,
-  ".ai/qa/tests/activities/E06-S17-attendance-quick-close.spec.ts": 7,
+  ".ai/qa/tests/activities/E06-S17-attendance-quick-close.spec.ts": 6,
   ".ai/qa/tests/activities/E06-S18-calendar-legend-month.spec.ts": 1,
   ".ai/qa/tests/activities/ISSUE-139-coach-cancels-session.spec.ts": 4,
   ".ai/qa/tests/activities/TEST-014-member-declaration-ui.spec.ts": 1,
