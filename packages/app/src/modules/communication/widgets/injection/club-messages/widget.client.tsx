@@ -18,7 +18,8 @@ import {
   type ThreadListItem,
 } from '../../../components/client-helpers'
 
-const TILE_CLASS = 'bg-card flex h-full flex-col gap-3 rounded-lg border p-4'
+// New app style (M-02, #2163): the tile in the new card look, its heading in the display face; a tile of its own (LQ-13).
+const TILE_CLASS = 'bg-card refresh:rounded-card flex h-full flex-col gap-3 rounded-lg border p-4'
 const LINK_CLASS = 'inline-flex min-h-11 min-w-11 items-center underline underline-offset-4'
 
 /** The same key the member thread page invalidates after it marks a thread read. */
@@ -47,7 +48,7 @@ export default function ClubMessagesTileWidget() {
     // E20-S14 (#493): one tile straight in Today's grid, the third after Calendar and Attendance.
     <section aria-labelledby="club-today-messages" className={TILE_CLASS} data-testid="club-today-messages-tile">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="club-today-messages" className="font-semibold">
+        <h2 id="club-today-messages" className="refresh:text-xl refresh:font-extrabold font-semibold">
           {t('communication.tile.title')}
         </h2>
         <Link href={CLUB_MESSAGES_HREF} className={`${LINK_CLASS} text-sm`} data-testid="club-tile-messages">

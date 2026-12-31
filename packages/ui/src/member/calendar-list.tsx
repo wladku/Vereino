@@ -2,7 +2,9 @@
 // section per club-zone day, one card per item with its time range, status badge, section marker (a coloured dot and
 // the section's name — never colour alone), title, place, group, coach, badges and actions. Tailwind on the platform's
 // tokens, a single column at 375 px; the module decides what an action id means and passes the labels, the link
-// component and the empty state's action.
+// component and the empty state's action. New app style (spec M-03, phase 2; #2163), in `refresh:` classes only: more
+// space between days, the day heading and the start time in the display face, the empty state on a card, and — when the
+// module renders them (`renderItemPersons`) — a guardian's child markers in place of the plain list of names.
 import { calendarSections, type CalendarDay, type CalendarItem } from '@vereino/core'
 import type * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -50,12 +52,17 @@ export type CalendarListProps = {
    * badge "Without a lift: N"; #923); nothing renders when it returns null.
    */
   renderItemExtra?: (item: CalendarItem) => React.ReactNode
+  /**
+   * The persons an item concerns as child markers (new app style REQ-VS04; #2163). Shown in the new look only, where it
+   * stands in for the item's `subtitle` (the same names as plain text, kept for the old look); null renders nothing.
+   */
+  renderItemPersons?: (item: CalendarItem) => React.ReactNode
   className?: string
 }
 
 type ItemProps = Pick<
   CalendarListProps,
-  'locale' | 'timeZone' | 'labels' | 'Link' | 'onAction' | 'busyItemId' | 'renderItemExtra'
+  'locale' | 'timeZone' | 'labels' | 'Link' | 'onAction' | 'busyItemId' | 'renderItemExtra' | 'renderItemPersons'
 > & {
   item: CalendarItem
   sectionColor?: ChartLegendColor
@@ -70,6 +77,7 @@ function CalendarListItem({
   onAction,
   busyItemId,
   renderItemExtra,
+  renderItemPersons,
   sectionColor,
 }: ItemProps) {
   const tone = calendarItemTone(item.status)
@@ -78,9 +86,10 @@ function CalendarListItem({
   const actions = item.actions ?? []
   const badges = item.badges ?? []
   const links = item.links ?? []
+  const persons = renderItemPersons?.(item) ?? null
   return (
     <li
-      className="bg-card flex flex-col gap-2 rounded-lg border p-4"
+      className="bg-card refresh:rounded-card flex flex-col gap-2 rounded-lg border p-4"
       data-testid="calendar-item"
       data-item-id={item.id}
     >
@@ -97,7 +106,14 @@ function CalendarListItem({
                 : formatClockTime(item.gatheringAt, locale, timeZone)}
             </time>
           ) : null}
-          <time dateTime={item.startsAt.toISOString()} className={tone.muted ? 'text-muted-foreground' : undefined}>
+          <time
+            dateTime={item.startsAt.toISOString()}
+            className={
+              tone.muted
+                ? 'text-muted-foreground refresh:font-heading refresh:font-extrabold'
+                : 'refresh:font-heading refresh:font-extrabold'
+            }
+          >
             {formatTimeRange(item.startsAt, item.endsAt, locale, timeZone)}
           </time>
         </span>
@@ -137,7 +153,20 @@ function CalendarListItem({
           )}
         </p>
       ) : null}
-      {item.subtitle ? <p className="text-muted-foreground text-sm">{item.subtitle}</p> : null}
+      {item.subtitle ? (
+        <p
+          className={
+            persons === null ? 'text-muted-foreground text-sm' : 'text-muted-foreground refresh:hidden text-sm'
+          }
+        >
+          {item.subtitle}
+        </p>
+      ) : null}
+      {persons === null ? null : (
+        <div className="refresh:flex hidden" data-testid="calendar-item-persons">
+          {persons}
+        </div>
+      )}
       {item.group ? <p className="text-muted-foreground text-sm">{item.group}</p> : null}
       {item.coach ? (
         <p className="text-muted-foreground text-sm" data-testid="calendar-item-coach">
@@ -225,17 +254,27 @@ export function CalendarList({
   busyItemId,
   emptyAction,
   renderItemExtra,
+  renderItemPersons,
   className,
 }: CalendarListProps) {
   if (days.length === 0) {
+    if (!emptyAction) {
+      return (
+        <p
+          className="text-muted-foreground refresh:bg-card refresh:rounded-card refresh:border refresh:p-6 refresh:text-center text-sm"
+          data-testid="calendar-empty"
+        >
+          {labels.empty}
+        </p>
+      )
+    }
     const message = (
       <p className="text-muted-foreground text-sm" data-testid="calendar-empty">
         {labels.empty}
       </p>
     )
-    if (!emptyAction) return message
     return (
-      <div className="flex flex-col items-start gap-3">
+      <div className="refresh:bg-card refresh:rounded-card refresh:border refresh:p-6 flex flex-col items-start gap-3">
         {message}
         {emptyAction}
       </div>
@@ -244,7 +283,7 @@ export function CalendarList({
   const sections = calendarSections(days.flatMap((day) => day.items))
   const colors = sectionMarkerColors(sections.map((section) => section.id))
   return (
-    <div className={className ? `flex flex-col gap-6 ${className}` : 'flex flex-col gap-6'}>
+    <div className={className ? `refresh:gap-9 flex flex-col gap-6 ${className}` : 'refresh:gap-9 flex flex-col gap-6'}>
       {labels.sections && sections.length > 0 ? (
         <ul aria-label={labels.sections} className="flex flex-wrap gap-x-4 gap-y-2" data-testid="calendar-legend">
           {sections.map((section) => (
@@ -258,7 +297,9 @@ export function CalendarList({
       ) : null}
       {days.map((day) => (
         <section key={day.date} className="flex flex-col gap-2" data-testid="calendar-day" data-date={day.date}>
-          <h2 className="text-sm font-semibold">{formatDayHeading(day.date, locale)}</h2>
+          <h2 className="refresh:text-lg refresh:font-extrabold text-sm font-semibold">
+            {formatDayHeading(day.date, locale)}
+          </h2>
           <ul className="flex flex-col gap-2">
             {day.items.map((item) => (
               <CalendarListItem
@@ -271,6 +312,7 @@ export function CalendarList({
                 onAction={onAction}
                 busyItemId={busyItemId}
                 renderItemExtra={renderItemExtra}
+                renderItemPersons={renderItemPersons}
                 sectionColor={item.section ? colors.get(item.section.id) : undefined}
               />
             ))}

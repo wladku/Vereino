@@ -11,7 +11,9 @@
 // guardian's `medical` consent and the date (`MedicalSection`). The event photos spec (#871, REQ-I06): the image consent
 // is its own row (`ImageConsentSection`), saved at once on the guardian's own guardianship with its history. The
 // participation declarations spec (#1697): the spot `vereino:club:ward:sections` (context `{ personId }`) closes the
-// page with other modules' sections of the ward — `club_documents`' "Documents".
+// page with other modules' sections of the ward — `club_documents`' "Documents". New app style (spec phase 2, mockups
+// `guardian-child-*`; #2163), in `refresh:` classes only: the heading carries the child's marker (REQ-VS04) and the
+// consents are a card of rows.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -22,7 +24,8 @@ import { apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/ba
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberNotFound, MemberSwitchField, StatusTag } from '@vereino/ui'
+import { personMarkerIndex } from '@vereino/core'
+import { MemberNotFound, MemberSwitchField, PersonMarker, StatusTag } from '@vereino/ui'
 import { imageGrantNotCounting } from '../../lib/image-consent'
 import { ClubFrame } from './ClubFrame'
 import { ConsentEffect, EarlierWording, useConsentLabel, useConsentStatus } from './ConsentList'
@@ -105,18 +108,18 @@ function WardConsents({
     <form
       aria-labelledby="club-ward-consents"
       aria-busy={busy}
-      className="bg-card flex flex-col gap-4 rounded-lg border p-4"
+      className="bg-card refresh:rounded-card flex flex-col gap-4 rounded-lg border p-4"
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      <h2 id="club-ward-consents" className="text-lg font-semibold">
+      <h2 id="club-ward-consents" className="refresh:text-xl refresh:font-extrabold text-lg font-semibold">
         {t('people.club.ward.consents.title')}
       </h2>
       {FORM_CONSENT_KINDS.map((kind) => {
         return (
-          <div key={kind} className="flex flex-col gap-1">
+          <div key={kind} className="refresh:border-b refresh:pb-4 flex flex-col gap-1">
             <MemberSwitchField
               id={`club-ward-consent-${kind}`}
               label={label(kind, `people.guardianships.consents.${kind}`)}
@@ -180,7 +183,19 @@ function Ward({ profile, personId }: { profile: MemberProfile; personId: string 
     <>
       {back}
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{fullName(ward)}</h1>
+        <div className="refresh:flex refresh:items-center refresh:gap-3">
+          <span className="refresh:inline-flex hidden" data-testid="ward-marker" data-person-id={ward.personId}>
+            <PersonMarker
+              name={ward.firstName}
+              index={personMarkerIndex(
+                profile.wards.map((item) => item.personId),
+                ward.personId,
+              )}
+              showName={false}
+            />
+          </span>
+          <h1 className="refresh:text-3xl refresh:font-extrabold text-2xl font-semibold">{fullName(ward)}</h1>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {birthDate ? (
             <span className="text-muted-foreground text-sm">
