@@ -15,7 +15,7 @@ import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
 import { apiCall, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { deleteCrud } from '@open-mercato/ui/backend/utils/crud'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
-import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
+import { AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
@@ -189,10 +189,10 @@ export function ActivityRecord({ id }: { id: string }) {
         </Notice>
       ) : null}
       {hasSessions ? (
-        <Alert style="light" status="warning" data-testid="activity-has-sessions">
+        <Notice data-testid="activity-has-sessions">
           <AlertTitle>{t('activities.activities.hasSessions.title')}</AlertTitle>
           <AlertDescription>{t('activities.activities.hasSessions.help')}</AlertDescription>
-        </Alert>
+        </Notice>
       ) : null}
       <Tabs value={tab} onValueChange={setTab} variant="underline">
         <div className="overflow-x-auto">

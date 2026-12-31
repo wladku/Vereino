@@ -9,12 +9,11 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useContentSecurityPolicyNonce } from '@open-mercato/ui/theme/ContentSecurityPolicyProvider'
-import { MemberSkeleton, useClubVocabularyT } from '@vereino/ui'
+import { MemberSkeleton, Notice, useClubVocabularyT } from '@vereino/ui'
 import { clubEntriesHref, startListApi } from '../../lib/paths'
 import { useStartList, type StartList, type StartListCategory } from './day-client'
 import { eventDatesLabel, moneyLabel, useClubProfile } from './open-events-client'
@@ -164,9 +163,9 @@ export function StartListPrintPage({ clubEventId }: { clubEventId: string }) {
     )
   } else if (!list) {
     body = (
-      <Alert style="light" status="warning" data-testid="open-start-list-not-found">
+      <Notice data-testid="open-start-list-not-found">
         <p className="max-w-prose">{t('open_events.errors.open_event_not_found')}</p>
-      </Alert>
+      </Notice>
     )
   } else {
     body = (

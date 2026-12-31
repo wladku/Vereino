@@ -102,3 +102,32 @@ export function StatusTag({ status, children, appearance, className, 'data-testi
     </Badge>
   )
 }
+
+export type StatusDotProps = {
+  /** The tone of the dot (its `--status-*` icon colour). */
+  status: StatusTagTone
+  /** The words a screen reader reads instead of the dot (translated by the caller). */
+  label: string
+}
+
+/**
+ * A small dot in a status's icon colour, beside a word that already names the item (the club switcher's "something to
+ * do", #1141). The dot is decorative; `label` is read by screen readers. It lives beside `StatusTag` so the warning
+ * colour stays in the components `ds:check` allows (new app style DD-VS05, #2162).
+ */
+export function StatusDot({ status, label }: StatusDotProps) {
+  return (
+    <>
+      <span className={`size-2 shrink-0 rounded-full ${DOT_TONE_CLASS[status]}`} aria-hidden />
+      <span className="sr-only">{label}</span>
+    </>
+  )
+}
+
+const DOT_TONE_CLASS: Readonly<Record<StatusTagTone, string>> = {
+  success: 'bg-status-success-icon',
+  warning: 'bg-status-warning-icon',
+  error: 'bg-status-error-icon',
+  info: 'bg-status-info-icon',
+  neutral: 'bg-status-neutral-icon',
+}

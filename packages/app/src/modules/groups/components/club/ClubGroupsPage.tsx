@@ -69,7 +69,7 @@ function GroupCard({ group }: { group: GroupListRow }) {
       </span>
       {toRenew > 0 ? (
         <span className="self-start" data-testid="club-group-medicals" data-count={toRenew}>
-          <StatusTag status="warning">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
+          <StatusTag status="neutral">{medicalsToRenewText(t, locale, toRenew)}</StatusTag>
         </span>
       ) : null}
     </Link>

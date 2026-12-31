@@ -283,7 +283,7 @@ function OpenDuties({ timeZone }: { timeZone: string }) {
                             ) : null}
                             {slot.assignmentsWaiting > 0 ? (
                               <span data-testid="duties-open-assignments-waiting">
-                                <StatusTag status="warning">
+                                <StatusTag status="neutral">
                                   {t('duties.open.assignmentsWaiting', { count: slot.assignmentsWaiting })}
                                 </StatusTag>
                               </span>

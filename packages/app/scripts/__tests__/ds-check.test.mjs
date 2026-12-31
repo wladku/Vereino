@@ -52,7 +52,7 @@ test('an Alert without a style is a finding, even past an arrow function in its 
     [
       'export const A = () => <Alert status="error">x</Alert>',
       'export const B = () => <Alert onDismiss={() => go(a > b)}',
-      '  status="warning">x</Alert>',
+      '  status="success">x</Alert>',
       'export const C = () => <Alert onDismiss={() => go()} style="light">x</Alert>',
       '',
     ].join('\n'),
@@ -152,4 +152,89 @@ test('isAllowedFile matches the whole path or a path suffix, and a rule without 
   assert.equal(isAllowedFile(rule, '../ui/src/status/status-tag.tsx.bak'), false)
   assert.equal(isAllowedFile(rule, 'src/xui/src/status/status-tag.tsx'), false)
   assert.equal(isAllowedFile(DS_RULES[0], 'ui/src/status/status-tag.tsx'), false)
+})
+
+// TEST-VS02, inventory part (DD-VS05, Q-VS03; #2162): a warning kind is yellow, "waits for your decision or action";
+// `.ds-warning-inventory.json` lists per file how many such signals it keeps, and every other use is a finding.
+function writeInventory(root, entries) {
+  writeSource(root, '.ds-warning-inventory.json', JSON.stringify({ entries }))
+}
+
+test('a warning kind outside the inventory is a finding; notification types and the defining components are exempt', () => {
+  const root = path.join(fixtureRoot, 'warning-kinds')
+  const app = path.join(root, 'app')
+  writeSource(
+    app,
+    'src/Charge.tsx',
+    'export const A = () => <StatusTag status="warning">Due</StatusTag>\nexport const t = { late: \'warning\' }\n',
+  )
+  writeSource(app, 'src/modules/x/notifications.ts', "export const n = { severity: 'warning' }\n")
+  writeSource(
+    app,
+    'src/Words.tsx',
+    "export const w = 'warning_given'\nexport const k = 'Warning'\n// 'warning' in a comment\n",
+  )
+  writeSource(root, 'ui/src/status/status-tag.tsx', "export const k = { warning: { tone: 'warning' } }\n")
+  const result = scanDesignSystem(app, { useIgnore: false, extraRoots: ['../ui'] })
+  assert.equal(result.ok, false)
+  assert.deepEqual(
+    result.findings.map(({ file, rule, line, match }) => ({ file, rule, line, match })),
+    [
+      { file: 'src/Charge.tsx', rule: 'warning-kind-outside-inventory', line: 1, match: 'warning' },
+      { file: 'src/Charge.tsx', rule: 'warning-kind-outside-inventory', line: 2, match: 'warning' },
+    ],
+  )
+  assert.deepEqual(result.staleInventory, [])
+})
+
+test('the inventory allows its count per file, flags the uses above it and names a count above the real one', () => {
+  const root = path.join(fixtureRoot, 'warning-inventory')
+  writeSource(
+    root,
+    'src/Charge.tsx',
+    "export const a = 'warning'\nexport const b = 'warning'\nexport const c = 'warning'\n",
+  )
+  writeSource(root, 'src/Due.tsx', "export const a = 'warning'\n")
+  writeInventory(root, [
+    { file: 'src/Charge.tsx', count: 2, signal: "the payer's own charge is due" },
+    { file: 'src/Due.tsx', count: 1, signal: 'confirm by the deadline' },
+    { file: 'src/Gone.tsx', count: 1, signal: 'moved away' },
+  ])
+  const result = scanDesignSystem(root, { useIgnore: false })
+  assert.deepEqual(
+    result.findings.map(({ file, line }) => ({ file, line })),
+    [{ file: 'src/Charge.tsx', line: 3 }],
+  )
+  assert.deepEqual(result.staleInventory, [{ file: 'src/Gone.tsx', allowed: 1, found: 0 }])
+  assert.equal(result.ok, false)
+  writeInventory(root, [
+    { file: 'src/Charge.tsx', count: 3, signal: "the payer's own charge is due" },
+    { file: 'src/Due.tsx', count: 1, signal: 'confirm by the deadline' },
+  ])
+  const clean = scanDesignSystem(root, { useIgnore: false })
+  assert.deepEqual([clean.findings, clean.staleInventory, clean.errors, clean.ok], [[], [], [], true])
+})
+
+test('a malformed inventory is an error', async () => {
+  const { readWarningInventory } = await import('../ds-check.mjs')
+  const root = path.join(fixtureRoot, 'warning-inventory-bad')
+  fs.mkdirSync(root, { recursive: true })
+  assert.deepEqual(readWarningInventory(root), { entries: [], errors: [] })
+  writeSource(root, '.ds-warning-inventory.json', '{')
+  assert.match(readWarningInventory(root).errors[0], /invalid JSON/)
+  writeSource(root, '.ds-warning-inventory.json', '{}')
+  assert.deepEqual(readWarningInventory(root).errors, ['.ds-warning-inventory.json must contain an entries array.'])
+  writeInventory(root, [
+    null,
+    { file: 'src/A.tsx', count: 0, signal: ' ' },
+    { file: 'src/B.tsx', count: 1, signal: 'ok' },
+    { file: 'src/B.tsx', count: 1.5, signal: 'ok' },
+  ])
+  assert.deepEqual(readWarningInventory(root).errors, [
+    '.ds-warning-inventory.json entry 1 requires a non-empty file.',
+    '.ds-warning-inventory.json entry 2 (src/A.tsx) requires a count of at least 1.',
+    '.ds-warning-inventory.json entry 2 (src/A.tsx) requires the signal it keeps yellow.',
+    '.ds-warning-inventory.json entry 4 (src/B.tsx) requires a count of at least 1.',
+    '.ds-warning-inventory.json entry 4 repeats src/B.tsx.',
+  ])
 })

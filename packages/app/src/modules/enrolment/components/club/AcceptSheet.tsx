@@ -307,9 +307,9 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
                               limit: entry.placesLimit,
                             })}
                       </span>
-                      {entry.full ? <StatusTag status="warning">{t('enrolment.club.waiting.full')}</StatusTag> : null}
+                      {entry.full ? <StatusTag status="neutral">{t('enrolment.club.waiting.full')}</StatusTag> : null}
                       {entry.ageFit === 'outside' ? (
-                        <StatusTag status="warning">{t('enrolment.flags.outside_age')}</StatusTag>
+                        <StatusTag status="neutral">{t('enrolment.flags.outside_age')}</StatusTag>
                       ) : null}
                       {entry.ageFit === 'fits' ? (
                         <StatusTag status="success">{t('enrolment.club.waiting.fits')}</StatusTag>
@@ -356,7 +356,7 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
           ) : null}
 
           {full ? (
-            <Alert style="light" status="warning" data-testid="enrolment-accept-full">
+            <Alert style="lighter" status="information" data-testid="enrolment-accept-full">
               <AlertDescription>
                 <div className="flex flex-col gap-2">
                   <span>{t('enrolment.club.accept.fullWarning')}</span>
@@ -425,8 +425,8 @@ export function AcceptSheet({ application, open, side, onOpenChange, onOutcome }
           ) : null}
           {asksGuardianConfirmation ? (
             <Alert
-              style="light"
-              status="warning"
+              style="lighter"
+              status="information"
               data-testid="enrolment-accept-new-guardian"
               data-confirmation={confirmation}
             >

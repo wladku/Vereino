@@ -1,8 +1,9 @@
 // `MemberNotFound` (#1910): what a member page shows when its record is missing or not the caller's — an old link, a
 // deleted record, a link from another club. One look for every such page: the page's back link, one `h1` naming what is
-// missing (so a screen reader user lands on a page with a heading), and the page's sentence in a warning alert. The
-// texts come in from the module's catalog; the test id sits on the alert, which holds only the sentence.
-import { Alert } from '@open-mercato/ui/primitives/alert'
+// missing (so a screen reader user lands on a page with a heading), and the page's sentence in an information
+// notice (new app style DD-VS05, #2162: nothing waits for the viewer, so not yellow). The
+// texts come in from the module's catalog; the test id sits on the notice, which holds only the sentence.
+import { Notice } from '#tsx/status/notice'
 import type * as React from 'react'
 
 export type MemberNotFoundProps = {
@@ -20,9 +21,9 @@ export function MemberNotFound({ title, message, back, 'data-testid': testId }: 
     <>
       {back}
       <h1 className="text-xl font-semibold">{title}</h1>
-      <Alert style="light" status="warning" data-testid={testId}>
+      <Notice data-testid={testId}>
         <p className="max-w-prose">{message}</p>
-      </Alert>
+      </Notice>
     </>
   )
 }

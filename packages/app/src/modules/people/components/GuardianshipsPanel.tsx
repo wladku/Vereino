@@ -157,7 +157,7 @@ function ConsentBadges({ row, t }: { row: GuardianshipRow; t: Translate }) {
               : t('people.guardianships.consents.notGranted')
         return (
           <li key={kind} data-testid={clubGrant ? 'people-image-consent-club-grant' : undefined}>
-            <StatusTag status={clubGrant ? 'warning' : entry.granted ? 'success' : 'neutral'}>
+            <StatusTag status={clubGrant || !entry.granted ? 'neutral' : 'success'}>
               {`${t(`people.guardianships.consents.${kind}`)}: ${state}`}
             </StatusTag>
           </li>

@@ -185,7 +185,7 @@ function PzpnExports({ t, profile }: { t: Translate; profile: ClubProfile }) {
           </div>
         </fieldset>
         {periodValid ? null : (
-          <Alert style="light" status="warning" id={`${id}-period-problem`} data-testid="club-pzpn-period-invalid">
+          <Alert style="light" status="error" id={`${id}-period-problem`} data-testid="club-pzpn-period-invalid">
             {t('activities.club.pzpn.periodInvalid')}
           </Alert>
         )}

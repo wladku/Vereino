@@ -160,7 +160,7 @@ function PendingHandover({ handover, t, onDone }: { handover: MyHandover; t: Tra
         <span className="font-medium" data-testid="coach-handover-number">
           {handover.number}
         </span>
-        <StatusTag status="warning">{t('payments.coach.handover.status.pending')}</StatusTag>
+        <StatusTag status="neutral">{t('payments.coach.handover.status.pending')}</StatusTag>
       </div>
       <p className="text-sm">
         {t('payments.coach.handover.summary', {

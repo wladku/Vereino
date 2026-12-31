@@ -185,7 +185,7 @@ export const componentOverrides: ComponentOverride[] = [
         Component,
         'ExampleCheckoutHelpWrapper',
         'example-checkout-help-wrapper',
-        'rounded-2xl border border-dashed border-status-warning-border bg-status-warning-bg p-3',
+        'rounded-2xl border border-dashed border-status-info-border bg-status-info-bg p-3',
       ),
     ),
   },

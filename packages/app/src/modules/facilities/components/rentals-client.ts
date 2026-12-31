@@ -127,8 +127,8 @@ export const VISIBLE_RENTAL_ACTIONS: readonly RentalAction[] = ['confirm', 'canc
 
 const CHARGE_STATE_VARIANTS: Record<RentalChargeState, StatusBadgeVariant> = {
   none: 'neutral',
-  open: 'warning',
-  partially_paid: 'warning',
+  open: 'neutral',
+  partially_paid: 'neutral',
   paid: 'success',
   cancelled: 'neutral',
   forfeited: 'error',
@@ -161,7 +161,7 @@ export type RentalCorrection = {
 const STATUS_VARIANTS: Partial<Record<RentalStatus, StatusBadgeVariant>> = {
   pending_verification: 'info',
   pending_approval: 'info',
-  requested: 'warning',
+  requested: 'neutral',
   confirmed: 'success',
   done: 'neutral',
   rejected: 'error',

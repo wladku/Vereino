@@ -34,7 +34,7 @@ export function useFamiliesSummary(groupId: string | null) {
 
 const CELLS = [
   { key: 'joined', label: 'people.invitations.summary.joinedLabel', status: 'success' },
-  { key: 'invited', label: 'people.invitations.summary.invitedLabel', status: 'warning' },
+  { key: 'invited', label: 'people.invitations.summary.invitedLabel', status: 'neutral' },
   { key: 'notInvited', label: 'people.invitations.summary.notInvitedLabel', status: 'neutral' },
   { key: 'noEmail', label: 'people.invitations.summary.noEmailLabel', status: 'error' },
 ] as const satisfies readonly { key: string; label: string; status: StatusTagStatus }[]

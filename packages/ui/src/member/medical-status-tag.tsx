@@ -1,5 +1,5 @@
 // `MedicalStatusTag` (training outlines and medical expiry spec M-O1…M-O3, DD-O02; #682): a person's medical certificate
-// status as a `StatusTag` — red an error, orange a warning, green a success — with the word and the date, so colour
+// status as a `StatusTag` — red an error, orange neutral, green a success — with the word and the date, so colour
 // never carries the meaning alone; the word is the accessible name. The wrapper carries the caller's `data-testid` and
 // `data-medical-status` (red / orange / green) for tests and styling hooks. All logic lives in `medical-status-model.ts`.
 import { StatusTag } from '#tsx/status/status-tag'

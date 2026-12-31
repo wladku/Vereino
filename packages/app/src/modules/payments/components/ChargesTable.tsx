@@ -22,7 +22,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
-import { TableLoadError } from '@vereino/ui'
+import { StatusTag, TableLoadError } from '@vereino/ui'
 import {
   DEFAULT_CHARGE_PERSPECTIVE,
   PAYEES,
@@ -115,9 +115,9 @@ export function chargeColumns(t: Translate, locale: string): TableColumns<Charge
       meta: { priority: 3 },
       cell: ({ row }) =>
         row.original.payerMissing ? (
-          <span className="text-status-warning-text font-medium" data-testid="charge-payer-missing">
+          <StatusTag status="warning" data-testid="charge-payer-missing">
             {t('payments.charges.payerMissing')}
-          </span>
+          </StatusTag>
         ) : (
           payerDisplayName(row.original) || dash
         ),

@@ -12,7 +12,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton } from '@vereino/ui'
+import { MemberSkeleton, Notice } from '@vereino/ui'
 import { PublicFacilitiesFrame } from './PublicFacilitiesFrame'
 import {
   cancelRentalByLink,
@@ -99,7 +99,7 @@ function Expired({ clubSlug }: { clubSlug: string }) {
   const t = useT()
   return (
     <>
-      <Alert style="light" status="warning" data-testid="public-cancel-expired">
+      <Alert style="light" status="error" data-testid="public-cancel-expired">
         <AlertTitle>{t('facilities.public.cancel.expired.title')}</AlertTitle>
         <AlertDescription>{t('facilities.public.cancel.expired.text')}</AlertDescription>
       </Alert>
@@ -175,11 +175,7 @@ export function RentalCancelView({ clubSlug, token }: { clubSlug: string; token:
     body = (
       <>
         <Summary preview={preview.preview} />
-        <Alert
-          status={preview.preview.free ? 'information' : 'warning'}
-          style={preview.preview.free ? 'lighter' : 'light'}
-          data-testid="public-cancel-terms"
-        >
+        <Notice data-testid="public-cancel-terms">
           <AlertTitle>
             {preview.preview.free ? t('facilities.public.cancel.free.title') : t('facilities.public.cancel.late.title')}
           </AlertTitle>
@@ -188,7 +184,7 @@ export function RentalCancelView({ clubSlug, token }: { clubSlug: string; token:
               ? t('facilities.public.cancel.free.text', { deadline })
               : t('facilities.public.cancel.late.text', { deadline, amount })}
           </AlertDescription>
-        </Alert>
+        </Notice>
         <p>
           <Button
             type="button"

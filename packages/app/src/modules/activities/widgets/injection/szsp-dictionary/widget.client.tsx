@@ -276,7 +276,7 @@ function KeptMarks({ item }: { item: KeptEntry }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       {item.inCurrentDefault ? null : (
-        <StatusTag status="warning">{t('activities.szsp.defaultUpdate.notInDefault')}</StatusTag>
+        <StatusTag status="info">{t('activities.szsp.defaultUpdate.notInDefault')}</StatusTag>
       )}
       {item.changedByClub ? <StatusTag status="info">{t('activities.szsp.defaultUpdate.changeKept')}</StatusTag> : null}
       {item.usage ? (
@@ -609,7 +609,7 @@ export default function SzspDictionarySection() {
                 </StatusTag>
               )}
               {marks.get(row.code)?.inCurrentDefault === false ? (
-                <StatusTag status="warning" data-testid="szsp-dictionary-not-in-default">
+                <StatusTag status="info" data-testid="szsp-dictionary-not-in-default">
                   {t('activities.szsp.defaultUpdate.notInDefault')}
                 </StatusTag>
               ) : null}

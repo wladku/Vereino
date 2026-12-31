@@ -23,7 +23,7 @@ async function expectNotFound(page: Page, locale: Locale, item: Case) {
   await expect(heading).toHaveText(uiTextIn(locale, item.title))
   await expect(page.locator('h1')).toHaveCount(1)
   await expect(page.getByTestId(item.testId)).toHaveText(uiTextIn(locale, item.message))
-  await expect(page.getByTestId(item.testId)).toHaveAttribute('data-status', 'warning')
+  await expect(page.getByTestId(item.testId)).toHaveAttribute('data-status', 'information')
   await expect(page.getByRole('link', { name: uiTextIn(locale, item.back), exact: true })).toBeVisible()
 }
 

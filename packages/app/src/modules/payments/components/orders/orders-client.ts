@@ -15,11 +15,11 @@ export function campaignApi(id: string, path = ''): string {
   return `/api/payments/order-campaigns/${encodeURIComponent(id)}${path}`
 }
 
-export const STAGE_VARIANTS: Record<CampaignStatus, 'success' | 'warning' | 'error' | 'info' | 'neutral'> = {
+export const STAGE_VARIANTS: Record<CampaignStatus, 'success' | 'closed' | 'info' | 'neutral'> = {
   draft: 'neutral',
   open: 'info',
-  closed: 'warning',
-  ordered: 'warning',
+  closed: 'closed',
+  ordered: 'neutral',
   delivered: 'success',
   completed: 'neutral',
 }

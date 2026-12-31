@@ -13,13 +13,13 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import {
   MemberSkeleton,
+  Notice,
   StatusTag,
   focusFirstProblem,
   useClubVocabularyT,
@@ -380,9 +380,9 @@ function ExistingExercise({ id }: { id: string }) {
   }
   if (query.data.status !== 'ok') {
     return (
-      <Alert style="light" status="warning" data-testid="training-exercise-missing">
+      <Notice data-testid="training-exercise-missing">
         <p className="max-w-prose">{t('training.errors.exercise_not_found')}</p>
-      </Alert>
+      </Notice>
     )
   }
   const exercise = query.data.exercise

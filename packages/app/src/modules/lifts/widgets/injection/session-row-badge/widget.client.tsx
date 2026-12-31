@@ -40,7 +40,7 @@ function RowBadge({ occurrenceId, occurrenceIds }: { occurrenceId: string; occur
     <div className="flex flex-wrap gap-2" data-occurrence-id={occurrenceId}>
       {count > 0 ? (
         <span data-testid="lifts-row-badge">
-          <StatusTag status="warning">{t('lifts.transport.badge', { count })}</StatusTag>
+          <StatusTag status="neutral">{t('lifts.transport.badge', { count })}</StatusTag>
         </span>
       ) : null}
       {unanswered > 0 ? (

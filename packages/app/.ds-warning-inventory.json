@@ -1,0 +1,365 @@
+{
+  "_comment": "Allow-list of the warning-use inventory (new app style DD-VS05, Q-VS03; #2162): per file, how many warning kinds it may hold and the 'waits for your decision or action' signal they show. The table: docs/ux-concept/warning-inventory.md. ds:check rule warning-kind-outside-inventory.",
+  "entries": [
+    {
+      "file": "../ui/src/member/calendar-format.ts",
+      "count": 1,
+      "signal": "badgeVariant passes the caller's tone through; the caller picks the signal"
+    },
+    {
+      "file": "../ui/src/member/calendar-list.tsx",
+      "count": 1,
+      "signal": "a calendar note's warning tone makes its text bold, no colour"
+    },
+    {
+      "file": "src/modules/account_links/components/club/ClubSwitcher.tsx",
+      "count": 1,
+      "signal": "dot: another club has something for you to do"
+    },
+    {
+      "file": "src/modules/activities/components/ActivityForm.tsx",
+      "count": 1,
+      "signal": "no bookable place yet: add a place before planning"
+    },
+    {
+      "file": "src/modules/activities/components/ClubEventPartsTable.tsx",
+      "count": 1,
+      "signal": "event part needs a coach: staff assigns one"
+    },
+    {
+      "file": "src/modules/activities/components/CoachUnitsReport.tsx",
+      "count": 3,
+      "signal": "no or incomplete contract, unsettled sessions: staff completes them before payout"
+    },
+    {
+      "file": "src/modules/activities/components/OccurrenceRecord.tsx",
+      "count": 1,
+      "signal": "session planned over a conflict: move it"
+    },
+    {
+      "file": "src/modules/activities/components/OccurrencesTable.tsx",
+      "count": 3,
+      "signal": "unsettled, needs rescheduling, needs a coach: staff acts"
+    },
+    {
+      "file": "src/modules/activities/components/club/ClubEventFormPage.tsx",
+      "count": 1,
+      "signal": "changed meanwhile: check and save again"
+    },
+    {
+      "file": "src/modules/activities/components/club/ClubEventPartFormPage.tsx",
+      "count": 1,
+      "signal": "changed meanwhile: check and save again"
+    },
+    {
+      "file": "src/modules/activities/components/club/ClubFixturesPage.tsx",
+      "count": 1,
+      "signal": "fixture import conflict: resolve before importing"
+    },
+    {
+      "file": "src/modules/activities/components/club/ClubSzspList.tsx",
+      "count": 4,
+      "signal": "changed since marked: copy into SZSP again"
+    },
+    {
+      "file": "src/modules/activities/components/club/ClubUnitsPage.tsx",
+      "count": 1,
+      "signal": "the coach's own unsettled sessions this month: close the lists"
+    },
+    {
+      "file": "src/modules/activities/components/club/CoverRequestPage.tsx",
+      "count": 1,
+      "signal": "cover request waiting for this viewer (candidate or confirmer)"
+    },
+    {
+      "file": "src/modules/activities/components/club/club-client.ts",
+      "count": 1,
+      "signal": "deadline-passed note tone (bold text only, no colour)"
+    },
+    {
+      "file": "src/modules/activities/components/useClubEventPictures.tsx",
+      "count": 2,
+      "signal": "picture waiting for the event manager to confirm"
+    },
+    {
+      "file": "src/modules/activities/widgets/injection/club-today/widget.client.tsx",
+      "count": 2,
+      "signal": "Today: the coach's own unsettled session; deadline note bold text"
+    },
+    {
+      "file": "src/modules/activities/widgets/injection/szsp-dictionary/widget.client.tsx",
+      "count": 1,
+      "signal": "stale default update (409): redo it"
+    },
+    {
+      "file": "src/modules/club_core/components/SectionCoordinators.tsx",
+      "count": 1,
+      "signal": "section without a coordinator: assign one"
+    },
+    {
+      "file": "src/modules/club_core/components/SectionForm.tsx",
+      "count": 1,
+      "signal": "section created without a coordinator: retry the assignment"
+    },
+    {
+      "file": "src/modules/club_core/components/SectionsTable.tsx",
+      "count": 1,
+      "signal": "section without a coordinator: assign one"
+    },
+    {
+      "file": "src/modules/club_core/widgets/injection/access-banner/widget.client.tsx",
+      "count": 2,
+      "signal": "grace stage, term ending: pay or decide before the date"
+    },
+    {
+      "file": "src/modules/club_documents/components/member/ClubDocumentPage.tsx",
+      "count": 2,
+      "signal": "new version published: read it before you confirm"
+    },
+    {
+      "file": "src/modules/club_documents/components/member/PersonDocumentsSection.tsx",
+      "count": 1,
+      "signal": "document waiting for your confirmation"
+    },
+    {
+      "file": "src/modules/club_documents/components/member/TodayDocumentsCard.tsx",
+      "count": 1,
+      "signal": "Today: documents for you to confirm"
+    },
+    {
+      "file": "src/modules/club_documents/components/member/document-parts.tsx",
+      "count": 1,
+      "signal": "document waiting for your confirmation"
+    },
+    {
+      "file": "src/modules/duties/components/SessionDuties.tsx",
+      "count": 1,
+      "signal": "your own duty waiting for your answer"
+    },
+    {
+      "file": "src/modules/duties/components/SessionDutiesStaff.tsx",
+      "count": 1,
+      "signal": "a volunteer asks for a swap: release or assign"
+    },
+    {
+      "file": "src/modules/duties/components/club/ClubOpenPage.tsx",
+      "count": 1,
+      "signal": "swap requested on a slot: get it filled"
+    },
+    {
+      "file": "src/modules/duties/widgets/injection/session-row-badge/widget.client.tsx",
+      "count": 1,
+      "signal": "free duty places on your session: fill them"
+    },
+    {
+      "file": "src/modules/enrolment/components/club/ApplicationParts.tsx",
+      "count": 1,
+      "signal": "application past its answer time: decide"
+    },
+    {
+      "file": "src/modules/enrolment/components/club/ApplicationView.tsx",
+      "count": 1,
+      "signal": "changed meanwhile: reload before you decide"
+    },
+    {
+      "file": "src/modules/enrolment/widgets/injection/club-today/widget.client.tsx",
+      "count": 1,
+      "signal": "Today: overdue applications for you to decide"
+    },
+    {
+      "file": "src/modules/example/backend/umes-integrations/page.tsx",
+      "count": 3,
+      "signal": "demo: platform health-state key, drawn with a palette class, not a status kind"
+    },
+    {
+      "file": "src/modules/facilities/components/RentalSeriesRecord.tsx",
+      "count": 1,
+      "signal": "series date to be moved: reschedule it"
+    },
+    {
+      "file": "src/modules/facilities/components/RentalsTable.tsx",
+      "count": 1,
+      "signal": "rental to be moved: reschedule it"
+    },
+    {
+      "file": "src/modules/facilities/components/RequestsQueue.tsx",
+      "count": 1,
+      "signal": "request expires at: decide before then"
+    },
+    {
+      "file": "src/modules/facilities/components/club-facility/ClubRentalsTab.tsx",
+      "count": 1,
+      "signal": "attendant's rental to be moved"
+    },
+    {
+      "file": "src/modules/facilities/components/club-places/MaintenanceList.tsx",
+      "count": 1,
+      "signal": "maintainer's own task is due"
+    },
+    {
+      "file": "src/modules/groups/components/MoveChildrenDialog.tsx",
+      "count": 1,
+      "signal": "something changed: check and move again"
+    },
+    {
+      "file": "src/modules/groups/components/SeasonRolloverWizard.tsx",
+      "count": 1,
+      "signal": "plan changed: check the new preview"
+    },
+    {
+      "file": "src/modules/lifts/components/SessionLifts.tsx",
+      "count": 1,
+      "signal": "your lift time changed: confirm"
+    },
+    {
+      "file": "src/modules/lifts/components/TodayLiftsTile.tsx",
+      "count": 1,
+      "signal": "lifts for you to decide"
+    },
+    {
+      "file": "src/modules/open_events/components/club/EntryView.tsx",
+      "count": 1,
+      "signal": "changed after you opened it: reload"
+    },
+    {
+      "file": "src/modules/open_events/components/club/StandingsPage.tsx",
+      "count": 1,
+      "signal": "standings conflict: reload"
+    },
+    {
+      "file": "src/modules/payments/components/ChargeCards.tsx",
+      "count": 1,
+      "signal": "charge without a payer: set one"
+    },
+    {
+      "file": "src/modules/payments/components/ChargeRecord.tsx",
+      "count": 2,
+      "signal": "without a payer: set one; overpayment to refund"
+    },
+    {
+      "file": "src/modules/payments/components/ChargeStatusBadge.tsx",
+      "count": 2,
+      "signal": "the payer's own part-paid charge (payerView); the tone type"
+    },
+    {
+      "file": "src/modules/payments/components/ChargesTable.tsx",
+      "count": 1,
+      "signal": "charge without a payer: set one"
+    },
+    {
+      "file": "src/modules/payments/components/CourseOverview.tsx",
+      "count": 2,
+      "signal": "settlement to review; the tone type"
+    },
+    {
+      "file": "src/modules/payments/components/CourseSettlements.tsx",
+      "count": 1,
+      "signal": "proposed settlement: review it"
+    },
+    {
+      "file": "src/modules/payments/components/bank/BankStatementPage.tsx",
+      "count": 2,
+      "signal": "suggested match: confirm it; the tone type"
+    },
+    {
+      "file": "src/modules/payments/components/cash-custody/HandoverCards.tsx",
+      "count": 1,
+      "signal": "cash handover waiting for the treasurer to confirm"
+    },
+    {
+      "file": "src/modules/payments/components/club/ClubPaymentReturnPage.tsx",
+      "count": 1,
+      "signal": "payment interrupted: your charges are still open"
+    },
+    {
+      "file": "src/modules/payments/components/club/ClubPaymentsPage.tsx",
+      "count": 1,
+      "signal": "your own part-paid charge"
+    },
+    {
+      "file": "src/modules/payments/components/club/coach/CashHandoverSection.tsx",
+      "count": 1,
+      "signal": "handover rejected: hand the payments over again"
+    },
+    {
+      "file": "src/modules/payments/components/club/coach/CoachPaymentsPage.tsx",
+      "count": 2,
+      "signal": "reminder could not reach some families: call them"
+    },
+    {
+      "file": "src/modules/payments/components/club/orders/ClubOrdersPage.tsx",
+      "count": 2,
+      "signal": "your child's order to pay; the tone type"
+    },
+    {
+      "file": "src/modules/payments/components/club/orders/OrderFormSection.tsx",
+      "count": 2,
+      "signal": "your child's order to pay; the tone type"
+    },
+    {
+      "file": "src/modules/people/components/AccountPanel.tsx",
+      "count": 1,
+      "signal": "enter the date of birth before creating an account"
+    },
+    {
+      "file": "src/modules/people/components/DuplicateWarning.tsx",
+      "count": 1,
+      "signal": "this person may already be in the club: decide before saving"
+    },
+    {
+      "file": "src/modules/people/components/ErasurePanel.tsx",
+      "count": 2,
+      "signal": "data changed: check the new preview"
+    },
+    {
+      "file": "src/modules/people/components/LeavingPanel.tsx",
+      "count": 1,
+      "signal": "data changed: check the new preview"
+    },
+    {
+      "file": "src/modules/people/components/club/ClubTodayPage.tsx",
+      "count": 1,
+      "signal": "Today: consents for you to give"
+    },
+    {
+      "file": "src/modules/people/components/club/ConsentList.tsx",
+      "count": 1,
+      "signal": "consent recorded by the club: give it yourself"
+    },
+    {
+      "file": "src/modules/people/components/club/MedicalSection.tsx",
+      "count": 1,
+      "signal": "your or your ward's medical expires soon: renew it"
+    },
+    {
+      "file": "src/modules/people/components/club/WardConsentsDisclosure.tsx",
+      "count": 1,
+      "signal": "ward consents that need your answer"
+    },
+    {
+      "file": "src/modules/people/components/imports/ImportRecord.tsx",
+      "count": 1,
+      "signal": "possible match: decide match or new"
+    },
+    {
+      "file": "src/modules/people/components/imports/import-client.ts",
+      "count": 1,
+      "signal": "import row to review: decide"
+    },
+    {
+      "file": "src/modules/people/widgets/injection/first-administrator-banner/widget.client.tsx",
+      "count": 1,
+      "signal": "the club has no administrator yet: choose a user"
+    },
+    {
+      "file": "src/modules/pilot_register/components/pilot-client.ts",
+      "count": 1,
+      "signal": "the tone type of the pilot status map"
+    },
+    {
+      "file": "src/modules/training/components/club/ReviewStatusTag.tsx",
+      "count": 2,
+      "signal": "outline returned: revise it; the tone type"
+    }
+  ]
+}

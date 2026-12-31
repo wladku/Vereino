@@ -18,7 +18,7 @@ import { StatusTag } from '@vereino/ui'
 import { useMedicalStatusText } from './club/MedicalSection'
 import { errorMessage, type PersonDetail } from './client-helpers'
 
-const TONE = { red: 'error', orange: 'warning', green: 'success' } as const
+const TONE = { red: 'error', orange: 'neutral', green: 'success' } as const
 
 export function MedicalPanel({ person, onChanged }: { person: PersonDetail; onChanged: () => Promise<void> }) {
   const t = useT()

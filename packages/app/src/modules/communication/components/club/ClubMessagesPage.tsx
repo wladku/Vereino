@@ -192,7 +192,7 @@ function Inbox({ profile }: { profile: MessagesProfile }) {
                 ) : null}
                 {thread.isCase ? (
                   <span data-testid="club-thread-case">
-                    <StatusTag status="warning">{t('communication.cases.badge')}</StatusTag>
+                    <StatusTag status="neutral">{t('communication.cases.badge')}</StatusTag>
                   </span>
                 ) : null}
                 <span className={thread.unread ? 'font-semibold break-words' : 'break-words'}>{thread.subject}</span>

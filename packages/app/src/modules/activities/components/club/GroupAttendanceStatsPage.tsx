@@ -57,9 +57,9 @@ function Unsettled({ view, t }: { view: GroupAttendanceView; t: Translate }) {
   const [open, setOpen] = React.useState(false)
   if (view.unsettled.total === 0) return null
   return (
-    <div className="border-status-warning-border bg-status-warning-bg flex flex-col gap-2 rounded-md border p-3">
+    <div className="border-status-neutral-border bg-status-neutral-bg flex flex-col gap-2 rounded-md border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-status-warning-text text-sm font-medium" data-testid="attendance-stats-unsettled">
+        <p className="text-status-neutral-text text-sm font-medium" data-testid="attendance-stats-unsettled">
           {t('activities.attendanceStats.unsettled', { count: view.unsettled.total })}
         </p>
         <Button
@@ -175,7 +175,7 @@ function ChildRow({ child, period, t }: { child: ChildAttendance; period: StatsP
         <span className="flex flex-wrap items-center gap-2">
           <Rate block={child[period]} t={t} testId="attendance-stats-child-rate" />
           {child.fading ? (
-            <StatusTag status="warning" data-testid="attendance-stats-fading">
+            <StatusTag status="neutral" data-testid="attendance-stats-fading">
               {t('activities.attendanceStats.fading', {
                 attended: child.last4Weeks.attended,
                 counted: child.last4Weeks.counted,

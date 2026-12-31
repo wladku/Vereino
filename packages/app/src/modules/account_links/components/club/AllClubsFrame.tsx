@@ -10,7 +10,6 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useLocale, useLocaleLocked, useT } from '@open-mercato/shared/lib/i18n/context'
@@ -31,6 +30,7 @@ import {
   clubVocabularyOf,
   personVocabularyOf,
   useVocabulary,
+  Notice,
 } from '@vereino/ui'
 
 export type MemberProfile = {
@@ -116,7 +116,7 @@ export function AllClubsFrame({ children }: { children: React.ReactNode }) {
     )
   } else if (query.data.status === 'not_linked') {
     body = (
-      <Alert style="light" status="warning" data-testid="club-not-linked">
+      <Notice data-testid="club-not-linked">
         <div className="flex flex-col gap-3">
           <p className="max-w-prose">{t('account_links.club.notLinked')}</p>
           <div>
@@ -125,7 +125,7 @@ export function AllClubsFrame({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
         </div>
-      </Alert>
+      </Notice>
     )
   } else {
     body = children

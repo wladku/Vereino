@@ -25,7 +25,7 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { fetchCrudList } from '@open-mercato/ui/backend/utils/crud'
-import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
+import { AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
 import { Label } from '@open-mercato/ui/primitives/label'
@@ -478,9 +478,9 @@ function PlaceDay({
     )
   } else if (!calendar && calendarErrorStatus(query.error) === 403) {
     body = (
-      <Alert style="light" status="warning" data-testid="facilities-calendar-denied">
+      <Notice data-testid="facilities-calendar-denied">
         <AlertDescription>{t('facilities.calendar.errors.forbidden')}</AlertDescription>
-      </Alert>
+      </Notice>
     )
   } else if (!calendar) {
     body = (

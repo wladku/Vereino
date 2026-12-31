@@ -61,7 +61,7 @@ function buildColumns(t: Translate, locale: string): DataTableProps<ThreadListIt
           </Link>
           {row.original.isCase ? (
             <span data-testid="thread-case">
-              <StatusTag status="warning">{t('communication.cases.badge')}</StatusTag>
+              <StatusTag status="neutral">{t('communication.cases.badge')}</StatusTag>
             </span>
           ) : null}
           {row.original.unread ? (

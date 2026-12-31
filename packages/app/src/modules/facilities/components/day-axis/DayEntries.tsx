@@ -119,7 +119,7 @@ export function DayEntries({
                   <div className="flex flex-wrap items-center gap-2">
                     <Tag variant={KIND_TAGS[entry.kind]}>{t(`facilities.places.kind.${entry.kind}`)}</Tag>
                     {entry.needsReschedule ? (
-                      <StatusTag status="warning">{t('facilities.places.entry.needsReschedule')}</StatusTag>
+                      <StatusTag status="neutral">{t('facilities.places.entry.needsReschedule')}</StatusTag>
                     ) : null}
                     {entry.placeId !== placeId && entry.placeName ? (
                       <span className="text-muted-foreground text-xs break-words">

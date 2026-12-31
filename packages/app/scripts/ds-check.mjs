@@ -224,12 +224,68 @@ export function isAllowedFile(rule, relativePath) {
   return (rule.allowedFiles ?? []).some((allowed) => relativePath === allowed || relativePath.endsWith(`/${allowed}`))
 }
 
+// New app style (DD-VS05, Q-VS03; #2162): the warning kind of `StatusTag` and `Alert` is the decision yellow, so it means
+// only "waits for your decision or action". The warning-use inventory (`docs/ux-concept/warning-inventory.md`) keeps
+// those signals and moved every other use to neutral or info; `.ds-warning-inventory.json` is its allow-list: per file,
+// how many warning kinds (a string literal that is exactly `warning`) it may hold and which signal they show.
+export const WARNING_KIND_RULE = Object.freeze({
+  id: 'warning-kind-outside-inventory',
+  description: 'A warning kind is yellow, "waits for your decision or action" (DD-VS05): use neutral, late or info, or add the signal to .ds-warning-inventory.json and docs/ux-concept/warning-inventory.md.',
+  // The components that define the kind, and the notification types: a notification's `severity` is stored data the
+  // platform's notification panel paints, not a Vereino status kind.
+  allowedFiles: ['ui/src/member/decision-card.tsx', 'ui/src/status/status-tag.tsx', 'ui/src/status/notice.tsx'],
+  excludedFile: /(?:^|\/)notifications\.ts$/,
+})
+
+export const WARNING_INVENTORY_FILE = '.ds-warning-inventory.json'
+
+/** The allow-list of the warning-use inventory: `{ entries: [{ file, count, signal }] }`, one entry per file. */
+export function readWarningInventory(root) {
+  const inventoryPath = path.join(root, WARNING_INVENTORY_FILE)
+  if (!fs.existsSync(inventoryPath)) return { entries: [], errors: [] }
+  let parsed
+  try {
+    parsed = JSON.parse(fs.readFileSync(inventoryPath, 'utf8'))
+  } catch (error) {
+    return { entries: [], errors: [`${WARNING_INVENTORY_FILE} is invalid JSON: ${error.message}`] }
+  }
+  if (!Array.isArray(parsed?.entries)) {
+    return { entries: [], errors: [`${WARNING_INVENTORY_FILE} must contain an entries array.`] }
+  }
+  const errors = []
+  const seen = new Set()
+  const entries = []
+  parsed.entries.forEach((entry, index) => {
+    const label = `${WARNING_INVENTORY_FILE} entry ${index + 1}`
+    if (!entry || typeof entry.file !== 'string' || entry.file.length === 0) {
+      errors.push(`${label} requires a non-empty file.`)
+      return
+    }
+    if (!Number.isInteger(entry.count) || entry.count < 1) errors.push(`${label} (${entry.file}) requires a count of at least 1.`)
+    if (typeof entry.signal !== 'string' || entry.signal.trim().length === 0) {
+      errors.push(`${label} (${entry.file}) requires the signal it keeps yellow.`)
+    }
+    if (seen.has(entry.file)) errors.push(`${label} repeats ${entry.file}.`)
+    seen.add(entry.file)
+    entries.push(entry)
+  })
+  return { entries, errors }
+}
+
+/** Whether a file is outside the warning-kind check: a component that defines the kind, or a notification type list. */
+export function isWarningKindExempt(relativePath) {
+  return isAllowedFile(WARNING_KIND_RULE, relativePath) || WARNING_KIND_RULE.excludedFile.test(relativePath)
+}
+
 /** The packages `ds:check` scans beside the app: `@vereino/ui` (new app style phase 1, #2162). */
 export const EXTRA_SOURCE_ROOTS = Object.freeze(['../ui'])
 
 export function scanDesignSystem(root = process.cwd(), options = {}) {
   const normalizedRoot = path.resolve(root)
   const ignore = options.useIgnore === false ? { entries: [], errors: [] } : readIgnoreFile(normalizedRoot)
+  const inventory = readWarningInventory(normalizedRoot)
+  const allowedWarnings = new Map(inventory.entries.map((entry) => [entry.file, entry.count]))
+  const warningCounts = new Map()
   const findings = []
   // The app's own `src/` and each extra package root's `src/`; files outside the app are named relative to the app
   // (`../ui/src/...`), so `.ds-check-ignore` lists them the same way.
@@ -265,6 +321,13 @@ export function scanDesignSystem(root = process.cwd(), options = {}) {
           recordFinding(source, relativePath, rule, match[0], candidate.offset + match.index)
         }
       }
+      if (candidate.value === 'warning' && !isWarningKindExempt(relativePath)) {
+        const count = (warningCounts.get(relativePath) ?? 0) + 1
+        warningCounts.set(relativePath, count)
+        if (count > (allowedWarnings.get(relativePath) ?? 0)) {
+          recordFinding(source, relativePath, WARNING_KIND_RULE, 'warning', candidate.offset)
+        }
+      }
     }
     const inlineStyleRule = DS_RULES.find((candidate) => candidate.id === 'inline-style')
     for (const offset of syntaxFacts.inlineStyleOffsets) {
@@ -291,12 +354,18 @@ export function scanDesignSystem(root = process.cwd(), options = {}) {
   const staleIgnores = ignore.entries
     .filter((entry) => !entry.matched)
     .map((entry) => ({ file: entry.file, rule: entry.rule, match: entry.match, line: entry.line ?? null }))
+  // An inventory entry above the file's real count is stale: the allow-list shrinks with every move.
+  const staleInventory = inventory.entries
+    .filter((entry) => (warningCounts.get(entry.file) ?? 0) < entry.count)
+    .map((entry) => ({ file: entry.file, allowed: entry.count, found: warningCounts.get(entry.file) ?? 0 }))
+  const errors = [...ignore.errors, ...inventory.errors]
   return {
-    ok: findings.length === 0 && staleIgnores.length === 0 && ignore.errors.length === 0,
+    ok: findings.length === 0 && staleIgnores.length === 0 && staleInventory.length === 0 && errors.length === 0,
     filesScanned: sourceFiles.length + svgScan.filesScanned,
     findings,
     staleIgnores,
-    errors: ignore.errors,
+    staleInventory,
+    errors,
   }
 }
 
@@ -313,6 +382,9 @@ function runCli() {
     }
     for (const stale of result.staleIgnores) {
       process.stderr.write(`.ds-check-ignore [stale] ${stale.file} ${stale.rule}${stale.match ? ` ${stale.match}` : ''}\n`)
+    }
+    for (const stale of result.staleInventory) {
+      process.stderr.write(`${WARNING_INVENTORY_FILE} [stale] ${stale.file} allows ${stale.allowed}, found ${stale.found}\n`)
     }
     for (const error of result.errors) process.stderr.write(`[ds:check] ${error}\n`)
   }

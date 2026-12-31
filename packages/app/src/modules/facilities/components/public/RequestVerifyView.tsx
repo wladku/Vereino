@@ -147,7 +147,7 @@ export function RequestVerifyView({ clubSlug, token }: { clubSlug: string; token
   } else if (outcome.status === 'unavailable') {
     body = (
       <>
-        <Alert style="light" status="warning" data-testid="public-verify-unavailable">
+        <Alert style="light" status="error" data-testid="public-verify-unavailable">
           <AlertTitle>{t('facilities.public.verify.unavailable.title')}</AlertTitle>
           <AlertDescription>{t('facilities.public.verify.unavailable.text')}</AlertDescription>
         </Alert>
@@ -157,7 +157,7 @@ export function RequestVerifyView({ clubSlug, token }: { clubSlug: string; token
   } else if (outcome.status === 'expired' || outcome.status === 'taken') {
     body = (
       <>
-        <Alert style="light" status="warning" data-testid={`public-verify-${outcome.status}`}>
+        <Alert style="light" status="error" data-testid={`public-verify-${outcome.status}`}>
           <AlertTitle>{t(`facilities.public.verify.${outcome.status}.title`)}</AlertTitle>
           <AlertDescription>{t(`facilities.public.verify.${outcome.status}.text`)}</AlertDescription>
         </Alert>

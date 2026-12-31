@@ -147,7 +147,7 @@ function buildColumns(t: Translate, locale: string): TableColumns<BankTransfer> 
               </li>
             ))}
             {row.original.unallocated > 0 ? (
-              <li className="text-status-warning-text">
+              <li className="text-status-neutral-text">
                 {t('payments.bank.unallocated', { amount: formatMoney(row.original.unallocated, locale) })}
               </li>
             ) : null}

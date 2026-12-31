@@ -57,7 +57,7 @@ function CategoryLine({ category }: { category: PublicBoardCategory }) {
           ].join(' · ')}
         </span>
       </span>
-      {category.full ? <StatusTag status="warning">{t('open_events.public.full')}</StatusTag> : null}
+      {category.full ? <StatusTag status="neutral">{t('open_events.public.full')}</StatusTag> : null}
       {category.teams && category.teams.length > 0 ? (
         <p className="w-full text-sm break-words" data-testid="open-event-board-teams">
           <span className="font-medium">{t('open_events.public.teams', { count: category.teams.length })}</span>{' '}

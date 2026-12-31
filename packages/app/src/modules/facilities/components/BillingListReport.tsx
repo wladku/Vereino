@@ -95,7 +95,7 @@ function RentalLines({
           </span>
           <span className="tabular-nums">{money(rental.amount)}</span>
           <StatusTag status={rentalStatusVariant(rental.status)}>{rentalStatusLabel(t, rental.status)}</StatusTag>
-          <StatusTag status={rental.paid ? 'success' : 'warning'}>
+          <StatusTag status={rental.paid ? 'success' : 'neutral'}>
             {t(rental.paid ? 'facilities.billing.list.paid' : 'facilities.billing.list.open')}
           </StatusTag>
         </li>

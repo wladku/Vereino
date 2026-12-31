@@ -5,7 +5,8 @@
 // Choosing another club asks the current club for a one-time code and opens that club's address with it, where the
 // person confirms with "Continue as …". Opens on Enter or Space, Esc closes, the current club is marked. Phase 3
 // (#1141): the list ends with "All clubs" (`/club/all`), and when it opens it reads `all/actions` once to mark each
-// other club that has something to do with a dot (named in text for screen readers).
+// other club that has something to do with a dot (named in text for screen readers); the dot is the yellow "waits for
+// you" signal (`StatusDot`, new app style DD-VS05, #2162).
 // E39-S07 (#1148): the `panel` variant sits in the admin panel's top bar (spot `backend:topbar:actions`). It asks the
 // switch for the other club's `/backend` (the redeem lands a member there on `/club`), uses the panel's neutral colours
 // and leaves out the member app's "All clubs" link and the to-do dots.
@@ -15,7 +16,7 @@ import { Check, ChevronDown, LayoutList } from 'lucide-react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@open-mercato/ui/primitives/popover'
-import { ClubAccentRoot } from '@vereino/ui'
+import { ClubAccentRoot, StatusDot } from '@vereino/ui'
 import {
   fetchAllClubsActions,
   fetchLinkedClubs,
@@ -123,8 +124,7 @@ export function ClubSwitcher({ variant = 'club' }: { variant?: ClubSwitcherVaria
                     <span className="truncate font-medium">{club.shortName || club.name}</span>
                     {needsAction?.has(club.membershipId) ? (
                       <span className="flex items-center" data-testid={`club-switcher-dot-${club.membershipId}`}>
-                        <span className="bg-status-warning-icon size-2 shrink-0 rounded-full" aria-hidden />
-                        <span className="sr-only">{t('account_links.switcher.needsAction')}</span>
+                        <StatusDot status="warning" label={t('account_links.switcher.needsAction')} />
                       </span>
                     ) : null}
                   </span>

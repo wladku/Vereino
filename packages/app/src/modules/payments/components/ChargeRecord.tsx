@@ -209,9 +209,9 @@ export function ChargeRecord({ id }: { id: string }) {
           <span>
             {t('payments.ledger.tiles.payer')}:{' '}
             {charge.payerMissing ? (
-              <span className="text-status-warning-text font-medium" data-testid="charge-payer-missing">
+              <StatusTag status="warning" data-testid="charge-payer-missing">
                 {t('payments.charges.payerMissing')}
-              </span>
+              </StatusTag>
             ) : (
               <span data-testid="charge-payer">{payerDisplayName(charge) || '—'}</span>
             )}
@@ -282,7 +282,7 @@ export function ChargeRecord({ id }: { id: string }) {
                           <StatusTag status="neutral">{t('payments.ledger.payments.reversal')}</StatusTag>
                         ) : null}
                         {payment.reversed && payment.method !== 'online' ? (
-                          <StatusTag status="warning">{t('payments.ledger.payments.reversed')}</StatusTag>
+                          <StatusTag status="neutral">{t('payments.ledger.payments.reversed')}</StatusTag>
                         ) : null}
                         <RefundBadge payment={payment} t={t} />
                       </span>

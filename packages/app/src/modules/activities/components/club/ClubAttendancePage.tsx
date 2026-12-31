@@ -91,11 +91,11 @@ import {
 export const ATTENDANCE_EXTRA_SPOT = 'vereino:club:occurrence:attendance:extra'
 
 /** The badge tone of what the declarations say about a person. */
-const EXPECTATION_VARIANT: Record<Expectation, 'neutral' | 'success' | 'warning'> = {
+const EXPECTATION_VARIANT: Record<Expectation, 'neutral' | 'success' | 'declined'> = {
   expected: 'neutral',
-  absent: 'warning',
+  absent: 'declined',
   confirmed: 'success',
-  declined: 'warning',
+  declined: 'declined',
   unanswered: 'neutral',
 }
 
@@ -243,7 +243,7 @@ function Attendance({ id, selfPersonId }: { id: string; selfPersonId: string }) 
     return (
       <>
         <BackLink />
-        <Alert style="light" status="warning" data-testid="club-attendance-missing">
+        <Notice data-testid="club-attendance-missing">
           <p className="max-w-prose">
             {t(
               query.data.status === 'forbidden'
@@ -251,7 +251,7 @@ function Attendance({ id, selfPersonId }: { id: string; selfPersonId: string }) 
                 : 'activities.club.attendance.notFound',
             )}
           </p>
-        </Alert>
+        </Notice>
       </>
     )
   }
@@ -515,7 +515,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           ) : null}
           {needsCoach(occurrence) ? (
             <span data-testid="club-attendance-needs-coach">
-              <StatusTag status="warning">{t('activities.club.session.needsCoach')}</StatusTag>
+              <StatusTag status="neutral">{t('activities.club.session.needsCoach')}</StatusTag>
             </span>
           ) : null}
         </div>

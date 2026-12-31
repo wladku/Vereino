@@ -301,7 +301,7 @@ export function CoachSessionBlock({
         </h2>
         {needsCoach(occurrence) ? (
           <span data-testid="club-session-needs-coach">
-            <StatusTag status="warning">{t('activities.club.session.needsCoach')}</StatusTag>
+            <StatusTag status="neutral">{t('activities.club.session.needsCoach')}</StatusTag>
           </span>
         ) : null}
       </div>

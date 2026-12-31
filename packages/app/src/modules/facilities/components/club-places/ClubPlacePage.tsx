@@ -20,7 +20,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
@@ -176,9 +175,9 @@ function PlaceDay({ profile, placeId }: { profile: PlacesProfile; placeId: strin
     body = <MemberSkeleton shape="rows" label={t('facilities.places.loading')} data-testid="club-place-loading" />
   } else if (!calendar && calendarErrorStatus(query.error) === 403) {
     body = (
-      <Alert style="light" status="warning" data-testid="club-place-denied">
+      <Notice data-testid="club-place-denied">
         <p className="max-w-prose">{t('facilities.places.errors.forbidden')}</p>
-      </Alert>
+      </Notice>
     )
   } else if (!calendar) {
     body = (

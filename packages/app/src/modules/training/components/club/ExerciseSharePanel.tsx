@@ -77,7 +77,7 @@ export function ExerciseSharePanel({ exercise, t }: { exercise: Exercise; t: Tra
           </p>
           {published.status !== 'listed' ? (
             <p data-testid="training-exercise-share-moderated">
-              <StatusTag status={published.status === 'removed' ? 'error' : 'warning'}>
+              <StatusTag status={published.status === 'removed' ? 'error' : 'neutral'}>
                 {t(`training.exercises.share.status.${published.status}`)}
               </StatusTag>
             </p>

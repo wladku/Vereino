@@ -58,7 +58,7 @@ import {
   type TodayIncident,
 } from './facility-client'
 
-type NoShowNotice = { status: 'success' | 'warning' | 'error'; text: string }
+type NoShowNotice = { status: 'success' | 'information' | 'error'; text: string }
 type DialogKind = 'open' | 'close' | 'incident'
 type Translate = ReturnType<typeof useT>
 
@@ -381,8 +381,8 @@ function FacilityDay({ today, onRefresh }: { today: FacilityToday; onRefresh: ()
   const onOutcome = (outcome: DialogOutcome) => {
     setNotice(
       outcome.kind === 'done'
-        ? { status: outcome.warning ? 'warning' : 'success', text: outcome.message }
-        : { status: 'warning', text: t('facilities.facility.conflict', { reason: outcome.message }) },
+        ? { status: outcome.warning ? 'error' : 'success', text: outcome.message }
+        : { status: 'information', text: t('facilities.facility.conflict', { reason: outcome.message }) },
     )
     void onRefresh()
   }
@@ -400,7 +400,7 @@ function FacilityDay({ today, onRefresh }: { today: FacilityToday; onRefresh: ()
     }
     if (result.status === 409) {
       setNotice({
-        status: 'warning',
+        status: 'information',
         text: t('facilities.facility.conflict', {
           reason: writeErrorMessage(t, result, 'facilities.facility.errors.groups'),
         }),
@@ -415,7 +415,7 @@ function FacilityDay({ today, onRefresh }: { today: FacilityToday; onRefresh: ()
     if (noShowing.current.has(entry.id)) return
     // Before the start the answer is known here: no API call (M-12, `action.noShow.tooEarly`).
     if (noShowTooEarly(entry, new Date())) {
-      setNotice({ status: 'warning', text: t('facilities.facility.noShow.tooEarly') })
+      setNotice({ status: 'information', text: t('facilities.facility.noShow.tooEarly') })
       return
     }
     const label = entry.label ?? t('facilities.places.entry.unnamed')
@@ -433,7 +433,7 @@ function FacilityDay({ today, onRefresh }: { today: FacilityToday; onRefresh: ()
     if (result.ok) setNotice({ status: 'success', text: t('facilities.facility.noShow.done', { label }) })
     else {
       setNotice({
-        status: result.status === 409 ? 'warning' : 'error',
+        status: result.status === 409 ? 'information' : 'error',
         text: writeErrorMessage(t, result, 'facilities.facility.errors.noShow'),
       })
     }
@@ -458,7 +458,11 @@ function FacilityDay({ today, onRefresh }: { today: FacilityToday; onRefresh: ()
     <div className="flex flex-col gap-4">
       <div aria-live="polite">
         {notice ? (
-          <Alert style="light" status={notice.status} data-testid="club-facility-notice">
+          <Alert
+            style={notice.status === 'information' ? 'lighter' : 'light'}
+            status={notice.status}
+            data-testid="club-facility-notice"
+          >
             <p>{notice.text}</p>
           </Alert>
         ) : null}

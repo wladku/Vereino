@@ -21,7 +21,7 @@ import {
   type FieldProblem,
 } from '@vereino/ui'
 import { surfaceRecordConflict } from '@open-mercato/ui/backend/conflicts'
-import { Alert, AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
+import { AlertDescription, AlertTitle } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { Input } from '@open-mercato/ui/primitives/input'
@@ -179,14 +179,14 @@ export function CancelRentalDialog({
         <div className="flex flex-col gap-4">
           <RentalSummary row={row} placeName={placeName} />
           {late ? (
-            <Alert style="light" status="warning" data-testid="facilities-rental-cancel-forfeited">
+            <Notice data-testid="facilities-rental-cancel-forfeited">
               <AlertTitle>{t('facilities.rentals.cancel.late.title')}</AlertTitle>
               <AlertDescription>
                 {deadline
                   ? t('facilities.rentals.cancel.late.text', { deadline })
                   : t('facilities.rentals.cancel.late.textNoDeadline')}
               </AlertDescription>
-            </Alert>
+            </Notice>
           ) : (
             <Notice data-testid="facilities-rental-cancel-free">
               <AlertTitle>{t('facilities.rentals.cancel.free.title')}</AlertTitle>

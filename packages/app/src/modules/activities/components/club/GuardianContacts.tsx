@@ -6,10 +6,9 @@
 // guardian switches the sharing on.
 import * as React from 'react'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, useVocabularyT } from '@vereino/ui'
+import { MemberSkeleton, Notice, useVocabularyT } from '@vereino/ui'
 import { fullName, useGuardianContacts, type GuardianContact, type GuardianContactsSource } from './club-client'
 
 function ContactItem({ contact }: { contact: GuardianContact }) {
@@ -85,11 +84,11 @@ export function GuardianContacts({ source }: { source: GuardianContactsSource })
     )
   } else if (query.data.status === 'forbidden') {
     body = (
-      <Alert style="light" status="warning" data-testid="club-contacts-forbidden">
+      <Notice data-testid="club-contacts-forbidden">
         <p className="max-w-prose">
           {t(ofGroup ? 'activities.club.contacts.forbiddenGroup' : 'activities.club.contacts.forbidden')}
         </p>
-      </Alert>
+      </Notice>
     )
   } else if (query.data.items.length === 0) {
     body = (

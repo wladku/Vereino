@@ -25,7 +25,7 @@ export type PictureUpload = {
 export const PICTURE_STATE_TONES: Record<ClubEventPictureState, 'neutral' | 'warning' | 'info' | 'success'> = {
   draft: 'neutral',
   unconfirmed: 'warning',
-  waiting_for_consent: 'warning',
+  waiting_for_consent: 'neutral',
   event_not_public: 'info',
   public: 'success',
 }

@@ -16,7 +16,6 @@ import { RecordConflictBanner } from '@open-mercato/ui/backend/conflicts'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useLocaleLocked, useT } from '@open-mercato/shared/lib/i18n/context'
 import {
@@ -36,6 +35,7 @@ import {
   clubVocabularyOf,
   personVocabularyOf,
   useVocabulary,
+  Notice,
 } from '@vereino/ui'
 import { BACKEND_HREF, useMemberProfile, type MemberProfile } from './member-client'
 
@@ -108,7 +108,7 @@ export function ClubFrame({
     body = unlinked()
   } else if (query.data.status === 'not_linked') {
     body = (
-      <Alert style="light" status="warning" data-testid="club-not-linked">
+      <Notice data-testid="club-not-linked">
         <div className="flex flex-col gap-3">
           <p className="max-w-prose">{t('people.club.notLinked.message')}</p>
           <div>
@@ -117,7 +117,7 @@ export function ClubFrame({
             </Button>
           </div>
         </div>
-      </Alert>
+      </Notice>
     )
   } else {
     body = children(query.data.profile)

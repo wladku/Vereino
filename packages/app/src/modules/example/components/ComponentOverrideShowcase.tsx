@@ -117,8 +117,8 @@ function OverrideShowcaseReplacementBody({ recordCount, overriddenBy }: Override
 function OverrideShowcaseInvalidProps() {
   const t = useT()
   return (
-    <div className="rounded-md border border-status-warning-border bg-status-warning-bg p-4">
-      <p className="text-sm text-status-warning-text" data-testid="example-override-showcase-invalid">
+    <div className="rounded-md border border-status-error-border bg-status-error-bg p-4">
+      <p className="text-sm text-status-error-text" data-testid="example-override-showcase-invalid">
         {t('example.componentOverrides.invalidProps', 'The replacement received props that do not match its contract.')}
       </p>
     </div>

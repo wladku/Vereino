@@ -15,7 +15,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
-import { MemberSkeleton, monthOf, useClubToday } from '@vereino/ui'
+import { MemberSkeleton, Notice, monthOf, useClubToday } from '@vereino/ui'
 import { monthRange } from '../../lib/coach-units'
 import { defaultSharePeriod, resolveSharePeriod, type SharePeriod } from '../../lib/declaration-share'
 import { OWN_FORBIDDEN_STATE } from '../client-helpers'
@@ -129,9 +129,9 @@ function DeclarationShare({ t }: { t: Translate }) {
     )
   } else if (query.data.status === 'forbidden') {
     body = (
-      <Alert style="light" status="warning" data-testid="club-declaration-share-forbidden">
+      <Notice data-testid="club-declaration-share-forbidden">
         <p className="max-w-prose">{t('activities.club.declarationShare.forbidden')}</p>
-      </Alert>
+      </Notice>
     )
   } else if (!report || report.items.length === 0) {
     body = (
@@ -237,7 +237,7 @@ function DeclarationShare({ t }: { t: Translate }) {
           {periodInvalid ? (
             <Alert
               style="light"
-              status="warning"
+              status="error"
               id={`${id}-period-problem`}
               data-testid="club-declaration-share-period-invalid"
             >

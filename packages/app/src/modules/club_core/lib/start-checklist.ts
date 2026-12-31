@@ -82,10 +82,10 @@ export function checklistResponse(folded: ClubStartChecklist): ClubStartChecklis
 }
 
 /** The badge of a line's state (spec *UI*): never the colour alone, the badge text is part of the link's name. */
-export const START_STATE_BADGE: Readonly<Record<ClubStartState, 'success' | 'neutral' | 'warning'>> = {
+export const START_STATE_BADGE: Readonly<Record<ClubStartState, 'success' | 'neutral'>> = {
   done: 'success',
   open: 'neutral',
-  unknown: 'warning',
+  unknown: 'neutral',
 }
 
 /** The i18n key of a line's extra link `index` (`…steps.structure.extra.0` for the places of the structure step). */

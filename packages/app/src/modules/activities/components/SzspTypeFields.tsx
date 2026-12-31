@@ -134,7 +134,7 @@ export function SzspTypeFields({
           {warnings.map((warning) => (
             <li
               key={warning}
-              className="text-status-warning-text flex items-start gap-1.5 text-sm"
+              className="text-status-info-text flex items-start gap-1.5 text-sm"
               data-testid={`${idPrefix}-szsp-warning`}
               data-warning={warning}
             >

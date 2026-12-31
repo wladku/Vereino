@@ -675,9 +675,9 @@ function SetupForm({
       </header>
 
       {cancelled ? (
-        <Alert style="light" status="warning" data-testid="open-event-cancelled">
+        <Notice data-testid="open-event-cancelled">
           <AlertDescription>{t('open_events.club.setup.cancelled')}</AlertDescription>
-        </Alert>
+        </Notice>
       ) : null}
       {!detail.clubEvent.isPublic && !cancelled ? (
         <Notice data-testid="open-event-not-public">{t('open_events.club.setup.notPublic')}</Notice>

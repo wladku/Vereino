@@ -33,7 +33,7 @@ import {
   type MemberSubject,
 } from './documents-client'
 
-type PageNotice = { tone: 'success' | 'warning' | 'error'; text: string }
+type PageNotice = { tone: 'success' | 'warning' | 'information' | 'error'; text: string }
 
 function subjectName(t: (key: string) => string, subject: { displayName: string | null } | undefined): string {
   return subject?.displayName ?? t('club_documents.member.unknownPerson')
@@ -106,7 +106,7 @@ function ConfirmForm({
         confirmed.length ? t('club_documents.member.detail.result.confirmed', { names: confirmed.join(', ') }) : null,
         skipped.length ? t('club_documents.member.detail.result.skipped', { names: skipped.join(', ') }) : null,
       ].filter((part): part is string => part !== null)
-      onConfirmed({ tone: skipped.length && !confirmed.length ? 'warning' : 'success', text: parts.join(' ') })
+      onConfirmed({ tone: skipped.length && !confirmed.length ? 'information' : 'success', text: parts.join(' ') })
       return
     }
     if (outcome.status === 409 && outcome.code === 'club_documents_version_changed') {
@@ -291,7 +291,12 @@ function DocumentView({
       </div>
       <div aria-live="polite" role="status" data-testid="club-document-live">
         {notice ? (
-          <Alert style="light" status={notice.tone} data-testid="club-document-notice" data-tone={notice.tone}>
+          <Alert
+            style={notice.tone === 'information' ? 'lighter' : 'light'}
+            status={notice.tone}
+            data-testid="club-document-notice"
+            data-tone={notice.tone}
+          >
             <p>{notice.text}</p>
           </Alert>
         ) : null}
@@ -372,9 +377,9 @@ function DocumentDetail({ id }: { id: string }) {
   }
   if (!query.data) {
     return (
-      <Alert style="light" status="warning" data-testid="club-document-missing">
+      <Notice data-testid="club-document-missing">
         <p className="max-w-prose">{t('club_documents.errors.club_documents_not_found')}</p>
-      </Alert>
+      </Notice>
     )
   }
   return <DocumentView document={query.data} notice={notice} onNotice={setNotice} />

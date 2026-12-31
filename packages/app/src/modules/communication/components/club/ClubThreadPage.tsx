@@ -162,7 +162,7 @@ function Thread({ id }: { id: string }) {
           <span data-testid="club-thread-scope">{scopeLabel(t, thread)}</span>
           {thread.isCase ? (
             <span data-testid="club-thread-case">
-              <StatusTag status="warning">{t('communication.cases.badge')}</StatusTag>
+              <StatusTag status="neutral">{t('communication.cases.badge')}</StatusTag>
             </span>
           ) : null}
         </div>

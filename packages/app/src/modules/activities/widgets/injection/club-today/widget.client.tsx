@@ -290,7 +290,7 @@ function CoachSessions({
               ) : null}
               {needsCoach(entry.occurrence) ? (
                 <span data-testid="club-today-needs-coach">
-                  <StatusTag status="warning">{t('activities.club.session.needsCoach')}</StatusTag>
+                  <StatusTag status="neutral">{t('activities.club.session.needsCoach')}</StatusTag>
                 </span>
               ) : null}
               {entry.occurrence.status !== 'cancelled' ? (

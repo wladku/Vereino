@@ -259,7 +259,7 @@ function WeekCard({
         </div>
         {counts.sessions > 0 ? (
           <StatusTag
-            status={counts.covered === counts.sessions ? 'success' : 'warning'}
+            status={counts.covered === counts.sessions ? 'success' : 'neutral'}
             data-testid="training-plan-coverage"
           >
             {t('training.plan.coverage', { covered: counts.covered, sessions: counts.sessions })}

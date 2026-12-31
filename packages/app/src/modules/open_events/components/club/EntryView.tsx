@@ -218,7 +218,7 @@ function Details({ entry }: { entry: EntryDetail }) {
             ) : null}
           </dl>
           {entry.fee.paidAfterClose ? (
-            <Alert style="light" status="warning" data-testid="open-entry-fee-paid-after-close">
+            <Alert style="lighter" status="information" data-testid="open-entry-fee-paid-after-close">
               <AlertDescription>{t('open_events.entries.fee.paidAfterClose')}</AlertDescription>
             </Alert>
           ) : null}

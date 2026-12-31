@@ -653,7 +653,7 @@ function FixtureImport({ t }: { t: Translate }) {
               </div>
             </div>
             {preview.providerFailed ? (
-              <Alert style="light" status="warning" data-testid="fixtures-provider-failed">
+              <Alert style="light" status="error" data-testid="fixtures-provider-failed">
                 {t('activities.fixtures.providerFailed')}
               </Alert>
             ) : null}

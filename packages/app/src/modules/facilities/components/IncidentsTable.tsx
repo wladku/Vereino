@@ -493,7 +493,7 @@ export function IncidentsTable() {
     </Button>
   )
   const onReported = (outcome: DialogOutcome) => {
-    flash(outcome.message, outcome.kind === 'conflict' ? 'error' : outcome.warning ? 'warning' : 'success')
+    flash(outcome.message, outcome.kind === 'conflict' ? 'error' : outcome.warning ? 'error' : 'success')
     void refresh()
   }
 

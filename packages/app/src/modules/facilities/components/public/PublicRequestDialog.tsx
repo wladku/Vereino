@@ -242,7 +242,7 @@ export function PublicRequestDialog({
         ) : null}
 
         {phase === 'taken' ? (
-          <Alert style="light" status="warning" data-testid="public-request-taken">
+          <Alert style="light" status="error" data-testid="public-request-taken">
             <AlertTitle>{t('facilities.public.request.taken.title')}</AlertTitle>
             <AlertDescription>{t('facilities.public.request.taken.text')}</AlertDescription>
           </Alert>

@@ -55,6 +55,7 @@ import {
   clubToday,
   MemberSkeleton,
   MemberSwitchField,
+  Notice,
   StatusTag,
   useClubTimeZone,
   useClubToday,
@@ -64,7 +65,7 @@ import {
 const BADGES: Record<CoachBadge, { status: 'error' | 'success' | 'warning' | 'neutral'; key: string }> = {
   overdue: { status: 'error', key: 'payments.charges.overdue' },
   paid: { status: 'success', key: 'payments.charges.status.paid' },
-  partially_paid: { status: 'warning', key: 'payments.charges.status.partially_paid' },
+  partially_paid: { status: 'neutral', key: 'payments.charges.status.partially_paid' },
   open: { status: 'neutral', key: 'payments.charges.status.open' },
 }
 
@@ -375,7 +376,7 @@ function ChargeRow({
       {order?.canHandOver ? (
         <div className="flex flex-col gap-2">
           {warning ? (
-            <Alert style="light" status="warning" data-testid="coach-hand-over-warning">
+            <Notice data-testid="coach-hand-over-warning">
               <div className="flex flex-col gap-2">
                 <p>{t('payments.coach.handOver.unpaidWarning', { amount: formatZloty(charge.remaining) })}</p>
                 <div className="flex flex-wrap gap-2">
@@ -401,7 +402,7 @@ function ChargeRow({
                   </Button>
                 </div>
               </div>
-            </Alert>
+            </Notice>
           ) : (
             <div>
               <Button

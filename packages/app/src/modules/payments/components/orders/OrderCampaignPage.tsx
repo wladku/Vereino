@@ -25,7 +25,6 @@ import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { apiCall, apiCallOrThrow, withScopedApiRequestHeaders } from '@open-mercato/ui/backend/utils/apiCall'
 import { buildOptimisticLockHeader } from '@open-mercato/ui/backend/utils/optimisticLock'
 import { useIsMobile } from '@open-mercato/ui/hooks/useIsMobile'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { StepIndicator, type StepIndicatorStep } from '@open-mercato/ui/primitives/step-indicator'
@@ -33,7 +32,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@open-mercato/ui/primitives/tabs'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
-import { TableLoadError, useClubVocabularyT } from '@vereino/ui'
+import { Notice, TableLoadError, useClubVocabularyT } from '@vereino/ui'
 import { CAMPAIGN_STATUSES, isCampaignEditable, type CampaignAction } from '../../lib/order-campaigns'
 import { AcceptCashButton } from '../AcceptCashButton'
 import { ChargeStatusBadge } from '../ChargeStatusBadge'
@@ -185,7 +184,7 @@ function PaymentCell({ row, t, locale }: { row: CampaignOrderRow; t: Translate; 
     row.chargeStatus === 'open' ? (
       <StatusTag status={row.overdue ? 'error' : 'info'}>{t('payments.orders.orders.toPay', { amount })}</StatusTag>
     ) : row.chargeStatus === 'partially_paid' ? (
-      <StatusTag status={row.overdue ? 'error' : 'warning'}>
+      <StatusTag status={row.overdue ? 'error' : 'neutral'}>
         {t('payments.orders.orders.partlyPaid', { amount })}
       </StatusTag>
     ) : (
@@ -519,12 +518,12 @@ function SummaryTab({ campaign, t }: { campaign: CampaignDetail; t: Translate })
   return (
     <div className="flex flex-col gap-4" data-testid="order-campaign-summary">
       {campaign.status === 'open' ? (
-        <Alert style="light" status="warning" data-testid="order-campaign-summary-collecting">
+        <Notice data-testid="order-campaign-summary-collecting">
           <div className="flex flex-col gap-1">
             <strong>{t('payments.orders.summary.collectingTitle')}</strong>
             <span>{t('payments.orders.summary.collectingText')}</span>
           </div>
-        </Alert>
+        </Notice>
       ) : null}
       <div className="flex justify-end">
         <Button asChild variant="outline">

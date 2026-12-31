@@ -58,3 +58,15 @@ test('className and data-testid reach the pill', () => {
   assert.match(html, /data-testid="tag"/)
   assert.match(html, /class="[^"]*\bml-2"/)
 })
+
+// The club switcher's to-do dot (#1141; new app style DD-VS05, #2162): the tone's icon colour, decorative, with the
+// label for screen readers.
+test('StatusDot draws a decorative dot in the tone colour with the label for screen readers', async () => {
+  const { StatusDot } = await import('../status/status-tag.tsx')
+  for (const tone of ['success', 'warning', 'error', 'info', 'neutral']) {
+    assert.equal(
+      renderToStaticMarkup(h(StatusDot, { status: tone, label: 'To do' })),
+      `<span class="size-2 shrink-0 rounded-full bg-status-${tone}-icon" aria-hidden="true"></span><span class="sr-only">To do</span>`,
+    )
+  }
+})

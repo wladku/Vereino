@@ -13,11 +13,10 @@ import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
-import { Alert } from '@open-mercato/ui/primitives/alert'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { calendarDateInZone } from '@vereino/core'
-import { MemberSkeleton, StatusTag } from '@vereino/ui'
+import { MemberSkeleton, Notice, StatusTag } from '@vereino/ui'
 import { metadata as recordsPageMetadata } from '../../backend/facilities/logs/page.meta'
 import { MAINTENANCE_LIST_GROUPS, maintenanceListGroup, type MaintenanceListGroup } from '../../lib/maintenance'
 import { instantLabel } from '../facilities-client'
@@ -160,13 +159,13 @@ function TaskSections({ profile }: { profile: PlacesProfile }) {
     )
   } else if (!query.data && calendarErrorStatus(query.error) === 403) {
     body = (
-      <Alert style="light" status="warning" data-testid="club-maintenance-denied">
+      <Notice data-testid="club-maintenance-denied">
         <p className="max-w-prose">
           {t('facilities.places.maintenance.forbidden', {
             path: MAINTAINERS_PANEL_PATH_KEYS.map((key) => t(key)).join(' › '),
           })}
         </p>
-      </Alert>
+      </Notice>
     )
   } else if (!query.data) {
     body = (

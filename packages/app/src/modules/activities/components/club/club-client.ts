@@ -712,10 +712,10 @@ export function declarationState(
   if (declaration?.declarationStatus === 'rejected_by_guardian') return { key: 'rejected', tone: 'neutral' }
   const declared = declaration?.declared ?? 'unknown'
   if (kind === 'absence_only') {
-    return declared === 'no' ? { key: 'absent', tone: 'warning' } : { key: 'expected', tone: 'neutral' }
+    return declared === 'no' ? { key: 'absent', tone: 'neutral' } : { key: 'expected', tone: 'neutral' }
   }
   if (declared === 'yes') return { key: 'attending', tone: 'success' }
-  if (declared === 'no') return { key: 'notAttending', tone: 'warning' }
+  if (declared === 'no') return { key: 'notAttending', tone: 'neutral' }
   return { key: 'noAnswer', tone: 'neutral' }
 }
 
@@ -817,7 +817,7 @@ export function toCalendarItem(
   // E06-S13 #95: a session without a coach, or led by a substitute.
   const coachMark = coachBadge(occurrence)
   if (coachMark === 'needs_coach') {
-    badges.push({ id: 'needs-coach', label: t('activities.club.session.needsCoach'), tone: 'warning' })
+    badges.push({ id: 'needs-coach', label: t('activities.club.session.needsCoach'), tone: 'neutral' })
   }
   // REQ-A13: a substitute reads "substitute: {name}" (M-02 `m.occCard.substitute`).
   if (coachMark === 'substitution' && occurrence.coachName) {

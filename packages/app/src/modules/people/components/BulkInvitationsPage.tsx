@@ -63,8 +63,8 @@ const TAB_STATUS: Record<Tab, StatusTagStatus> = {
   toInvite: 'info',
   noEmail: 'error',
   noBirthDate: 'error',
-  sharedEmail: 'warning',
-  invited: 'warning',
+  sharedEmail: 'neutral',
+  invited: 'neutral',
   joined: 'success',
 }
 
@@ -331,7 +331,7 @@ export function BulkInvitationsPage() {
 
       {send.phase === 'done' || send.phase === 'stopped' ? (
         <div ref={resultRef} tabIndex={-1} className="outline-none" data-testid="people-bulk-result">
-          <Alert style="light" status={send.phase === 'done' && send.failed.length === 0 ? 'success' : 'warning'}>
+          <Alert style="light" status={send.phase === 'done' && send.failed.length === 0 ? 'success' : 'error'}>
             <AlertDescription>
               <span className="flex flex-col gap-2">
                 <span data-testid="people-bulk-result-summary">

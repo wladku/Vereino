@@ -21,15 +21,15 @@ const OWN_FORBIDDEN: RequestInit = { headers: OWN_FORBIDDEN_HEADERS }
 export const STATUS_TONES: Record<PilotStatus, 'success' | 'warning' | 'error' | 'info' | 'neutral'> = {
   awaiting_activation: 'neutral',
   pilot: 'info',
-  deciding: 'warning',
+  deciding: 'neutral',
   paid: 'success',
   ended: 'neutral',
   no_decision: 'error',
 }
 
 /** Phase 4 (#1027): the tone of a lapse stage (status variants only, never `brand`). */
-export const LAPSE_TONES: Record<LapseStage, 'warning' | 'error'> = {
-  grace: 'warning',
+export const LAPSE_TONES: Record<LapseStage, 'neutral' | 'error'> = {
+  grace: 'neutral',
   read_only: 'error',
   due_for_deletion: 'error',
 }

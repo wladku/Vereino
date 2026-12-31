@@ -112,11 +112,11 @@ export function VisitPanel({ definition, values, errors, disabled, capabilities,
     {children}
     {errors.participants ? <p role="alert" className="text-sm text-status-error-text">{errors.participants}</p> : null}
     {errors.resources || errors.linkedEntities ? <p role="alert" className="text-sm text-status-error-text">{errors.resources ?? errors.linkedEntities}</p> : null}
-    {warnings.length ? <Alert status="warning" data-testid="example-visit-optional-modules-warning">
+    {warnings.length ? <Alert status="information" data-testid="example-visit-optional-modules-warning">
       <AlertTitle>{t('example.calendar.visitAvailability.optionalModulesTitle')}</AlertTitle>
       <AlertDescription>{warnings.map((warning) => <p key={warning}>{t(warning)}</p>)}</AlertDescription>
     </Alert> : null}
-    <Alert status={preview.state === 'available' ? (warnings.length && !preview.subjects.length ? 'information' : 'success') : preview.state === 'unavailable' ? 'warning' : 'information'}>
+    <Alert status={preview.state === 'available' ? (warnings.length && !preview.subjects.length ? 'information' : 'success') : preview.state === 'unavailable' ? 'error' : 'information'}>
       <AlertTitle>{advisory
         ? t('example.calendar.availability.title', 'Availability')
         : t('example.calendar.visitAvailability.title', 'Visit availability')}</AlertTitle>

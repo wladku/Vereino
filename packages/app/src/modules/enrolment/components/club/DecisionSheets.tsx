@@ -139,9 +139,9 @@ export function WaitingSheet({ application, open, side, onOpenChange, onOutcome 
                               limit: group.placesLimit,
                             })}
                       </span>
-                      {group.full ? <StatusTag status="warning">{t('enrolment.club.waiting.full')}</StatusTag> : null}
+                      {group.full ? <StatusTag status="neutral">{t('enrolment.club.waiting.full')}</StatusTag> : null}
                       {group.ageFit === 'outside' ? (
-                        <StatusTag status="warning">{t('enrolment.flags.outside_age')}</StatusTag>
+                        <StatusTag status="neutral">{t('enrolment.flags.outside_age')}</StatusTag>
                       ) : null}
                       {group.ageFit === 'fits' ? (
                         <StatusTag status="success">{t('enrolment.club.waiting.fits')}</StatusTag>
