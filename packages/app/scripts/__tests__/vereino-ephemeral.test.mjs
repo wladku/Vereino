@@ -19,6 +19,9 @@ import {
   POSTGRES_INIT_SQL,
   SEEDED_ADMIN,
   buildAppEnv,
+  FIXED_ID_VARIABLES,
+  fixedIdFrom,
+  fixedIdsFromEnv,
   generateVapidPair,
   parseArgs,
   runEphemeral,
@@ -466,6 +469,7 @@ function fakeDeps(overrides = {}) {
       { env: { VEREINO_KEY_STORE: 'vault', VAULT_ADDR: 'http://vault' }, stop: async () => calls.push(['vault-stop']) }
     ),
     useVault: false,
+    env: { KEEP: '1' },
     image: 'pg:test',
     stateDir: fs.mkdtempSync(`${process.env.TEMP ?? '/tmp'}/vereino-ephemeral-test-`),
     ...overrides,
@@ -633,6 +637,7 @@ test('runEphemeral uses the default image, state directory and console', async (
   delete deps.image
   delete deps.stateDir
   delete deps.useVault
+  delete deps.env
   const original = console.log
   const lines = []
   console.log = (line) => lines.push(line)
@@ -724,4 +729,123 @@ test('generateVapidPair makes a P-256 pair in the browsers’ encoding (#1123)',
   assert.equal(point.length, 65)
   assert.equal(point[0], 4)
   assert.equal(Buffer.from(pair.privateKey, 'base64url').length, 32)
+})
+
+const OPERATOR_TENANT = '0f6a3c2e-8b1d-4e5f-9a7b-1c2d3e4f5a6b'
+const OPERATOR_ORG = '1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d'
+const ISOLATION_TENANT = '2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e'
+
+test('fixedIdFrom reads a UUID in lower case, null when unset or empty, and refuses anything else (#2129)', () => {
+  assert.equal(fixedIdFrom({ X: ` ${OPERATOR_TENANT.toUpperCase()} ` }, 'X'), OPERATOR_TENANT)
+  assert.equal(fixedIdFrom({}, 'X'), null)
+  assert.equal(fixedIdFrom({ X: '  ' }, 'X'), null)
+  assert.throws(
+    () => fixedIdFrom({ X: 'club-a' }, 'X'),
+    /^Error: X must be a UUID \(got "club-a"\); leave it unset for a random id$/,
+  )
+  assert.throws(() => fixedIdFrom({ X: `${OPERATOR_TENANT}0` }, 'X'), /X must be a UUID/)
+})
+
+test('fixedIdsFromEnv takes the ids that are set and draws random operator ids otherwise (#2129)', () => {
+  let drawn = 0
+  const random = () => `random-${String((drawn += 1))}`
+  assert.deepEqual(fixedIdsFromEnv({}, { random }), {
+    operator: { tenantId: 'random-1', organizationId: 'random-2' },
+    isolationTenantId: null,
+  })
+  assert.deepEqual(
+    fixedIdsFromEnv(
+      {
+        VEREINO_OPERATOR_TENANT_ID: OPERATOR_TENANT,
+        VEREINO_OPERATOR_ORGANIZATION_ID: OPERATOR_ORG,
+        VEREINO_IT_ISOLATION_TENANT_ID: ISOLATION_TENANT,
+      },
+      { random },
+    ),
+    { operator: { tenantId: OPERATOR_TENANT, organizationId: OPERATOR_ORG }, isolationTenantId: ISOLATION_TENANT },
+  )
+  assert.equal(drawn, 2)
+  const defaults = fixedIdsFromEnv({ VEREINO_OPERATOR_ORGANIZATION_ID: OPERATOR_ORG })
+  assert.match(defaults.operator.tenantId, /^[0-9a-f-]{36}$/)
+  assert.equal(defaults.operator.organizationId, OPERATOR_ORG)
+  assert.deepEqual(Object.values(FIXED_ID_VARIABLES), [
+    'VEREINO_OPERATOR_TENANT_ID',
+    'VEREINO_OPERATOR_ORGANIZATION_ID',
+    'VEREINO_IT_ISOLATION_TENANT_ID',
+  ])
+  assert.equal(typeof fixedIdsFromEnv().operator.tenantId, 'string')
+})
+
+test('fixedIdsFromEnv refuses an invalid id and an isolation tenant equal to the operator tenant (#2129)', () => {
+  assert.throws(
+    () => fixedIdsFromEnv({ VEREINO_OPERATOR_TENANT_ID: 'nope' }),
+    /VEREINO_OPERATOR_TENANT_ID must be a UUID/,
+  )
+  assert.throws(
+    () => fixedIdsFromEnv({ VEREINO_OPERATOR_ORGANIZATION_ID: '123' }),
+    /VEREINO_OPERATOR_ORGANIZATION_ID must be a UUID/,
+  )
+  assert.throws(
+    () => fixedIdsFromEnv({ VEREINO_IT_ISOLATION_TENANT_ID: 'club-a' }),
+    /VEREINO_IT_ISOLATION_TENANT_ID must be a UUID/,
+  )
+  assert.throws(
+    () =>
+      fixedIdsFromEnv({
+        VEREINO_OPERATOR_TENANT_ID: OPERATOR_TENANT,
+        VEREINO_IT_ISOLATION_TENANT_ID: OPERATOR_TENANT.toUpperCase(),
+      }),
+    /VEREINO_IT_ISOLATION_TENANT_ID must differ from VEREINO_OPERATOR_TENANT_ID/,
+  )
+})
+
+test('buildAppEnv passes the isolation tenant on only when one is given (#2129)', () => {
+  const base = { databaseUrl: 'postgres://db', port: 1, stateDir: '/tmp', baseEnv: {} }
+  assert.equal('VEREINO_IT_ISOLATION_TENANT_ID' in buildAppEnv(base), false)
+  assert.equal(
+    buildAppEnv({ ...base, isolationTenantId: ISOLATION_TENANT }).VEREINO_IT_ISOLATION_TENANT_ID,
+    ISOLATION_TENANT,
+  )
+})
+
+test('runEphemeral hands the fixed ids to every step, and random operator ids without them (#2129)', async () => {
+  const seen = []
+  const capture = (deps) => {
+    deps.runYarnImpl = (args, { env }) => (seen.push(env), 0)
+    return deps
+  }
+  const fixed = capture(
+    fakeDeps({
+      env: {
+        KEEP: '1',
+        VEREINO_OPERATOR_TENANT_ID: OPERATOR_TENANT.toUpperCase(),
+        VEREINO_OPERATOR_ORGANIZATION_ID: OPERATOR_ORG,
+        VEREINO_IT_ISOLATION_TENANT_ID: ISOLATION_TENANT,
+      },
+    }),
+  )
+  assert.equal(await runEphemeral({ argv: ['test', '--no-build'], deps: fixed, log: () => undefined }), 0)
+  for (const env of seen) {
+    assert.equal(env.KEEP, '1')
+    assert.equal(env.VEREINO_OPERATOR_TENANT_ID, OPERATOR_TENANT)
+    assert.equal(env.VEREINO_OPERATOR_ORGANIZATION_ID, OPERATOR_ORG)
+    assert.equal(env.VEREINO_IT_ISOLATION_TENANT_ID, ISOLATION_TENANT)
+  }
+  seen.length = 0
+  assert.equal(
+    await runEphemeral({ argv: ['start', '--no-build'], deps: capture(fakeDeps()), log: () => undefined }),
+    0,
+  )
+  assert.match(seen[0].VEREINO_OPERATOR_TENANT_ID, /^[0-9a-f-]{36}$/)
+  assert.match(seen[0].VEREINO_OPERATOR_ORGANIZATION_ID, /^[0-9a-f-]{36}$/)
+  assert.equal('VEREINO_IT_ISOLATION_TENANT_ID' in seen[0], false)
+})
+
+test('runEphemeral stops on an invalid id before PostgreSQL starts (#2129)', async () => {
+  const deps = fakeDeps({ env: { VEREINO_IT_ISOLATION_TENANT_ID: 'club-a' } })
+  await assert.rejects(
+    runEphemeral({ argv: ['test'], deps, log: () => undefined }),
+    /VEREINO_IT_ISOLATION_TENANT_ID must be a UUID \(got "club-a"\)/,
+  )
+  assert.deepEqual(deps.calls, [])
 })

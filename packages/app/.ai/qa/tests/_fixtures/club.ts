@@ -190,8 +190,12 @@ export function bootstrapAdmin(scope: { tenantId: string; organizationId: string
  * A tenant with one organization whose user is the club administrator. Its platform role (outside `vereino_*`) gets
  * the audit features the undo tests need; every role sync must keep it.
  */
-export async function createClub(request: APIRequestContext, label: string): Promise<Club> {
-  const tenant = await createIsolatedTenant(request, label)
+export async function createClub(
+  request: APIRequestContext,
+  label: string,
+  options: { tenantId?: string } = {},
+): Promise<Club> {
+  const tenant = await createIsolatedTenant(request, label, options)
   const superToken = await getAuthToken(request, 'superadmin')
   const extraUserIds: string[] = []
   const extraOrganizationIds: string[] = []
