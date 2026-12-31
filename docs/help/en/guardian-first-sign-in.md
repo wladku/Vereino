@@ -15,8 +15,9 @@ You get an invitation in one of two ways:
 Enter the password twice and save it. The sign-in page opens: sign in with your e-mail and the new password. You see
 **Today**.
 
-"This invitation is no longer valid"? The link has been used, has expired or was replaced by a newer one. Ask the
-coach or the club office for a new link.
+"This invitation is no longer valid"? The link has been used, has expired or was replaced by a newer one. If you
+have already set your password, choose **Sign in** under **Already set your password?** (or **Forgot password?** if
+you do not remember it). Otherwise ask the coach or the club office for a new link.
 
 ## 2. Next time: sign in
 
@@ -41,6 +42,18 @@ If the club asks for a declaration before a session, answer **Attending** or **N
 The coach sees the absence on the attendance list. Do not write medical details in the note. Plans changed? Open the
 notice on the child's page and choose **Withdraw the notice**.
 
+## 5. Consents and club documents
+
+- **Your consents:** on **Profile**, under **Consents**, the switches **Share my contact details with my children's
+  coaches** and **Show my children's presence to other guardians**. Change a switch and choose **Save profile**. You
+  can withdraw a consent at any time: switch it off and save.
+- **Your child's consents** (for example images or trips): on **Profile**, **Wards and consents** shows how many are
+  given. Open your child and, under **Consents**, give or withdraw each one, then choose **Save consents**.
+- **Club documents** (rules, declarations): when the club asks you to confirm one, **Today** shows **Documents** with
+  the number to confirm. Open it, read the text, tick the children under **I confirm for:** and choose
+  **I confirm I have read the text**. **Club documents** keeps what you confirmed, and **Download confirmation**
+  gives you a copy.
+
 ## Fixing a mistake
 
 - A wrong answer to a declaration: choose the other answer on the session. Once the session has started, the
@@ -50,7 +63,7 @@ notice on the child's page and choose **Withdraw the notice**.
   stay on the duty until someone takes over.
 - Wrong details of your child, or a child missing: ask the coach or the club office.
 
-## 5. Other places in the menu
+## 6. Other places in the menu
 
 - **Messages**: the club's announcements; **Write to the coach** sends a message to the staff you choose.
 - **Payments**: the club's fees and how to pay them, if the club collects fees through Vereino.

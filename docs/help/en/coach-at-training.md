@@ -17,6 +17,11 @@ check off at the pitch, and your training outlines.
 **Today** shows **My sessions today and tomorrow**. Open a session to see its place, time, the declarations
 (who will come, who will not, who has not answered) and the **Absence reported** marks.
 
+When the session asks for an answer, the session's **Attendance list** shows the declarations until the list opens.
+**Remind who has not answered** sends the families without an answer their personal link by e-mail; those who
+answered get nothing. Confirm with **Send reminder**. It can be sent once per session, before the session starts; the
+list then says when the reminder was sent.
+
 The open absence notices of a group are on the group's page (**Groups**) under **Absences**, injuries first. You do
 not need to ask the parents again.
 
@@ -42,8 +47,9 @@ notified; when a coach cancels, the section's coordinators are notified too.
 ## A match: the call-up
 
 On a match, a friendly or a tournament, **Call-up** on the session picks the squad. **Select all who said yes**,
-correct the list and choose **Send call-up**. Until the session starts you can change it and choose
-**Update call-up**.
+correct the list and choose **Send call-up**. For the same squad as last time, **Copy the last call-up** copies it
+(children no longer in the group are left out); nothing is sent until you choose **Send call-up**. Until the session
+starts you can change it and choose **Update call-up**.
 
 ## Training outlines
 
@@ -71,6 +77,19 @@ writes it (**Who writes the season plan** in the club settings) and can always w
 **More** › **Training outlines** › **For an inspection** lists every session of a group in a month with its outline
 or **No outline**. Choose the **Group** and the **Month**, then **Print / PDF** for a paper copy.
 
+## Cash from the families
+
+**More** › **My groups' payments** shows who in your groups still has fees or kit to pay. If the club lets coaches
+take cash, **Accept cash** next to a child records the payment with a numbered receipt: choose the charges and confirm
+the amount. The money is then listed under **Cash with you** until you hand it over to the treasurer:
+
+1. Choose **Hand over cash**, select the **Payments to hand over** and choose **Send handover**.
+2. The treasurer counts the cash and confirms it. Until then the handover is under **Handovers waiting for
+   confirmation** and you can **Withdraw** it. A rejected handover shows the treasurer's reason: correct it and send
+   it again.
+3. A handover still waiting after 3 days is reminded to the treasurer and the club administrator; you do not need to
+   chase it.
+
 ## Fixing a mistake
 
 - A wrong attendance mark: change it and choose **Save** until you close the session. A session closed too early
@@ -78,7 +97,8 @@ or **No outline**. Choose the **Group** and the **Month**, then **Print / PDF** 
 - A session cancelled by mistake: ask the club administrator to choose **Restore session** before its end time.
 - A wrong call-up: change it and choose **Update call-up** before the session starts.
 - An outline you no longer need: open it and choose **Delete**. The club administrator can undo it.
-- Cash recorded for the wrong child or amount: ask the treasurer to reverse the payment (**Reverse** on the charge).
+- Cash recorded for the wrong child or amount: ask the treasurer to reverse that receipt (**Reverse** on the charge),
+  then accept the cash again.
 
 ## Families who have not joined yet
 

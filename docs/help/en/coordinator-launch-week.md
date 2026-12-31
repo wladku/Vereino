@@ -51,6 +51,15 @@ that group only.
 **Messages** › **New announcement** writes to your own sections, groups or sessions; the recipients get it in the app
 and by e-mail. On a group's page, **Absences (n open)** lists the open absence notices, injuries first.
 
+## Sign-up applications
+
+If the club takes sign-ups online, new applications to your sections show on **Today** under **Applications**, and
+you get a "New application" notice. **All** opens **Applications** (`/club/applications`) with the tabs **New**,
+**Trial session**, **Waiting list** and **Closed**; an application appears once the applicant has confirmed the
+e-mail address. Open one and decide: **Accept** (the child or the adult joins the group from the start day and the
+family is told by e-mail), **Trial session**, **Waiting list**, or **Reject** with a reason the applicant sees.
+Check **Possible duplicates** before you accept.
+
 ## Day 6: training outlines and the season plan
 
 A coach submits an outline with **Submit for review**. **More** › **Training outlines** › **Outlines to review** lists

@@ -61,7 +61,9 @@ On **Families — import the spreadsheet** (`/backend/people/imports`):
    the first sign-in, and the import can no longer be undone.
 
 Uploading the same sheet again with the identifier column matches the people instead of creating them twice. You can
-also add a child by hand on **People**.
+also add a child by hand on **People**. When the club may already have that person (same name and date of birth,
+same e-mail or same phone), the form shows "This person may already be in the club" with the matching records: open
+them and check before you save. It is only a warning: if it is someone else, save.
 
 ## 8. Invite the families
 

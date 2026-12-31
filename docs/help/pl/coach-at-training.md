@@ -17,6 +17,11 @@ odhaczasz na boisku, i Twoje konspekty treningów.
 **Dziś** pokazuje **Moje terminy dziś i jutro**. Otwórz termin, żeby zobaczyć miejsce, godzinę, deklaracje (kto
 przyjdzie, kto nie, kto nie odpowiedział) i oznaczenia **Zgłoszona nieobecność**.
 
+Gdy termin wymaga odpowiedzi, **Lista obecności** terminu pokazuje deklaracje, dopóki lista się nie otworzy.
+**Przypomnij tym, którzy nie odpowiedzieli** wysyła rodzinom bez odpowiedzi e-mailem ich osobisty link; ci, którzy
+odpowiedzieli, nie dostają nic. Potwierdź przyciskiem **Wyślij przypomnienie**. Przypomnienie można wysłać raz na
+termin, przed jego rozpoczęciem; lista pokazuje potem, kiedy je wysłano.
+
 Otwarte zgłoszenia nieobecności grupy są na stronie grupy (**Grupy**) w części **Nieobecności**, najpierw urazy. Nie
 musisz ponownie pytać rodziców.
 
@@ -41,8 +46,9 @@ odwołuje trener, powiadomieni są też koordynatorzy sekcji.
 ## Mecz: powołanie
 
 W meczu, sparingu albo turnieju część **Powołanie** w terminie wybiera skład. **Zaznacz wszystkich, którzy
-potwierdzili**, popraw listę i wybierz **Wyślij powołanie**. Do rozpoczęcia terminu możesz je zmienić i wybrać
-**Zaktualizuj powołanie**.
+potwierdzili**, popraw listę i wybierz **Wyślij powołanie**. Ten sam skład co ostatnio skopiujesz przyciskiem
+**Skopiuj ostatnie powołanie** (dzieci, których nie ma już w grupie, są pominięte); nic nie zostanie wysłane, dopóki
+nie wybierzesz **Wyślij powołanie**. Do rozpoczęcia terminu możesz je zmienić i wybrać **Zaktualizuj powołanie**.
 
 ## Konspekty treningów
 
@@ -70,6 +76,20 @@ sezonu** w ustawieniach klubu); on sam zawsze może go pisać.
 **Więcej** › **Konspekty treningów** › **Na kontrolę** pokazuje każdy termin grupy w miesiącu z jego konspektem albo
 z informacją **Brak konspektu**. Wybierz **Grupę** i **Miesiąc**, potem **Drukuj / PDF**, żeby mieć wersję papierową.
 
+## Gotówka od rodzin
+
+**Więcej** › **Płatności moich grup** pokazuje, kto w Twoich grupach ma jeszcze do zapłaty składki albo stroje. Jeśli
+klub pozwala trenerom przyjmować gotówkę, **Przyjmij gotówkę** przy dziecku zapisuje wpłatę z numerowanym dowodem
+wpłaty: wybierz należności i potwierdź kwotę. Pieniądze są potem w części **Gotówka u Ciebie**, dopóki nie przekażesz
+ich skarbnikowi:
+
+1. Wybierz **Przekaż gotówkę**, zaznacz **Wpłaty do przekazania** i wybierz **Wyślij przekazanie**.
+2. Skarbnik przelicza gotówkę i potwierdza przekazanie. Do tego czasu jest ono w części **Przekazania czekające na
+   potwierdzenie** i możesz je wycofać (**Wycofaj**). Odrzucone przekazanie pokazuje powód podany przez skarbnika:
+   popraw je i wyślij ponownie.
+3. O przekazaniu, które czeka dłużej niż 3 dni, skarbnik i administrator klubu dostaną przypomnienie; nie musisz go
+   pilnować.
+
 ## Poprawianie pomyłek
 
 - Błędne zaznaczenie obecności: zmień je i wybierz **Zapisz**, dopóki nie zamkniesz terminu. Termin zamknięty za
@@ -78,7 +98,8 @@ z informacją **Brak konspektu**. Wybierz **Grupę** i **Miesiąc**, potem **Dru
   **Przywróć termin**.
 - Błędne powołanie: zmień je i wybierz **Zaktualizuj powołanie** przed rozpoczęciem terminu.
 - Niepotrzebny konspekt: otwórz go i wybierz **Usuń**. Administrator klubu może to cofnąć.
-- Gotówka zapisana na złe dziecko lub w złej kwocie: poproś skarbnika o storno wpłaty (**Storno** w należności).
+- Gotówka zapisana na złe dziecko lub w złej kwocie: poproś skarbnika o storno tego dowodu wpłaty (**Storno**
+  w należności), potem przyjmij gotówkę ponownie.
 
 ## Rodziny, które jeszcze nie dołączyły
 
