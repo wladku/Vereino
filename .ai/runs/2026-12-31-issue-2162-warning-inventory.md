@@ -28,4 +28,12 @@
 
 ## Validation
 
-See the PR body for the final results of `yarn verify` and the local integration runs.
+- `yarn verify`: all 28 steps passed (`ds:check` 3479 files; `test`, `test:scripts`, `build` green).
+- `node --test scripts/__tests__/ds-check.test.mjs`: 11 pass. `yarn workspace @vereino/ui test`: 390 pass, 100 %.
+- Integration, local, `--no-build` on the verified build, one id per run, all passed: TEST-R12, ISSUE-1910, E20-S03, TEST-VS03, E20-S13, ISSUE-481, E20-S07, E20-S12, E06-S19, TEST-GA08 (club switcher dot), TEST-CS01 (cover request), TEST-C06 (order campaign).
+
+## Open problems / next steps
+
+- The owner reviews the inventory table in the PR (spec risk row: a move could take yellow from a real "waits for you" signal).
+- Later candidates noted in the inventory: `STAFF_STEP_VARIANT.pending` in `@vereino/core` (neutral), the medical chip on a guardian's own profile (per-screen tone).
+- Staging: `VEREINO_STYLE_REFRESH=all` (owner); production stays `off`. #2162 closes with this PR; the exit gate is the owner's staging sign-off.
