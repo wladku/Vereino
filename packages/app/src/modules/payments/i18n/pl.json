@@ -495,6 +495,7 @@
   "payments.club.transfer.reference": "Tytuł przelewu",
   "payments.club.transfer.noAccount": "Klub nie podał jeszcze numeru rachunku — zapytaj klub o dane do przelewu.",
   "payments.club.transfer.hint": "Zawsze wpisuj w tytule przelewu swój kod płatnika {code}, aby klub mógł przypisać wpłatę do Twojej rodziny.",
+  "payments.club.transfer.standingOrder": "Płacisz zleceniem stałym? Wpisz w jego tytule ten sam kod i sprawdzaj kwotę za każdym razem, gdy klub zmienia opłatę.",
   "payments.club.transfer.cash": "Gotówkę przyjmuje trener lub skarbnik.",
   "payments.club.transfer.cash__instruction": "Gotówkę przyjmuje instruktor lub skarbnik.",
   "payments.club.transfer.cash__classes": "Gotówkę przyjmuje prowadzący lub skarbnik.",

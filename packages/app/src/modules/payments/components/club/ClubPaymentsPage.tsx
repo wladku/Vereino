@@ -378,6 +378,9 @@ export function TransferDetails({
         </>
       )}
       <p className="text-muted-foreground text-sm">{t('payments.club.transfer.hint', { code: transfer.payerCode })}</p>
+      <p className="text-muted-foreground text-sm" data-testid="club-payments-standing-order">
+        {t('payments.club.transfer.standingOrder')}
+      </p>
       {cashHint ? (
         <p className="text-muted-foreground text-sm" data-testid="club-payments-cash">
           {t('payments.club.transfer.cash')}

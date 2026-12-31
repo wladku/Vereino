@@ -28,6 +28,10 @@ administrator.
 
 - **Generate period** creates the month's charges by hand. Existing charges are skipped, so it is safe to run again.
   **Generations** lists every run; **Undo** cancels the run's charges that are still open.
+- **First month: tell the families their payer code.** Each family has one permanent payer code; they find it on
+  **Payments** (`/club/payments`) under **Pay by bank transfer**. Ask them to put it in every transfer title and,
+  if they pay by standing order, to add it to the order and check the amount whenever a fee changes. Transfers
+  without the code land on **Unmatched** on **Bank statements** and wait for you.
 - **Add charge** adds a single charge, for example a tournament fee.
 - Open a charge to **Record payment** received as **Cash** or **Transfer**, or to **Cancel charge** with a reason.
   An online payment can be returned with **Refund**.

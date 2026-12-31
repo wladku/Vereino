@@ -196,6 +196,10 @@ test('E07-S04 Today tile, M-08 payer code and transfer instructions, B-01 overdu
     const transfer = page.getByTestId('club-payments-transfer')
     await expect(transfer.getByTestId('club-payments-transfer-account')).toHaveText(ACCOUNT_PRINTED)
     await expect(transfer.getByTestId('club-payments-transfer-code')).toHaveText(code)
+    // A standing order keeps the same code and its amount needs checking when a fee changes (#2138).
+    await expect(transfer.getByTestId('club-payments-standing-order')).toHaveText(
+      uiText('payments.club.transfer.standingOrder', { exact: true }),
+    )
     await expect(page.getByTestId('club-charge')).toHaveCount(1)
     // The period reads as the month name, never the stored "YYYY-MM" (#1466).
     const olaRow = page.locator(`[data-charge-id="${olaNow.id}"]`)
