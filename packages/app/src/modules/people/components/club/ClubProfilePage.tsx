@@ -27,7 +27,8 @@
 // Phone review #1903 (#1946): each ward's consents are collapsed to one summary line (`WardConsentsDisclosure`); a ward
 // with a consent that needs the guardian's answer starts open, and a link to the section opens it.
 // Help (#2051, gap analysis round 3 P29): above the password, the guide of `docs/help/` for the reader's role and
-// language (`clubHelpGuideHref`) and the index of all guides, both opening in a new tab.
+// language (`clubHelpGuideHref`) and the index of all guides, both opening in a new tab; a participant gets the guide
+// for training yourself (#2134, gap analysis round 5 P59).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -611,8 +612,13 @@ function PasswordChangedNotice() {
 function HelpSection({ profile }: { profile: MemberProfile }) {
   const t = useClubVocabularyT(useT(), apiCall)
   const locale = useLocale()
-  // A guardian is a person with wards, whether or not the switcher lists the guardian context.
-  const roles = profile.wards.length > 0 ? [...profile.contexts, 'guardian'] : profile.contexts
+  // A guardian is a person with wards, whether or not the switcher lists the guardian context; a participant is a
+  // member with an active participant membership today, who gets the guide for training yourself (#2134).
+  const roles = [
+    ...profile.contexts,
+    ...(profile.wards.length > 0 ? ['guardian'] : []),
+    ...(profile.isParticipant === true ? ['participant'] : []),
+  ]
   const guideHref = clubHelpGuideHref(roles, locale)
   const linkClass = 'text-primary inline-flex min-h-11 items-center text-sm underline'
   const newTab = <span className="sr-only"> {t('people.club.profile.help.newTab')}</span>

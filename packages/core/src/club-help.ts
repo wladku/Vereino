@@ -11,7 +11,8 @@ export type ClubHelpLanguage = 'en' | 'pl'
 
 /**
  * The guides, one per role, in the order a person who holds several roles gets them: the administrator first (who
- * also does the coordinator's and the treasurer's work), the guardian last. The file names are the same in every
+ * also does the coordinator's and the treasurer's work), then the guardian, and last `participant`, a member who trains
+ * themselves (#2134; the caller adds it for an active participant membership, as it adds `guardian` for wards). The file names are the same in every
  * language; renaming one changes this list and `docs/help/README.md` together.
  */
 export const CLUB_HELP_GUIDES = [
@@ -20,6 +21,7 @@ export const CLUB_HELP_GUIDES = [
   { role: 'treasurer', file: 'treasurer-first-month.md' },
   { role: 'coach', file: 'coach-at-training.md' },
   { role: 'guardian', file: 'guardian-first-sign-in.md' },
+  { role: 'participant', file: 'training-yourself.md' },
 ] as const
 
 /** `pl` for any Polish locale (`pl`, `pl-PL`, `pl_PL`), English for every other one. */
@@ -34,7 +36,8 @@ export function clubHelpIndexHref(locale: unknown): string {
 
 /**
  * The guide for the reader's role in the reader's language: the first guide of `CLUB_HELP_GUIDES` whose role the
- * reader holds, or null for a reader with none of them (a member or a facility attendant only), who gets the index.
+ * reader holds, or null for a reader with none of them (a member without a participant membership or a facility
+ * attendant only), who gets the index.
  */
 export function clubHelpGuideHref(roles: readonly unknown[], locale: unknown): string | null {
   const held = new Set(roles)
