@@ -10,6 +10,7 @@ import {
   CircleX,
   Clock,
   Info,
+  Timer,
   Users,
   X,
   type LucideIcon,
@@ -35,6 +36,8 @@ export type StatusTagStatus =
   | 'closed'
   /** `Users` on info: "Called up", people counts. */
   | 'people'
+  /** `Timer` on neutral: "Late" (new app style DD-VS05: never yellow, #2162). */
+  | 'late'
 
 type StatusTagKind = { tone: StatusTagTone; Icon: LucideIcon }
 
@@ -47,6 +50,7 @@ export const STATUS_TAG_KINDS: Readonly<Record<StatusTagStatus, StatusTagKind>> 
   neutral: { tone: 'neutral', Icon: CircleDashed },
   declined: { tone: 'neutral', Icon: X },
   closed: { tone: 'neutral', Icon: CalendarX },
+  late: { tone: 'neutral', Icon: Timer },
   info: { tone: 'info', Icon: Info },
   people: { tone: 'info', Icon: Users },
 }
@@ -71,6 +75,9 @@ export type StatusTagProps = {
   'data-testid'?: string
 }
 
+// In the new look (`refresh:`, new app style DD-VS12) the tag keeps its `--status-*` colours and changes only its shape:
+// 6 px radius (`--om-radius-badge` in the scope) and 14 px text; the warning tone takes the `--awaiting-*` yellow there
+// (DD-VS05), through the scoped `--status-warning-*` values.
 // Renders what the platform `StatusBadge` renders (same `Badge` variant and appearance classes), plus the icon and the
 // `data-*` attributes `StatusBadge` drops.
 export function StatusTag({ status, children, appearance, className, 'data-testid': testId }: StatusTagProps) {
@@ -84,6 +91,7 @@ export function StatusTag({ status, children, appearance, className, 'data-testi
       data-testid={testId}
       leadingIcon={<Icon aria-hidden="true" focusable="false" className={ICON_TONE_CLASS[tone]} />}
       className={[
+        'refresh:text-sm',
         appearance === 'stroke' ? 'border-border bg-background text-muted-foreground shadow-none' : null,
         className,
       ]

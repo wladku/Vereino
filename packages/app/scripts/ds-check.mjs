@@ -35,6 +35,15 @@ export const DS_RULES = Object.freeze([
     stringPolicy: true,
   },
   {
+    // New app style (DD-VS05, #2162): yellow means only "waits for your decision or action", so its tokens stay in the
+    // components that carry that meaning.
+    id: 'awaiting-token-outside-decision',
+    description: 'The --awaiting-* and --status-warning-* tokens belong only to DecisionCard, StatusTag and the Alert wrapper (Notice) of @vereino/ui.',
+    pattern: String.raw`(?:(?:^|[\s:!])(?:bg|text|border|ring|fill|stroke|outline|divide|accent|decoration|shadow|from|via|to)-(?:awaiting|status-warning)(?![\w-]*_)|--(?:awaiting|status-warning)-)`,
+    stringPolicy: true,
+    allowedFiles: ['ui/src/member/decision-card.tsx', 'ui/src/status/status-tag.tsx', 'ui/src/status/notice.tsx'],
+  },
+  {
     id: 'inline-style',
     description: 'Use shared components and design tokens instead of inline style props.',
     pattern: String.raw`\bstyle\s*=`,
@@ -210,11 +219,24 @@ function isPolicyMatch(rule, match) {
     || /^\[(?:[&@*]|\.(?!\.)|[a-z-]+:)[^\]\s]+\]/.test(token)
 }
 
+/** Whether a finding's file is one of the rule's allowed files (matched as a path suffix, so the scan root is free). */
+export function isAllowedFile(rule, relativePath) {
+  return (rule.allowedFiles ?? []).some((allowed) => relativePath === allowed || relativePath.endsWith(`/${allowed}`))
+}
+
+/** The packages `ds:check` scans beside the app: `@vereino/ui` (new app style phase 1, #2162). */
+export const EXTRA_SOURCE_ROOTS = Object.freeze(['../ui'])
+
 export function scanDesignSystem(root = process.cwd(), options = {}) {
   const normalizedRoot = path.resolve(root)
   const ignore = options.useIgnore === false ? { entries: [], errors: [] } : readIgnoreFile(normalizedRoot)
   const findings = []
-  const sourceFiles = collectSourceFiles(normalizedRoot)
+  // The app's own `src/` and each extra package root's `src/`; files outside the app are named relative to the app
+  // (`../ui/src/...`), so `.ds-check-ignore` lists them the same way.
+  const sourceFiles = [
+    ...collectSourceFiles(normalizedRoot),
+    ...(options.extraRoots ?? []).flatMap((extra) => collectSourceFiles(path.resolve(normalizedRoot, extra))),
+  ]
 
   const recordFinding = (source, relativePath, rule, match, position) => {
     const location = lineAndColumn(source, position)
@@ -237,6 +259,7 @@ export function scanDesignSystem(root = process.cwd(), options = {}) {
     for (const candidate of syntaxFacts.candidates) {
       for (const rule of DS_RULES.filter((item) => item.stringPolicy)) {
         const pattern = new RegExp(rule.pattern, 'g')
+        if (isAllowedFile(rule, relativePath)) continue
         for (const match of candidate.value.matchAll(pattern)) {
           if (!isPolicyMatch(rule, match[0])) continue
           recordFinding(source, relativePath, rule, match[0], candidate.offset + match.index)
@@ -279,7 +302,7 @@ export function scanDesignSystem(root = process.cwd(), options = {}) {
 
 function runCli() {
   const json = process.argv.slice(2).includes('--json')
-  const result = scanDesignSystem()
+  const result = scanDesignSystem(process.cwd(), { extraRoots: EXTRA_SOURCE_ROOTS })
   if (json) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`)
   } else if (result.ok) {

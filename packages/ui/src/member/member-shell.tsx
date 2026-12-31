@@ -9,7 +9,8 @@
 import * as React from 'react'
 import { CalendarDays, Download, House, LogOut, MapPin, Menu, MessageSquare, Wallet } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
-import type { ClubAccent } from '@vereino/core'
+import { accentIndicatorColors, type ClubAccent } from '@vereino/core'
+import { ClubHeader } from '#tsx/member/club-header'
 import { MemberInstallLabelContext, promptInstall, useInstallAvailable } from '#src/member/install-prompt'
 import { reloadOnBackForwardRestore } from '#src/member/member-context'
 import { SIGN_OUT_ACTION, type MemberNav, type MemberTabIcon } from '#src/member/member-nav'
@@ -58,9 +59,11 @@ const ICONS: Record<MemberTabIcon, React.ComponentType<{ className?: string; 'ar
   more: Menu,
 }
 
+// In the new look (DD-VS06) the labels are 13 px, the current tab's label is `--foreground` at weight 700 (never the
+// club colour) and a 4 px indicator in the club colour (or `--foreground` below 3:1) marks it from the top edge.
 const TAB_CLASS =
-  'focus-visible:focus-indicator flex min-h-14 min-w-12 flex-1 cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-md px-1 text-xs outline-none [&::-webkit-details-marker]:hidden'
-const TAB_CURRENT_CLASS = `${TAB_CLASS} text-primary font-semibold`
+  'focus-visible:focus-indicator relative flex min-h-14 min-w-12 flex-1 cursor-pointer list-none flex-col items-center justify-center gap-1 rounded-md px-1 text-xs outline-none refresh:text-tab [&::-webkit-details-marker]:hidden'
+const TAB_CURRENT_CLASS = `${TAB_CLASS} text-primary font-semibold refresh:text-foreground refresh:font-bold`
 const TAB_IDLE_CLASS = `${TAB_CLASS} text-muted-foreground hover:text-foreground`
 const MAIN_CLASS = 'mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6'
 // The fixed bottom bar must not cover the end of the page.
@@ -68,10 +71,17 @@ const MAIN_WITH_BAR_CLASS = `${MAIN_CLASS} pb-28`
 const MORE_ITEM_CLASS =
   'hover:bg-accent focus-visible:focus-indicator flex min-h-12 w-full items-center gap-2 rounded-md px-3 text-sm outline-none'
 
-function TabContent({ icon, label }: { icon: MemberTabIcon; label: string }) {
+function TabContent({ icon, label, current }: { icon: MemberTabIcon; label: string; current: boolean }) {
   const Icon = ICONS[icon]
   return (
     <>
+      {current ? (
+        <span
+          aria-hidden="true"
+          className="bg-club-indicator absolute inset-x-3 top-0 hidden h-1 rounded-b-sm refresh:block"
+          data-testid="club-tab-indicator"
+        />
+      ) : null}
       <Icon className="size-5" aria-hidden />
       <span>{label}</span>
     </>
@@ -139,7 +149,7 @@ function BottomBar({
   return (
     <nav
       aria-label={navLabel}
-      className="bg-card fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)]"
+      className="bg-card fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] refresh:shadow-md"
       data-testid="club-bottom-bar"
     >
       <div className="mx-auto flex max-w-3xl items-stretch gap-1 px-2 py-1">
@@ -150,7 +160,7 @@ function BottomBar({
             aria-current={tab.current ? 'page' : undefined}
             className={tab.current ? TAB_CURRENT_CLASS : TAB_IDLE_CLASS}
           >
-            <TabContent icon={tab.icon} label={tab.label} />
+            <TabContent icon={tab.icon} label={tab.label} current={tab.current} />
           </Link>
         ))}
         <details className="relative flex flex-1" data-testid="club-more">
@@ -158,7 +168,7 @@ function BottomBar({
             className={nav.more.current ? TAB_CURRENT_CLASS : TAB_IDLE_CLASS}
             aria-current={nav.more.current ? 'page' : undefined}
           >
-            <TabContent icon="more" label={nav.more.label} />
+            <TabContent icon="more" label={nav.more.label} current={nav.more.current} />
           </summary>
           <div className="bg-popover text-popover-foreground absolute right-0 bottom-full mb-2 flex w-56 flex-col gap-1 rounded-lg border p-1 shadow-md">
             {nav.more.items.map((item) => (
@@ -185,6 +195,17 @@ function BottomBar({
   )
 }
 
+/** The club colour's variables and, for a colour that reaches 3:1 on a theme, its tab indicator colour (DD-VS06). */
+export function memberShellStyle(accent: ClubAccent | null | undefined): Record<string, string> | undefined {
+  if (!accent) return undefined
+  const indicator = accentIndicatorColors(accent.color)
+  return {
+    ...clubAccentStyle(accent),
+    ...(indicator.light ? { '--club-indicator-light': indicator.light } : {}),
+    ...(indicator.dark ? { '--club-indicator-dark': indicator.dark } : {}),
+  }
+}
+
 export function MemberShell({
   brand,
   nav,
@@ -199,26 +220,9 @@ export function MemberShell({
 }: MemberShellProps) {
   React.useEffect(reloadOnBackForwardRestore, [])
   return (
-    <div className="bg-background text-foreground min-h-svh" style={clubAccentStyle(brand.accent)}>
+    <div className="bg-background text-foreground min-h-svh" style={memberShellStyle(brand.accent)}>
       <header className="bg-card border-b">
-        <div className="bg-club-accent text-club-accent-foreground" data-testid="club-header-bar">
-          <div className="mx-auto flex max-w-3xl items-center gap-2 px-4">
-            <p className="flex min-w-0 flex-1 items-center gap-2 py-2 text-sm font-semibold" data-testid="club-name">
-              {brand.logoUrl ? (
-                <img
-                  src={brand.logoUrl}
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="bg-muted size-8 rounded object-contain"
-                  data-testid="club-logo"
-                />
-              ) : null}
-              <span>{brand.name}</span>
-            </p>
-            {headerAction}
-          </div>
-        </div>
+        <ClubHeader name={brand.name} logoUrl={brand.logoUrl} action={headerAction} />
         {switchers.length > 0 ? (
           <div
             className="mx-auto flex max-w-3xl flex-wrap gap-x-3 gap-y-1 px-4 py-1 sm:gap-3 sm:py-2"

@@ -20,6 +20,15 @@ not part of this repository or of this licence.
 Third-party packages keep their own licences (see each package's manifest);
 scripts/check-licenses.mjs keeps them within a permissive allowlist.
 
+Fonts bundled in packages/app/src/app/fonts/ (self-hosted woff2 files, latin and
+latin-ext subsets; new app style, decision D-074, #2162). Each is licensed under
+the SIL Open Font License, Version 1.1; the full licence text is beside the
+files:
+- Manrope (weights 700, 800): Copyright 2018 The Manrope Project Authors
+  (https://github.com/googlefonts/manrope); fonts/manrope-LICENSE.txt.
+- Roboto (weights 400, 500, 700): Copyright 2011 The Roboto Project Authors
+  (https://github.com/googlefonts/roboto-classic); fonts/roboto-LICENSE.txt.
+
 --------------------------------------------------------------------------------
 The MIT License that applied before AGPL-3.0-only:
 

@@ -292,6 +292,9 @@ export function buildAppEnv({
     VEREINO_CALENDAR_FEEDS: 'on',
     // The reminder to families who have not joined (#1848): on, as on staging; TEST-FI07 also runs it switched off.
     VEREINO_INVITATION_REMINDERS: 'on',
+    // The new app style (#2162, DD-VS08): every spec runs against the new look from phase 1 on, as staging does;
+    // TEST-VS04 checks the off state on a second app process started without it. Production stays off.
+    VEREINO_STYLE_REFRESH: 'all',
     TENANT_DATA_ENCRYPTION_FALLBACK_KEY: 'vereino-ephemeral-fallback-key',
     DB_POOL_MIN: '2',
     DB_POOL_MAX: '20',

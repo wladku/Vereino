@@ -83,3 +83,73 @@ test('an Alert with a style, a Notice and the Alert parts pass; a style on any o
     [{ rule: 'inline-style', line: 4 }],
   )
 })
+
+// TEST-VS02 (new app style spec, DD-VS05; #2162): the yellow tokens stay in DecisionCard, StatusTag and the Alert
+// wrapper; `ds:check` scans `packages/ui/src` beside the app.
+function writeSource(root, relativePath, source) {
+  const file = path.join(root, relativePath)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, source)
+}
+
+test('an awaiting or status-warning token outside the allowed components is a finding', () => {
+  const result = scanApp(
+    'awaiting-outside',
+    [
+      "export const a = 'bg-awaiting text-awaiting-foreground'",
+      "export const b = 'hover:border-status-warning-border'",
+      'export const c = `fill-[var(--awaiting-border)]`',
+      "export const d = 'text-status-warning-text'",
+      '',
+    ].join('\n'),
+  )
+  const awaiting = result.findings.filter((finding) => finding.rule === 'awaiting-token-outside-decision')
+  assert.deepEqual(
+    awaiting.map(({ line, match }) => ({ line, match })),
+    [
+      { line: 1, match: 'bg-awaiting' },
+      { line: 1, match: 'text-awaiting' },
+      { line: 2, match: ':border-status-warning' },
+      { line: 3, match: '--awaiting-' },
+      { line: 4, match: 'text-status-warning' },
+    ],
+  )
+})
+
+test('API values and words that merely contain "awaiting" pass', () => {
+  const result = scanApp(
+    'awaiting-words',
+    "export const tab = 'awaiting_approval'\nexport const t = 'Requests awaiting approval'\nexport const k = 'tab-awaiting_approval'\n",
+  )
+  assert.deepEqual(
+    result.findings.filter((finding) => finding.rule === 'awaiting-token-outside-decision'),
+    [],
+  )
+})
+
+test('the allowed components of @vereino/ui may use the tokens; the extra root is scanned and named from the app', () => {
+  const root = path.join(fixtureRoot, 'extra-root')
+  const app = path.join(root, 'app')
+  writeSource(app, 'src/Page.tsx', "export const a = 'p-2'\n")
+  writeSource(root, 'ui/src/member/decision-card.tsx', "export const a = 'bg-awaiting border-awaiting-border'\n")
+  writeSource(root, 'ui/src/status/status-tag.tsx', "export const a = 'text-status-warning-icon'\n")
+  writeSource(root, 'ui/src/status/notice.tsx', "export const a = 'bg-status-warning-bg'\n")
+  writeSource(root, 'ui/src/member/other.tsx', "export const a = 'bg-awaiting'\n")
+  const result = scanDesignSystem(app, { useIgnore: false, extraRoots: ['../ui'] })
+  assert.equal(result.filesScanned, 5)
+  assert.deepEqual(
+    result.findings.map(({ file, rule, match }) => ({ file, rule, match })),
+    [{ file: '../ui/src/member/other.tsx', rule: 'awaiting-token-outside-decision', match: 'bg-awaiting' }],
+  )
+})
+
+test('isAllowedFile matches the whole path or a path suffix, and a rule without a list allows nothing', async () => {
+  const { DS_RULES, EXTRA_SOURCE_ROOTS, isAllowedFile } = await import('../ds-check.mjs')
+  const rule = DS_RULES.find((candidate) => candidate.id === 'awaiting-token-outside-decision')
+  assert.deepEqual(EXTRA_SOURCE_ROOTS, ['../ui'])
+  assert.equal(isAllowedFile(rule, 'ui/src/status/status-tag.tsx'), true)
+  assert.equal(isAllowedFile(rule, '../ui/src/status/status-tag.tsx'), true)
+  assert.equal(isAllowedFile(rule, '../ui/src/status/status-tag.tsx.bak'), false)
+  assert.equal(isAllowedFile(rule, 'src/xui/src/status/status-tag.tsx'), false)
+  assert.equal(isAllowedFile(DS_RULES[0], 'ui/src/status/status-tag.tsx'), false)
+})

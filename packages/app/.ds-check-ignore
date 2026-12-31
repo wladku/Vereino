@@ -1092,6 +1092,246 @@
       "rule": "inline-style",
       "match": "style",
       "reason": "The app icon is drawn by next/og (Satori) into a PNG; Satori reads only inline style props, there is no stylesheet or design token in an image (D-045, #873)."
+    },
+    {
+      "file": "src/modules/account_links/components/club/ClubSwitcher.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/activities/components/SzspTypeFields.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/activities/components/club/AttendanceGroupsPage.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/activities/components/club/ClubSzspList.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/activities/components/club/GroupAttendanceStatsPage.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/activities/components/club/GroupAttendanceStatsPage.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/activities/components/club/GroupAttendanceStatsPage.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/enrolment/components/public/ApplyForm.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-extensions/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/backend/umes-handlers/page.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/components/ComponentOverrideShowcase.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/components/ComponentOverrideShowcase.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/components/ComponentOverrideShowcase.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/widgets/components.ts",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/example/widgets/components.ts",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/day-axis/DayAxis.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/day-axis/DayAxis.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/day-axis/DayAxis.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/day-axis/DayAxis.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/day-axis/DayAxis.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/public/public-client.ts",
+      "rule": "awaiting-token-outside-decision",
+      "match": "border-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/public/public-client.ts",
+      "rule": "awaiting-token-outside-decision",
+      "match": "bg-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/facilities/components/public/public-client.ts",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/open_events/components/public/SignupForm.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/payments/components/ChargeCards.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/payments/components/ChargeRecord.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/payments/components/ChargesTable.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "src/modules/payments/components/bank/BankStatementPage.tsx",
+      "rule": "awaiting-token-outside-decision",
+      "match": "text-status-warning",
+      "reason": "Warning use from before the new app style (#2162); the phase 1 warning inventory keeps it as a 'waits for you' signal or moves it to neutral or info, then drops this entry."
+    },
+    {
+      "file": "../ui/src/admin/table-load-error.tsx",
+      "rule": "arbitrary-tailwind",
+      "match": "max-w-[calc(100vw-6rem)]",
+      "reason": "Existing @vereino/ui styling from before ds:check scanned the package (#2162): the toast width keeps the viewport margin."
+    },
+    {
+      "file": "../ui/src/member/member-shell.tsx",
+      "rule": "arbitrary-tailwind",
+      "match": "[&::-webkit-details-marker]",
+      "reason": "Existing @vereino/ui styling from before ds:check scanned the package (#2162): the native disclosure marker and the safe-area inset have no design-system token."
+    },
+    {
+      "file": "../ui/src/member/member-shell.tsx",
+      "rule": "arbitrary-tailwind",
+      "match": "pb-[env(safe-area-inset-bottom)]",
+      "reason": "Existing @vereino/ui styling from before ds:check scanned the package (#2162): the native disclosure marker and the safe-area inset have no design-system token."
+    },
+    {
+      "file": "../ui/src/member/member-shell.tsx",
+      "rule": "inline-style",
+      "match": "style=",
+      "reason": "The club colour variables on the frame root (clubAccentStyle, #486), as ClubAccentRoot; the shared component that every app page uses instead of an inline style."
+    },
+    {
+      "file": "../ui/src/theme/club-accent-root.tsx",
+      "rule": "inline-style",
+      "match": "style=",
+      "reason": "ClubAccentRoot is the shared component that sets the club colour variables (#486), so app pages need no inline style."
     }
   ]
 }
