@@ -4,6 +4,8 @@
 // It is the platform `ThemeProvider`'s own choice (`useTheme().setTheme`, stored under the same browser key), so it
 // applies at once, survives a reload and shows the same state as the panel's `ThemeToggle` on this device and club
 // address. Nothing is saved on the account: the choice stays per device (storing it per person is a new field, Ask First).
+// In the new look (new app style spec, phase 2, `guardian-profile`; #2163) each choice is an option card whose border
+// turns `--primary` when chosen (DD-VS06; `refresh:` classes only).
 import * as React from 'react'
 import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { useTheme, type Theme } from '@open-mercato/ui/theme/ThemeProvider'
@@ -41,11 +43,11 @@ export function ThemeSection() {
           <label
             key={choice}
             htmlFor={`${headingId}-${choice}`}
-            className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
+            className="refresh:min-h-12 refresh:rounded-card refresh:border-2 refresh:px-4 refresh:has-aria-checked:border-primary flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
             data-testid={`club-profile-theme-${choice}`}
           >
             <Radio id={`${headingId}-${choice}`} value={choice} />
-            <span className="text-sm font-medium">{t(`common.theme.${choice}`)}</span>
+            <span className="refresh:text-base text-sm font-medium">{t(`common.theme.${choice}`)}</span>
           </label>
         ))}
       </RadioGroup>

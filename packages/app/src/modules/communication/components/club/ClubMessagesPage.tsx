@@ -6,7 +6,10 @@
 // (#1467). Anyone with `communication.post` posts a "New announcement" from here (E06-S20): the backend composer in a
 // dialog, "To" limited to their own sections, groups and sessions; after posting a toast counts the recipients and the
 // new thread opens. "Write to the coach" opens `/club/messages/new` when the household has a group with staff today
-// (REQ-M12, DD-M18). States: loading, error with retry, empty. Phone-first.
+// (REQ-M12, DD-M18). States: loading, error with retry, empty. Phone-first. In the new look (new app style spec, phase
+// 2, `guardian-messages`; #2163) each row starts with the last author's initials and marks an unread thread with a dot
+// in `--destructive` carrying the word "Unread" for screen readers (no count per thread, LQ-14); the thread still opens
+// on its own page (LQ-15). The old look keeps its tag: every change is a `refresh:` class or hidden outside `html.vr`.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -17,6 +20,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@open-mercato/ui/primitives/dialog'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
+import { personInitial } from '@vereino/core'
 import { MemberSkeleton, StatusTag, memberWardFilter, useMemberContext, useClubVocabularyT } from '@vereino/ui'
 import { DialogContent } from '@/components/ui/dialog'
 import { composePreset, memberComposerKinds } from '../../lib/member-inbox'
@@ -77,15 +81,29 @@ function WriteAction({ link = false }: { link?: boolean }) {
   )
 }
 
-/** "scope · last author · time": the newest message's author ("Club" for a system one), else the thread's author. */
-function threadMeta(t: Translate, thread: ThreadListItem, locale: string): string {
+/** The newest message's author ("Club" for a system one), else the thread's author. */
+function lastAuthor(t: Translate, thread: ThreadListItem): string {
   const last = thread.lastMessage
-  const author = last
+  return last
     ? last.system
       ? t('communication.threads.lastMessageSystem')
       : (last.authorName ?? '')
     : (thread.authorName ?? '')
-  return [scopeLabel(t, thread), author, formatDateTime(thread.lastMessageAt, locale)]
+}
+
+/** The row's initials in the new look: the first letters of the author's first two words ("Piotr Zieliński" → "PZ"). */
+function authorInitials(author: string): string {
+  return author
+    .split(/\s+/)
+    .filter((word) => word !== '')
+    .slice(0, 2)
+    .map((word) => personInitial(word))
+    .join('')
+}
+
+/** "scope · last author · time". */
+function threadMeta(t: Translate, thread: ThreadListItem, locale: string): string {
+  return [scopeLabel(t, thread), lastAuthor(t, thread), formatDateTime(thread.lastMessageAt, locale)]
     .filter((part) => part !== '')
     .join(' · ')
 }
@@ -165,7 +183,10 @@ function Inbox({ profile }: { profile: MessagesProfile }) {
     )
   } else if (query.data.items.length === 0) {
     body = (
-      <div className="flex flex-col items-start gap-2" data-testid="club-messages-empty">
+      <div
+        className="refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 flex flex-col items-start gap-2"
+        data-testid="club-messages-empty"
+      >
         <p className="text-muted-foreground">
           {ward ? t('communication.club.wards.empty', { name: ward.firstName }) : t('communication.club.empty')}
         </p>
@@ -174,35 +195,58 @@ function Inbox({ profile }: { profile: MessagesProfile }) {
     )
   } else {
     body = (
-      <ul className="flex flex-col gap-2" data-testid="club-messages">
-        {query.data.items.map((thread) => (
-          <li key={thread.id}>
-            <Link
-              href={clubThreadHref(thread.id)}
-              className="bg-card hover:bg-accent focus-visible:focus-indicator flex min-h-11 flex-col gap-1 rounded-lg border p-3 outline-none"
-              data-testid="club-thread"
-              data-unread={thread.unread ? 'true' : 'false'}
-              data-case={thread.isCase ? 'true' : 'false'}
-            >
-              <span className="flex flex-wrap items-center gap-2">
-                {thread.unread ? (
-                  <span data-testid="club-thread-unread">
-                    <StatusTag status="info">{t('communication.club.unread')}</StatusTag>
+      <ul className="refresh:gap-3 flex flex-col gap-2" data-testid="club-messages">
+        {query.data.items.map((thread) => {
+          const initials = authorInitials(lastAuthor(t, thread))
+          return (
+            <li key={thread.id}>
+              <Link
+                href={clubThreadHref(thread.id)}
+                className="bg-card hover:bg-accent focus-visible:focus-indicator refresh:flex-row refresh:items-start refresh:gap-3 refresh:rounded-card refresh:p-4 flex min-h-11 flex-col gap-1 rounded-lg border p-3 outline-none"
+                data-testid="club-thread"
+                data-unread={thread.unread ? 'true' : 'false'}
+                data-case={thread.isCase ? 'true' : 'false'}
+              >
+                {initials ? (
+                  <span
+                    aria-hidden="true"
+                    className="bg-muted text-foreground refresh:flex hidden size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+                  >
+                    {initials}
                   </span>
                 ) : null}
-                {thread.isCase ? (
-                  <span data-testid="club-thread-case">
-                    <StatusTag status="neutral">{t('communication.cases.badge')}</StatusTag>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    {thread.unread ? (
+                      <span data-testid="club-thread-unread">
+                        <span className="refresh:hidden">
+                          <StatusTag status="info">{t('communication.club.unread')}</StatusTag>
+                        </span>
+                        <span className="refresh:inline-flex hidden items-center">
+                          <span aria-hidden="true" className="bg-destructive block size-2.5 rounded-full" />
+                          <span className="sr-only">{t('communication.club.unread')}</span>
+                        </span>
+                      </span>
+                    ) : null}
+                    {thread.isCase ? (
+                      <span data-testid="club-thread-case">
+                        <StatusTag status="neutral">{t('communication.cases.badge')}</StatusTag>
+                      </span>
+                    ) : null}
+                    <span
+                      className={thread.unread ? 'refresh:font-extrabold font-semibold break-words' : 'break-words'}
+                    >
+                      {thread.subject}
+                    </span>
                   </span>
-                ) : null}
-                <span className={thread.unread ? 'font-semibold break-words' : 'break-words'}>{thread.subject}</span>
-              </span>
-              <span className="text-muted-foreground text-sm break-words" data-testid="club-thread-meta">
-                {threadMeta(t, thread, locale)}
-              </span>
-            </Link>
-          </li>
-        ))}
+                  <span className="text-muted-foreground text-sm break-words" data-testid="club-thread-meta">
+                    {threadMeta(t, thread, locale)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          )
+        })}
       </ul>
     )
   }
