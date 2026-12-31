@@ -60,7 +60,9 @@ Na stronie **Rodziny — import arkusza** (`/backend/people/imports`):
    i importu nie da się już cofnąć.
 
 Ponowne wgranie tego samego arkusza z kolumną identyfikatora dopasowuje osoby zamiast tworzyć je drugi raz. Dziecko
-możesz też dodać ręcznie w **Osobach**.
+możesz też dodać ręcznie w **Osobach**. Gdy klub może już mieć tę osobę (to samo imię, nazwisko i data urodzenia, ten
+sam e-mail albo ten sam telefon), formularz pokazuje „Ta osoba może już być w klubie” z pasującymi kartotekami:
+otwórz je i sprawdź przed zapisaniem. To tylko ostrzeżenie: jeśli to ktoś inny, zapisz.
 
 ## 8. Zaproś rodziny
 

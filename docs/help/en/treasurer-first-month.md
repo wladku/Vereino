@@ -50,7 +50,11 @@ up to 2 MB) and choose **Import**. Transfers with the payer code and the exact a
 
 You take cash on your phone with a numbered receipt on **Accept cash** (`/club/cash`). Coaches collect cash for their
 groups; when a coach hands it over, you are notified: confirm it on **Handovers to confirm** (`/club/cash-handovers`) or
-in the panel on **Cash to settle** (`/backend/payments/cash-custody`) with **Accept handover**.
+in the panel on **Cash to settle** (`/backend/payments/cash-custody`) with **Accept handover**. Count the cash, then
+**Confirm** the whole handover or **Reject** it and write what does not match; the coach sees the reason.
+
+On your phone, **Today** shows **Handovers to confirm** with the number waiting. A handover still waiting after
+3 days adds "waiting more than 3 days" there, and you and the club administrator get one reminder about it.
 
 ## Also yours
 

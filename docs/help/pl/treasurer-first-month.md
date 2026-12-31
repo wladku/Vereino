@@ -51,7 +51,11 @@ włączone jest **Automatycznie księguj pewne dopasowania**. **Do potwierdzenia
 Gotówkę przyjmujesz w telefonie z numerowanym pokwitowaniem na stronie **Przyjmij gotówkę** (`/club/cash`). Trenerzy
 zbierają gotówkę w swoich grupach; gdy trener ją przekazuje, dostajesz powiadomienie: potwierdź je na stronie
 **Przekazania do potwierdzenia** (`/club/cash-handovers`) albo w panelu na stronie **Gotówka do rozliczenia**
-(`/backend/payments/cash-custody`) przyciskiem **Przyjmij rozliczenie**.
+(`/backend/payments/cash-custody`) przyciskiem **Przyjmij rozliczenie**. Przelicz gotówkę, potem **Potwierdź** całe
+przekazanie albo je **Odrzuć** i wpisz, co się nie zgadza; trener zobaczy powód.
+
+W telefonie **Dziś** pokazuje **Przekazania do potwierdzenia** z liczbą czekających. Gdy przekazanie czeka dłużej niż
+3 dni, pojawia się tam „Czeka ponad 3 dni”, a Ty i administrator klubu dostaniecie o nim jedno przypomnienie.
 
 ## Również Twoje
 

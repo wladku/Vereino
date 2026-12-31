@@ -52,6 +52,15 @@ na boisku, dotknij go, aby pokazać kod QR, albo wybierz **Kopiuj link** / **Udo
 **Wiadomości** › **Nowe ogłoszenie** pisze do Twoich sekcji, grup lub terminów; odbiorcy dostaną je w aplikacji
 i e-mailem. Na stronie grupy **Nieobecności (otwarte: n)** pokazuje otwarte zgłoszenia nieobecności, najpierw urazy.
 
+## Zgłoszenia przez formularz
+
+Jeśli klub przyjmuje zgłoszenia przez internet, nowe zgłoszenia do Twoich sekcji pojawiają się na stronie **Dziś**
+w części **Zgłoszenia**, a Ty dostajesz powiadomienie „Nowe zgłoszenie”. **Wszystkie** otwiera **Zgłoszenia**
+(`/club/applications`) z zakładkami **Nowe**, **Trening próbny**, **Lista oczekujących** i **Zamknięte**; zgłoszenie
+pojawia się, gdy zgłaszający potwierdzi adres e-mail. Otwórz je i zdecyduj: **Przyjmij** (dziecko albo dorosły
+dołącza do grupy od dnia rozpoczęcia, a rodzina dostaje e-mail), **Trening próbny**, **Lista oczekujących** albo
+**Odrzuć** z powodem, który zgłaszający zobaczy. Przed przyjęciem sprawdź **Możliwe duplikaty**.
+
 ## Dzień 6: konspekty treningów i plan sezonu
 
 Trener przekazuje konspekt przyciskiem **Przekaż do oceny**. **Więcej** › **Konspekty treningów** ›
