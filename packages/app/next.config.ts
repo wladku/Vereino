@@ -115,6 +115,8 @@ const FRAME_OPTIONS_SOURCE = '/:path((?!embed(?:/|$)).*)'
 
 const nextConfig: NextConfig & { agentRules?: boolean } = {
   distDir: '.mercato/next',
+  // No `X-Powered-By: Next.js`: the header only tells a visitor which framework answers.
+  poweredByHeader: false,
   // Mirror apps/mercato: scaffolded apps ship their own AGENTS.md/CLAUDE.md
   // from the template, so let Next 16.3+ leave them alone rather than
   // appending its managed agent-rules block on every `next dev`.

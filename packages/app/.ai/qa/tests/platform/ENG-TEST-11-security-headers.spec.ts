@@ -93,6 +93,7 @@ test('ENG-TEST-11 pages carry HSTS, Permissions-Policy and a CSP without unsafe-
     expect(headers['x-content-type-options'], pathname).toBe('nosniff')
     expect(headers['x-frame-options'], pathname).toBe('SAMEORIGIN')
     expect(headers['referrer-policy'], pathname).toBe('strict-origin-when-cross-origin')
+    expect(headers['x-powered-by'], pathname).toBeUndefined()
   }
   // Every response gets its own nonce.
   expect(nonces.size).toBe(2)
