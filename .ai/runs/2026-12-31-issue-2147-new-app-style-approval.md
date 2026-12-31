@@ -24,11 +24,16 @@
 
 - `yarn spec-changelogs:check`, `yarn spec-questions:check`, `yarn lessons:check`, `yarn glossary:check`, `yarn format:check`: pass.
 - `yarn guard`: no blocking findings.
-- `yarn verify`: see the PR.
+- `yarn verify`: all 28 steps passed (exit 0).
 
 ## Issues filed
 
-(filled in after filing)
+Duplicate search first (titles for "new app style", `VEREINO_STYLE_REFRESH`, LQ ids and each idea's key words): none found.
+
+- Spec PR #2160; epic #2161 E61 (`feature`, `priority-medium`, `risk-medium`).
+- Stories: #2162 E61-S01 phase 1 (risk-medium, depends on #2160), #2163 E61-S02 phase 2 (risk-medium), #2164 E61-S03 phase 3 (risk-low), #2165 E61-S04 phase 4 (risk-low), #2166 E61-S05 phase 5 (risk-medium, priority-low; also waits for four weeks at `all` in production). Each depends on the previous one.
+- Triage (`question`, `priority-low`, "Not to be built"): LQ-01…LQ-15 = #2167…#2181.
+- No `cezar` label on any of them. Comment with the links on #2147.
 
 ## Open problems / next steps
 
