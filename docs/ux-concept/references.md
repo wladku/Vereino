@@ -6,6 +6,7 @@
 
 **Fixed inputs, not re-decided here:**
 - **Open Mercato look (owner's decision, 2026-10-27, applied in PR #46):** colours and tokens stay on the Open Mercato defaults in `packages/app/src/app/globals.css`; structure, icons and content may change. Any row that would change an existing Open Mercato token value is listed under *Conflicts*, never accepted silently.
+  - **Superseded in part by D-074 (2026-12-31):** the new app style (`.ai/specs/2026-12-30-vereino-new-app-style.md`) replaces it for member and public pages and for the panel's colours and type, behind `VEREINO_STYLE_REFRESH`; the AppShell layout and density stay Open Mercato's.
 - **S7.1 of the engineering standards:** "Vereino keeps no separate copy" of the design-system rules.
 - **S7.4 and S7.9** (WCAG 2.2 AA numbers, UX laws and heuristics) — rows below apply them; they do not restate them.
 

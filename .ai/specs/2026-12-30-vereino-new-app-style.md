@@ -1,7 +1,7 @@
 # Vereino — The new app style, in phases (from the proposal in PR #2088)
 
 **Date**: 2026-12-30
-**Status**: Draft — waits for the owner's approval (issue #2147; owner decision of 2026-12-30 on [PR #2088](https://github.com/wladku/Vereino/pull/2088): specification first, nothing is built before the owner approves it)
+**Status**: Ready for implementation — approved by the owner on 2026-12-31 ([owner decision on #2147](https://github.com/wladku/Vereino/issues/2147#issuecomment-8252164403): Q-VS01…Q-VS07 answered as recommended; decision record D-074)
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
@@ -315,7 +315,7 @@ Phases are dependency ordered. Only the current phase may be implemented. Each p
 
 ### Phase 1 — Colours, type and shared components
 
-- **Depends on:** owner approval of this spec, and Q-VS01 for the fonts.
+- **Depends on:** owner approval of this spec, and Q-VS01 for the fonts (both given on 2026-12-31).
 - **Outcome:** with the switch on, every member, public and panel page shows the new colours, type and radii; the club header with line art; the new bottom bar and status tags. Screens keep their layout. With the switch off, nothing changes.
 - **Why this order / value delivered:** every later phase builds on these tokens and components. The owner sees the new look on staging across the whole app at once.
 - **Deliverables:**
@@ -479,19 +479,19 @@ Phases are dependency ordered. Only the current phase may be implemented. Each p
 | UI contracts identify references, canonical components, and theme/state coverage | pass | the per-phase tables and the state set |
 | Every phase has dependencies, bounded slices, tests, value, and an observable exit gate | pass | § Implementation Phases |
 
-Verdict: `Blocked — Q-VS01 (Ask First: fonts and licences), Q-VS02 (superseding the 2026-10-27 "Open Mercato look unchanged" decision for member and public pages) and the owner's approval of this spec`.
+Verdict: `Ready for implementation — the owner approved the spec on 2026-12-31 and resolved every open question (Q-VS01 Ask First: fonts and licences approved; Q-VS02 recorded as D-074)`.
 
 ## Open Questions
 
 | ID | Question | Owner | Blocking? | Resolution / decision date |
 |---|---|---|---|---|
-| Q-VS01 | **Ask First:** may the app ship the fonts Manrope (700, 800) and Roboto (400, 500, 700)? They would be self-hosted woff2 files taken from PR #2088 (latin and latin-ext, about 158 KB), loaded with `next/font/local` and licensed under SIL OFL 1.1, with the licence texts and third-party notices committed. No npm package is added. **Recommended: yes, self-hosted as described** (DD-VS02). Alternative: keep system fonts and take only the colours, header and components. | Władek Kuć | phase 1 | pending |
-| Q-VS02 | The owner's decision of 2026-10-27, "Open Mercato look unchanged" (`references.md`; relaxed by D-033 only where WCAG fails), keeps the Open Mercato token values. This spec changes them in a scope. Does the new style supersede that decision, for member and public pages in phases 1–3 and for the panel's colours and type in phase 4, with the AppShell layout and density kept? **Recommended: yes.** A superseding decision record D-074 is written when the spec is approved. | Władek Kuć | phases 1, 4 | pending |
-| Q-VS03 | Does "yellow = waits for your decision or action" also cover the existing warning statuses that ask the viewer to act before a deadline ("Confirm by Fri 18:00", "Due soon" on a payment), or only the decision card? **Recommended: yes, both.** They are the same "waits for you" signal, and tokens.md already puts them on the warning colour. "Late", others' pending payments and every child colour are not yellow (DD-VS05). | Władek Kuć | phase 1 | pending |
-| Q-VS04 | When does production switch on? **Recommended:** `member` after phase 3, then `all` after phase 4, so no member sees a half-changed `/club` (DD-VS08). Alternative: guardians after phase 2, which means mixed looks on Today for coaches who are also parents. | Władek Kuć | no | pending |
-| Q-VS05 | How long should the new look run in production before phase 5 removes the old one? **Recommended: four weeks at `all`, with no rollback.** | Władek Kuć | phase 5 | pending |
-| Q-VS06 | Is one neutral line drawing for every club enough for now? A drawing per discipline (pitch markings, bricks) needs the club's disciplines on every frame, which is a contract change, so it would wait for LQ-09. **Recommended: yes.** It keeps this spec free of contract changes. | Władek Kuć | no | pending |
-| Q-VS07 | Should the later questions LQ-01 … LQ-15 each be filed as their own issue for a later product decision, labelled for triage and not for building? **Recommended: yes, after this spec is approved,** so the ideas of PR #2088 are not lost when that PR is closed. | Władek Kuć | no | pending |
+| Q-VS01 | **Ask First:** may the app ship the fonts Manrope (700, 800) and Roboto (400, 500, 700)? They would be self-hosted woff2 files taken from PR #2088 (latin and latin-ext, about 158 KB), loaded with `next/font/local` and licensed under SIL OFL 1.1, with the licence texts and third-party notices committed. No npm package is added. **Recommended: yes, self-hosted as described** (DD-VS02). Alternative: keep system fonts and take only the colours, header and components. | Władek Kuć | phase 1 | resolved (owner, 2026-12-31): **yes** — Manrope and Roboto, self-hosted woff2 files, SIL OFL 1.1 with the licence texts and notices committed, no npm package |
+| Q-VS02 | The owner's decision of 2026-10-27, "Open Mercato look unchanged" (`references.md`; relaxed by D-033 only where WCAG fails), keeps the Open Mercato token values. This spec changes them in a scope. Does the new style supersede that decision, for member and public pages in phases 1–3 and for the panel's colours and type in phase 4, with the AppShell layout and density kept? **Recommended: yes.** A superseding decision record D-074 is written when the spec is approved. | Władek Kuć | phases 1, 4 | resolved (owner, 2026-12-31): **yes** — the new style supersedes "Open Mercato look unchanged" (2026-10-27) for member and public pages and for the panel's colours and type; the AppShell layout and density stay. Recorded as `research/decisions/D-074-new-app-style.md` |
+| Q-VS03 | Does "yellow = waits for your decision or action" also cover the existing warning statuses that ask the viewer to act before a deadline ("Confirm by Fri 18:00", "Due soon" on a payment), or only the decision card? **Recommended: yes, both.** They are the same "waits for you" signal, and tokens.md already puts them on the warning colour. "Late", others' pending payments and every child colour are not yellow (DD-VS05). | Władek Kuć | phase 1 | resolved (owner, 2026-12-31): **yes, both** — yellow = "waits for your decision or action", also for deadlines and payments due soon |
+| Q-VS04 | When does production switch on? **Recommended:** `member` after phase 3, then `all` after phase 4, so no member sees a half-changed `/club` (DD-VS08). Alternative: guardians after phase 2, which means mixed looks on Today for coaches who are also parents. | Władek Kuć | no | resolved (owner, 2026-12-31): **yes** — production `member` after phase 3, `all` after phase 4; the owner makes both switches |
+| Q-VS05 | How long should the new look run in production before phase 5 removes the old one? **Recommended: four weeks at `all`, with no rollback.** | Władek Kuć | phase 5 | resolved (owner, 2026-12-31): **yes** — four weeks at `all`, with no rollback, before phase 5 |
+| Q-VS06 | Is one neutral line drawing for every club enough for now? A drawing per discipline (pitch markings, bricks) needs the club's disciplines on every frame, which is a contract change, so it would wait for LQ-09. **Recommended: yes.** It keeps this spec free of contract changes. | Władek Kuć | no | resolved (owner, 2026-12-31): **yes** — one neutral line drawing for now; per-discipline drawings wait for LQ-09 |
+| Q-VS07 | Should the later questions LQ-01 … LQ-15 each be filed as their own issue for a later product decision, labelled for triage and not for building? **Recommended: yes, after this spec is approved,** so the ideas of PR #2088 are not lost when that PR is closed. | Władek Kuć | no | resolved (owner, 2026-12-31): **yes** — LQ-01…LQ-15 filed as triage issues, not for building |
 
 ## Changelog
 
