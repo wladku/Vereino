@@ -55,6 +55,9 @@ Na stronie **Rodziny — import arkusza** (`/backend/people/imports`):
 3. Przeczytaj podgląd. Każdy wiersz ma stan **Nowy**, **Dopasowany** (osoba już istnieje), **Do przejrzenia**
    (zdecyduj: dopasuj, utwórz albo pomiń) albo **Błąd** (kolumna jest wskazana: popraw arkusz i wgraj go ponownie).
 4. Zatwierdź. Powstają osoby, ich opiekunowie i przynależności do grup.
+5. Sprawdź osoby, zanim zaprosisz rodziny. Zły albo zdublowany arkusz cofniesz przyciskiem **Cofnij import** na
+   stronie importu, ale tylko do zaproszenia rodzin: zaproszony opiekun ma konto, także przed pierwszym logowaniem,
+   i importu nie da się już cofnąć.
 
 Ponowne wgranie tego samego arkusza z kolumną identyfikatora dopasowuje osoby zamiast tworzyć je drugi raz. Dziecko
 możesz też dodać ręcznie w **Osobach**.
@@ -92,7 +95,10 @@ Na stronie **Publikacja** (`/backend/club/publication`) włącz **Publikuj stron
 
 ## Poprawianie pomyłek
 
-- Zły plik w imporcie: przed zatwierdzeniem wybierz **Anuluj import**; nic nie zostanie zapisane.
+- Zły plik w imporcie: przed zatwierdzeniem wybierz **Anuluj import**; nic nie zostanie zapisane. Po zatwierdzeniu,
+  a przed zaproszeniem rodzin, **Cofnij import** na stronie importu usuwa to, co import utworzył. Po zaproszeniu
+  rodzin cofnięcie jest odrzucane z powodem „Osoba ma konto”: popraw tę osobę ręcznie albo użyj **Odejścia z klubu**
+  na jej zakładce **Odejście**.
 - Osoba dodana przez pomyłkę: na zakładce **Odejście** osoby, w części **Dodana przez pomyłkę?**, wybierz
   **Usuń osobę**. Usunąć można tylko osobę bez żadnej historii w klubie; w przeciwnym razie panel pokazuje, co
   trzyma osobę, każdą rzecz z linkiem **Otwórz**. Usunięcie możesz cofnąć w historii zmian.

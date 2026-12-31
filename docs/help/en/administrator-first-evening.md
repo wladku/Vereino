@@ -56,6 +56,9 @@ On **Families — import the spreadsheet** (`/backend/people/imports`):
 3. Read the preview. Every row is **New**, **Matched** (the person already exists), **To review** (you decide:
    match, create or skip) or **Error** (the column is named: fix the sheet and upload it again).
 4. Commit. The people, their guardians and the group memberships are created.
+5. Check the people before you invite the families. A wrong or doubled sheet can be taken back with **Undo import**
+   on the import's page, but only until the families are invited: an invited guardian has an account, also before
+   the first sign-in, and the import can no longer be undone.
 
 Uploading the same sheet again with the identifier column matches the people instead of creating them twice. You can
 also add a child by hand on **People**.
@@ -93,7 +96,10 @@ On **Publication** (`/backend/club/publication`) switch on **Publish the club pa
 
 ## Fixing a mistake
 
-- A wrong file in the import: before you commit, **Cancel the import**; nothing is saved.
+- A wrong file in the import: before you commit, **Cancel the import**; nothing is saved. After the commit, and
+  before you invite the families, **Undo import** on the import's page removes what it created. Once the families
+  are invited the undo is refused with "The person has an account": correct that person by hand, or use **Leaving
+  the club** on their **Leaving** tab.
 - A person created by mistake: on the person's **Leaving** tab, under **Created by mistake?**, choose
   **Delete person**. Only a person without any history in the club can be deleted; otherwise the panel lists what
   holds the person, each with **Open**. You can undo a deletion from the history of changes.

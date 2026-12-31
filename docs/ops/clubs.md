@@ -142,8 +142,13 @@ guide, day 3).
    - upload it, check the suggested column mapping (Polish and English headers are recognised), then read the
      preview: every row is `new`, `matched` (an existing person by the identifier or PESEL), `review` (decide: match,
      create or skip) or `error` (the column is named; fix the sheet and upload again);
-   - commit. People, guardianships and group memberships are created; each can be undone on its own record. The
-     staged rows and the file are deleted 30 days after the commit (`people:purge-import-rows`);
+   - commit. People, guardianships and group memberships are created. **Undo import** on the import's page takes
+     back what it created as a whole (#2102); it is refused while a created person has a record outside the import,
+     and an account is one. **Check the people before you invite the families**: an invited guardian holds an
+     account (also before the first sign-in), so once the families are invited the import can no longer be undone
+     (#2130). A person the undo refuses is corrected by hand: fix the person, or use **Leaving the club** on their
+     **Leaving** tab. The staged rows and the file are deleted 30 days after the commit
+     (`people:purge-import-rows`), and the undo with them;
    - re-importing the same sheet with the identifier column matches the people instead of creating them twice.
 
 **Before you invite: record the baseline** (operator; gap analysis round 5, P61; #2136). The primary metric compares

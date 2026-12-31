@@ -11,7 +11,8 @@
 // the count; "Create all" leaves the rows marked "Possible match" for a manual decision, and the outcome lists them and
 // the error rows the commit skips.
 // "Undo import" (#2102) on a committed import removes what it created after a confirmation with the counts; a refusal
-// lists its reasons by row, with a link to each person, and nothing changes.
+// lists its reasons by row, with a link to each person, and nothing changes. While the undo is possible, the committed
+// line warns that inviting the families closes it (#2130).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -724,6 +725,15 @@ export function ImportRecord({ id }: { id: string }) {
               name: current.committedBy?.name ?? t('people.common.empty'),
               at: instantLabel(current.committedAt, locale),
             })}
+            {/* An invited guardian holds an account, which refuses the undo (#2130, gap analysis round 5, P56). */}
+            {current.purgedAt ? null : (
+              <>
+                {' '}
+                <span data-testid="people-import-invite-closes-undo">
+                  {t('people.imports.record.inviteClosesUndo')}
+                </span>
+              </>
+            )}
             {/* The next step after the import (family invitations spec DD-FI09; #1846). */}
             {features['people.accounts.manage'] ? (
               <>
