@@ -19,6 +19,7 @@ const EXPECTED = {
   closed: ['neutral', 'calendar-x'],
   info: ['info', 'info'],
   people: ['info', 'users'],
+  late: ['neutral', 'timer'],
 }
 
 test('the status map covers exactly the tokens.md statuses', () => {

@@ -8,7 +8,15 @@ import { AppProviders } from '@/components/AppProviders'
 import { resolveLocalizedAppMetadata } from '@/lib/metadata'
 import { APPLE_TOUCH_ICON_SIZE, WEB_APP_ICON_PATH } from '@/modules/club_core/lib/web-app'
 import { requestThemeColor } from '@/modules/club_core/services/request-club'
-import { EARLY_INSTALL_OFFER_SCRIPT, lightDefaultThemeInitScript } from '@vereino/core'
+import {
+  EARLY_INSTALL_OFFER_SCRIPT,
+  STYLE_SURFACE_HEADER,
+  lightDefaultThemeInitScript,
+  parseStyleRefresh,
+  styleRefreshHtmlAttributes,
+  styleSurfaceFromHeader,
+} from '@vereino/core'
+import { STYLE_FONT_VARIABLE_CLASSES } from './style-fonts'
 import { getPasswordPolicy } from '@open-mercato/shared/lib/auth/passwordPolicy'
 import { PasswordPolicyBridge } from '@/components/PasswordPolicyBridge'
 
@@ -44,7 +52,16 @@ export default async function RootLayout(props: RootLayoutProps) {
 }
 
 async function renderRootLayout({ children }: RootLayoutProps) {
-  const nonce = (await headers()).get('x-nonce') ?? undefined
+  const requestHeaders = await headers()
+  const nonce = requestHeaders.get('x-nonce') ?? undefined
+  // The new app style (`.ai/specs/2026-12-30-vereino-new-app-style.md` DD-VS07, #2162): the class `vr` and
+  // `data-surface` on `<html>` switch the scoped token values of `vereino-tokens.css` on, only when
+  // `VEREINO_STYLE_REFRESH` covers the surface the proxy named. On `<html>`, so portalled dialogs and the tokens the
+  // platform derives at `:root` take the scoped values too; server-rendered, so there is no flash.
+  const style = styleRefreshHtmlAttributes(
+    parseStyleRefresh(process.env.VEREINO_STYLE_REFRESH).mode,
+    styleSurfaceFromHeader(requestHeaders.get(STYLE_SURFACE_HEADER)),
+  )
   // Resolved server-side (the tenant's Settings selection needs a container and
   // the app registry) and handed to the client provider, which can read neither.
   const supportedLocales = await resolveSupportedLocalesForServerRender()
@@ -56,7 +73,12 @@ async function renderRootLayout({ children }: RootLayoutProps) {
   // The platform's password forms read the policy in the browser, where `OM_PASSWORD_*` is not set (#779).
   const passwordPolicy = getPasswordPolicy()
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html
+      lang={locale}
+      className={[STYLE_FONT_VARIABLE_CLASSES, style.className].filter(Boolean).join(' ')}
+      data-surface={style['data-surface']}
+      suppressHydrationWarning
+    >
       <head>
         {/* Keeps an install offer fired before hydration for the member menu's "Install" (D-045, #873); the CSP admits it by nonce (#498). */}
         <script id="vereino-install-offer" nonce={nonce} dangerouslySetInnerHTML={{ __html: EARLY_INSTALL_OFFER_SCRIPT }} />

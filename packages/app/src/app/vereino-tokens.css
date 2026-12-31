@@ -28,3 +28,155 @@
 :root {
   --member-nav-height: calc(4rem + 1px + env(safe-area-inset-bottom));
 }
+
+/* ═══ The new app style (`.ai/specs/2026-12-30-vereino-new-app-style.md`, phase 1; D-074; #2162) ═══
+ * Behind the instance switch `VEREINO_STYLE_REFRESH` (DD-VS07): the root layout writes the class `vr` and `data-surface`
+ * (`member` | `panel`) on `<html>` only when the switch covers the request's surface, so every rule below that starts
+ * with `html.vr` applies only then; with the switch `off` the page renders the platform values exactly as before.
+ * The new tokens (`--awaiting-*`, `--person-*`, `--club-pattern-opacity`, `--font-display`) are declared everywhere,
+ * but only components of the new look use them. Their values and contrast are data in `@vereino/core`
+ * (`style-refresh-tokens.ts`, TEST-VS01), whose unit test checks that this file declares the same values.
+ *
+ * Tokens the platform derives at `:root` and that resolve with the scoped values, because the scope sits on the same
+ * element (checked in TEST-VS03): `--om-radius-button`, `--om-radius-field`, `--om-radius-card`, `--om-radius-badge`
+ * (set here directly), `--focus-indicator` and `--focus-ring-outer` (= `--foreground`), `--focus-ring-inner`,
+ * `--control` (= `--card`), `--club-accent` / `--club-accent-foreground` (default = the primary pair) and
+ * `--font-sans` (= `--font-geist-sans`). A `.light` subtree inside a dark page re-declares the platform's light values,
+ * so the scoped light values are repeated for `html.vr .light`.
+ */
+@custom-variant refresh (&:is(html.vr *));
+
+/* `xs` (360 px): the decision card's two answer columns; `text-tab` (13 px): the bottom bar's labels, the smallest text
+   of the new look. */
+@theme {
+  --breakpoint-xs: 22.5rem;
+  --text-tab: 0.8125rem;
+}
+
+@theme inline {
+  --color-awaiting: var(--awaiting-bg);
+  --color-awaiting-foreground: var(--awaiting-foreground);
+  --color-awaiting-border: var(--awaiting-border);
+  --color-person-1: var(--person-1);
+  --color-person-1-foreground: var(--person-1-foreground);
+  --color-person-2: var(--person-2);
+  --color-person-2-foreground: var(--person-2-foreground);
+  --color-person-3: var(--person-3);
+  --color-person-3-foreground: var(--person-3-foreground);
+  --color-person-4: var(--person-4);
+  --color-person-4-foreground: var(--person-4-foreground);
+  --color-person-5: var(--person-5);
+  --color-person-5-foreground: var(--person-5-foreground);
+  --font-heading: var(--font-display);
+}
+
+/* New tokens, light (DD-VS05 yellow = "waits for your decision or action"; REQ-VS04 child colours, hues 183°–321°). */
+:root,
+.light {
+  --awaiting-bg: #ffe9a8;
+  --awaiting-foreground: #131a26;
+  --awaiting-border: #8a6100;
+  --person-1: #1b4b9b;
+  --person-1-foreground: #ffffff;
+  --person-2: #5b3fb8;
+  --person-2-foreground: #ffffff;
+  --person-3: #0f6e74;
+  --person-3-foreground: #ffffff;
+  --person-4: #a3237a;
+  --person-4-foreground: #ffffff;
+  --person-5: #44546a;
+  --person-5-foreground: #ffffff;
+  --club-pattern-opacity: 0.17;
+  /* Outside the scope the display face is the text face (the system stack), so `font-heading` changes nothing. */
+  --font-display: var(--font-geist-sans);
+}
+
+/* New tokens, dark (DD-VS13): lighter child tints with an ink letter, the dark yellow pair. */
+.dark {
+  --awaiting-bg: #3d2e00;
+  --awaiting-foreground: #ffe9a8;
+  --awaiting-border: #c99a1f;
+  --person-1: #8db2f2;
+  --person-1-foreground: #131a26;
+  --person-2: #b4a2f5;
+  --person-2-foreground: #131a26;
+  --person-3: #5fc9cf;
+  --person-3-foreground: #131a26;
+  --person-4: #ee97cf;
+  --person-4-foreground: #131a26;
+  --person-5: #a7b4c8;
+  --person-5-foreground: #131a26;
+}
+
+/* Scoped, both themes: type (DD-VS02: Roboto for text, Manrope for display), radii (cards 14 px, buttons and fields
+   10 px, tags 6 px) and the one yellow: the warning kind of `StatusTag` and `Alert` takes the `--awaiting-*` pair
+   (DD-VS05). `--status-warning-border` is the platform `Alert` light background, so it gets the yellow fill too. */
+html.vr,
+html.vr .light {
+  --font-geist-sans: var(--font-roboto-latin), var(--font-roboto-latin-ext), ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-manrope-latin), var(--font-manrope-latin-ext), var(--font-geist-sans);
+  --radius: 0.75rem;
+  --om-radius-button: 0.625rem;
+  --om-radius-field: 0.625rem;
+  --om-radius-card: 0.875rem;
+  --om-radius-badge: 0.375rem;
+  --status-warning-bg: var(--awaiting-bg);
+  --status-warning-text: var(--awaiting-foreground);
+  --status-warning-border: var(--awaiting-bg);
+  --status-warning-icon: var(--awaiting-border);
+}
+
+/* Scoped, light (DD-VS01): the proposal's page, card, ink, muted text, borders and field borders. Dark keeps the
+   platform values (DD-VS13). */
+html.vr:not(.dark),
+html.vr .light {
+  --background: #f2f4f7;
+  --card: #ffffff;
+  --card-foreground: #131a26;
+  --popover: #ffffff;
+  --popover-foreground: #131a26;
+  --foreground: #131a26;
+  --muted-foreground: #566070;
+  --primary: #131a26;
+  --primary-foreground: #ffffff;
+  --border: #dde2e9;
+  --input: #7c8696;
+  --ring: #7c8696;
+  /* green-700: the platform's green-600 is 2.92:1 on the scoped page, under 3:1 for a swatch or an icon (TEST-R12). */
+  --status-success-icon: #15803d;
+  /* red-700: the platform's red-600 is 4.38:1 on the scoped page, under 4.5:1 for the error texts (`text-destructive`)
+     that sit on it (field errors, error summaries); red-700 is 5.87 on the page and 6.47 on a card or under white. */
+  --destructive: #b91c1c;
+}
+
+/* Scoped typography: member pages read body text at 17 px / 1.35 (the panel keeps the platform sizes); headings and
+   buttons use the display face. In the base layer, so a heading's or button's own weight or font utility still wins. */
+html.vr[data-surface='member'] body {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+@layer base {
+  html.vr :is(h1, h2, h3) {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  html.vr [data-slot='button'] {
+    font-family: var(--font-display);
+  }
+}
+
+/* The active tab's 4 px indicator (DD-VS06): the club colour where it reaches 3:1 on that theme's page and card, else
+   `--foreground`. `MemberShell` sets `--club-indicator-light` / `--club-indicator-dark` only for a colour that passes
+   (`accentIndicatorColors` in @vereino/core). The dark value is a top-level rule with the platform's dark-variant
+   condition (`.dark *` outside a `.light` subtree), not a selector nested in `@utility`. */
+@utility bg-club-indicator {
+  background-color: var(--club-indicator-light, var(--foreground));
+}
+@layer utilities {
+  .dark .bg-club-indicator:not(.light *) {
+    background-color: var(--club-indicator-dark, var(--foreground));
+  }
+}

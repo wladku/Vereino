@@ -13,6 +13,8 @@ import {
   REQUIRED_VARIABLES,
   runCli,
   senderAddress,
+  STYLE_REFRESH_VALUES,
+  styleRefreshProblem,
   VEREINO_ENVIRONMENTS,
 } from '../vereino-boot-env.mjs'
 
@@ -408,4 +410,15 @@ test('senderAddress reads the address of a bare or named sender', () => {
   assert.equal(senderAddress('"Club A via Vereino" < noreply@mail.example.org >'), 'noreply@mail.example.org')
   assert.equal(senderAddress('Vereino <>'), null)
   assert.equal(senderAddress('noreply'), null)
+})
+
+test('VEREINO_STYLE_REFRESH: unset or a known value is quiet, anything else warns without the value (#2162)', () => {
+  assert.deepEqual(STYLE_REFRESH_VALUES, ['off', 'member', 'all'])
+  for (const value of [undefined, '', ' off', 'MEMBER', 'all']) {
+    assert.equal(styleRefreshProblem({ VEREINO_STYLE_REFRESH: value }), null, String(value))
+  }
+  const warning = styleRefreshProblem({ VEREINO_STYLE_REFRESH: 'secret-on' })
+  assert.match(warning, /^VEREINO_STYLE_REFRESH is not off, member, all: the app runs with the switch off/)
+  assert.doesNotMatch(warning, /secret-on/)
+  assert.ok(findBootEnvWarnings({ VEREINO_STYLE_REFRESH: 'on' }).includes(warning))
 })

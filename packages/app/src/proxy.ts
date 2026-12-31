@@ -11,9 +11,11 @@ import { resolveDocumentsCollaborationCspOrigins } from '@open-mercato/documents
 import {
   CROSS_SITE_REQUEST_ERROR_CODE,
   RADIX_SELECT_VIEWPORT_STYLE_HASH,
+  STYLE_SURFACE_HEADER,
   crossSiteApiVerdict,
   framePolicy,
   requestFrameAncestors,
+  styleSurfaceOf,
   withStyleHashes,
 } from '@vereino/core'
 
@@ -62,6 +64,9 @@ export async function proxy(req: NextRequest) {
   const policy = withStyleHashes(contentSecurityPolicy, [RADIX_SELECT_VIEWPORT_STYLE_HASH])
   const passThrough = () => {
     requestHeaders.set('x-next-url', req.nextUrl.pathname)
+    // The new app style (DD-VS07, #2162): the root layout scopes the look by this surface (`panel` for `/backend/**`,
+    // `member` for every other page); set on every page, so a header a client sends is always replaced.
+    requestHeaders.set(STYLE_SURFACE_HEADER, styleSurfaceOf(req.nextUrl.pathname))
     const response = NextResponse.next({ request: { headers: requestHeaders } })
     response.headers.set('Content-Security-Policy', policy)
     // The config sends `SAMEORIGIN` on every path outside `/embed`; the proxy sends it on every page it answers, so a

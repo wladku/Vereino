@@ -27,7 +27,7 @@ describe('MemberShell', () => {
     const html = render()
     expect(html).toContain('data-testid="club-name"><span>KS Avocado</span>')
     expect(html).toContain('<nav aria-label="Member area"')
-    expect(html).toMatch(/<a href="\/club" class="[^"]*text-primary font-semibold" aria-current="page"><svg/)
+    expect(html).toMatch(/<a href="\/club" class="[^"]*text-primary font-semibold refresh:text-foreground refresh:font-bold" aria-current="page"><span aria-hidden="true" class="[^"]*" data-testid="club-tab-indicator"><\/span><svg/)
     expect(html).toMatch(/<a href="\/club\/calendar" class="[^"]*text-muted-foreground hover:text-foreground"><svg/)
     expect(html).toContain('<form action="/api/auth/logout" method="post">')
     expect(html).toContain('<main class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 pb-28"><p>body</p></main>')
@@ -37,7 +37,7 @@ describe('MemberShell', () => {
   it('renders the logo only when the brand has one', () => {
     const html = render({ brand: { name: 'KS Avocado', logoUrl: '/logo.png' } })
     expect(html).toContain(
-      '<img src="/logo.png" alt="" width="32" height="32" class="bg-muted size-8 rounded object-contain" data-testid="club-logo"/>',
+      '<img src="/logo.png" alt="" width="32" height="32" class="bg-muted refresh:size-10 refresh:rounded-md size-8 rounded object-contain" data-testid="club-logo"/>',
     )
   })
 

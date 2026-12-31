@@ -31,6 +31,9 @@ export async function register(): Promise<void> {
       nodeProcess.exit(1)
     }
     for (const warning of findBootEnvWarnings(process.env)) process.stderr.write(`[vereino] Warning: ${warning}\n`)
+    // The new app style switch (DD-VS07, #2162): the active value, one of off, member, all.
+    const { parseStyleRefresh } = await import('@vereino/core')
+    process.stdout.write(`[vereino] VEREINO_STYLE_REFRESH: ${parseStyleRefresh(process.env.VEREINO_STYLE_REFRESH).mode}\n`)
     // Vereino local patch (enterprise package spec DD-E03, #713): refuse to start when the Enterprise build switch,
     // the installed `@vereino/enterprise` package and the generated module registry disagree.
     const { enterpriseBuildFacts } = await import('@/modules/foundation/services/enterprise-build')

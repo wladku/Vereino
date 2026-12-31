@@ -233,7 +233,24 @@ export function findBootEnvWarnings(env) {
   }
   const sender = operatorSenderProblem(env)
   if (sender !== null) warnings.push(sender)
+  const style = styleRefreshProblem(env)
+  if (style !== null) warnings.push(style)
   return warnings
+}
+
+/** The values of `VEREINO_STYLE_REFRESH` (`parseStyleRefresh` in `@vereino/core`, which the app reads it with). */
+export const STYLE_REFRESH_VALUES = ['off', 'member', 'all']
+
+/**
+ * The new app style switch (`.ai/specs/2026-12-30-vereino-new-app-style.md` DD-VS07, #2162): an unknown value runs the
+ * old look (`off`), with this warning on start. Names the variable, never its value.
+ * @param {Record<string, string | undefined>} env
+ * @returns {string | null}
+ */
+export function styleRefreshProblem(env) {
+  const value = (env.VEREINO_STYLE_REFRESH ?? '').trim().toLowerCase()
+  if (value === '' || STYLE_REFRESH_VALUES.includes(value)) return null
+  return `VEREINO_STYLE_REFRESH is not ${STYLE_REFRESH_VALUES.join(', ')}: the app runs with the switch off (docs/ops/deploy.md)`
 }
 
 /** The variables the platform reads, in order, for the operator e-mail sender (`resolveDefaultEmailFromAddress`). */

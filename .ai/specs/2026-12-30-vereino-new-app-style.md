@@ -1,7 +1,7 @@
 # Vereino — The new app style, in phases (from the proposal in PR #2088)
 
 **Date**: 2026-12-30
-**Status**: Ready for implementation — approved by the owner on 2026-12-31 ([owner decision on #2147](https://github.com/wladku/Vereino/issues/2147#issuecomment-8252164403): Q-VS01…Q-VS07 answered as recommended; decision record D-074)
+**Status**: In progress — approved by the owner on 2026-12-31 ([owner decision on #2147](https://github.com/wladku/Vereino/issues/2147#issuecomment-8252164403): Q-VS01…Q-VS07 answered as recommended; decision record D-074)
 
 > Use `om-spec-writing` for every new application, multi-module feature, or other non-trivial business slice. Keep every section below; write `N/A — {reason}` when a section does not apply. Change the status to `Ready for implementation` only after every blocking open question is resolved and the traceability table covers every requirement.
 
