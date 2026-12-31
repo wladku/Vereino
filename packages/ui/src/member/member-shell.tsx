@@ -153,7 +153,7 @@ function MorePeople({ people }: { people: MemberShellPeople }) {
   const wardIds = people.wards.map((ward) => ward.personId)
   return (
     <div className="refresh:flex hidden flex-col gap-1 border-b pb-1" data-testid="club-more-people">
-      <p id={headingId} className="text-muted-foreground px-3 pt-2 text-xs font-medium">
+      <p id={headingId} className="text-muted-foreground text-tab px-3 pt-2 font-medium">
         {people.label}
       </p>
       <ul aria-labelledby={headingId} className="flex flex-col">
