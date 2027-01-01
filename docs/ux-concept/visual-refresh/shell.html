@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vereino: visual refresh mockup</title>
+<style>
+/*FONTS*/
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { display: flex; flex-direction: column; background: #dde2e9; color: #131a26; font-family: Roboto, 'Segoe UI', sans-serif; }
+#bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #131a26; color: #ffffff; }
+#bar label { font-weight: 700; }
+#bar select { flex: 1; min-width: 0; max-width: 340px; height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: #ffffff; color: #131a26; font: 500 16px Roboto, sans-serif; }
+#bar p { margin: 0 0 0 auto; font-size: 15px; }
+#stage { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; }
+#screen { min-height: 100%; margin: 0 auto; background: #f2f4f7; }
+#screen a { color: #131a26; }
+#screen :is(a, button, input, textarea):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 2px #ffffff; }
+#screen header :is(a, button):focus-visible { outline-color: #ffffff; box-shadow: 0 0 0 2px var(--accent); }
+.pay { background: #ffffff; color: var(--accent); }
+a:is(:hover, :active, :focus-visible) .pay { background: var(--accent); color: #ffffff; }
+@media (max-width: 700px) { #bar p { display: none; } }
+</style>
+</head>
+<body>
+<div id="bar"><label for="picker">Ekran</label><select id="picker"><!--OPTIONS--></select><p>Makieta, dane są fikcyjne.</p></div>
+<div id="stage"><div id="screen"></div></div>
+<script>
+/*RUNTIME*/
+</script>
+<script>
+const SCREENS = /*SCREENS*/
+const PHONE_WIDTH = 390
+const DESKTOP_MIN_WIDTH = 1100
+const stage = document.getElementById('stage')
+const mount = document.getElementById('screen')
+const picker = document.getElementById('picker')
+
+function fit() {
+  const wide = picker.value === 'admin-dashboard'
+  const available = stage.clientWidth
+  const width = wide ? Math.max(available, DESKTOP_MIN_WIDTH) : PHONE_WIDTH
+  const zoom = wide || available < 700 ? available / width : 1
+  mount.style.width = `${width}px`
+  mount.style.zoom = zoom
+  mount.style.minHeight = `${stage.clientHeight / zoom}px`
+}
+
+function show() {
+  const name = SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'guardian-today'
+  picker.value = name
+  openScreen(mount, SCREENS[name])
+  stage.scrollTop = 0
+  fit()
+}
+
+picker.addEventListener('change', () => { location.hash = picker.value })
+addEventListener('hashchange', show)
+addEventListener('resize', fit)
+show()
+</script>
+</body>
+</html>

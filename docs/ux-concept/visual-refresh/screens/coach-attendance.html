@@ -1,0 +1,75 @@
+<template>
+<div style="--accent: {{accent}}; width: 390px; min-height: 1180px; box-sizing: border-box; display: flex; flex-direction: column; background: #F2F4F7; color: #131A26; font-family: Roboto, 'Segoe UI', sans-serif; font-size: 17px; line-height: 1.35">
+<header style="position: relative; overflow: hidden; background: {{accent}}; color: #FFFFFF; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 18px">
+<svg viewBox="0 0 600 400" fill="none" stroke="#FFFFFF" stroke-opacity="0.17" stroke-width="3" aria-hidden="true" style="position: absolute; width: 560px; right: -265px; top: 30px; transform: rotate(-14deg)"><path d="M20 20h560v360H20zM300 20v360"/><circle cx="300" cy="200" r="62"/><circle cx="300" cy="200" r="3"/><path d="M20 100h96v200H20M20 150h38v100H20M580 100h-96v200h96M580 150h-38v100h38M116 160a50 50 0 0 1 0 80M484 160a50 50 0 0 0 0 80"/></svg>
+<div style="position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px"><a href="#coach-today" aria-label="Wróć" style="width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #FFFFFF"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m15 5-7 7 7 7"/></svg></a><span style="font-size: 16px; font-weight: 500">KS Victoria</span></div>
+<h1 style="position: relative; margin: 0; font-family: Manrope, 'Segoe UI', sans-serif; font-size: 28px; line-height: 1.05; font-weight: 800; letter-spacing: -0.5px">Orlik młodszy</h1>
+<div style="position: relative; display: flex; align-items: flex-end; gap: 12px"><span style="font-family: Manrope, 'Segoe UI', sans-serif; font-size: 52px; line-height: 0.86; font-weight: 800; letter-spacing: -1.500px">{{ here }}/12</span><span style="font-size: 19px; line-height: 1.15; font-weight: 700">na treningu<br>dziś, 17:00</span></div></header>
+<main style="padding: 22px 20px 28px; display: flex; flex-direction: column; gap: 16px"><button type="button" onclick="{{ fill }}" style="min-height: 48px; box-sizing: border-box; padding: 0 18px; border-radius: 10px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; border: 1.5px solid #8A94A3; background: #FFFFFF; color: #131A26; font-family: Manrope, 'Segoe UI', sans-serif"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Wszyscy zadeklarowani obecni</button><div style="background: #FFFFFF; border-radius: 14px; overflow: hidden">
+<x-for list="{{ ks }}" as="k"><div style="display: flex; align-items: center; gap: 6px; padding: 9px 12px 9px 14px; border-bottom: 1px solid #DDE2E9"><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 700">{{ k.n }}</span><span style="font-size: 15px; line-height: 1.2; color: #566070">{{ k.st }}</span></span><button type="button" aria-label="Obecny" aria-pressed="{{ k.p.on }}" onclick="{{ k.p.go }}" style="width: 46px; height: 46px; flex: none; border-radius: 10px; border: 1.5px solid {{ k.p.bd }}; background: {{ k.p.b }}; color: {{ k.p.c }}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button><button type="button" aria-label="Spóźniony" aria-pressed="{{ k.l.on }}" onclick="{{ k.l.go }}" style="width: 46px; height: 46px; flex: none; border-radius: 10px; border: 1.5px solid {{ k.l.bd }}; background: {{ k.l.b }}; color: {{ k.l.c }}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button type="button" aria-label="Nieobecny" aria-pressed="{{ k.a.on }}" onclick="{{ k.a.go }}" style="width: 46px; height: 46px; flex: none; border-radius: 10px; border: 1.5px solid {{ k.a.bd }}; background: {{ k.a.b }}; color: {{ k.a.c }}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></x-for></div></main>
+<div style="position: sticky; bottom: 0; margin-top: auto; padding: 12px 20px 16px; background: #FFFFFF; border-top: 1px solid #DDE2E9; display: flex; align-items: center; gap: 14px"><span role="status" style="flex: 1; font-size: 15px">{{ info }}</span><button type="button" onclick="{{ save }}" style="min-height: 48px; box-sizing: border-box; padding: 0 18px; border-radius: 10px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; border: 0; background: {{ sb }}; color: #FFFFFF; min-width: 160px; font-family: Manrope, 'Segoe UI', sans-serif">
+<x-if value="{{ isS }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></x-if>{{ sl }}</button></div>
+</div>
+</template>
+<script>
+class Component extends Screen {
+  state = { m: { 0: 'p', 1: 'p', 2: 'l', 3: 'a', 4: 'p' }, saved: false, was: false }
+
+  renderVals() {
+    const s = this.state
+    const set = (o) => () => this.setState(o)
+    const lab = { p: 'Obecny', l: 'Spóźniony', a: 'Nieobecny' }
+    const colr = { p: '#14693A', l: '#FFC94D', a: '#A8443F' }
+    const mk = (i, v) => ({
+      on: s.m[i] === v,
+      b: s.m[i] === v ? colr[v] : '#FFFFFF',
+      c: s.m[i] === v && v !== 'l' ? '#FFFFFF' : '#131A26',
+      bd: s.m[i] === v ? colr[v] : '#8A94A3',
+      go: () => this.setState({ m: { ...s.m, [i]: s.m[i] === v ? undefined : v }, saved: false }),
+    })
+    const ks = [
+      'Bartek Nowicki',
+      'Jaś Nowak',
+      'Adam Wójcik',
+      'Franek Lis',
+      'Igor Mazur',
+      'Kuba Pawlak',
+      'Leon Sikora',
+      'Miłosz Baran',
+      'Oskar Duda',
+      'Staś Kubiak',
+      'Tymek Zając',
+      'Wojtek Górski',
+    ].map((n, i) => ({
+      n,
+      st: s.m[i] ? lab[s.m[i]] : i === 3 ? 'Zgłoszona nieobecność' : 'Oczekiwany',
+      p: mk(i, 'p'),
+      l: mk(i, 'l'),
+      a: mk(i, 'a'),
+    }))
+    const cnt = Object.values(s.m).filter(Boolean).length
+    const here = Object.values(s.m).filter((v) => v === 'p' || v === 'l').length
+    return {
+      accent: this.props.accent ?? '#0D6B4E',
+      ks,
+      here,
+      info: s.saved
+        ? 'Obecność zapisana'
+        : s.was
+          ? 'Masz niezapisane zmiany'
+          : cnt === 12
+            ? 'Wszyscy zaznaczeni'
+            : 'Do zaznaczenia: ' + (12 - cnt),
+      save: set({ saved: true, was: true }),
+      sb: s.saved ? '#14693A' : s.was ? '#566070' : '#131A26',
+      sl: s.saved ? 'Zapisano' : s.was ? 'Zapisz zmiany' : 'Zapisz',
+      isS: s.saved,
+      fill: () => {
+        const m = { ...s.m }
+        for (let i = 0; i < 12; i++) if (!m[i] && i !== 3) m[i] = 'p'
+        this.setState({ m, saved: false })
+      },
+    }
+  }
+}
+</script>
