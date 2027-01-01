@@ -7,9 +7,14 @@
 // axis, never the page. The blocks repeat what "Wpisy dnia" lists as text, so they are hidden from assistive
 // technology. A recorded exception to the shared components (DD-R01): colours come from the semantic status tokens of
 // `KIND_TAGS` and `ZONE_TAGS` (the mockup's colours, #495), no hard-coded colours, and nothing animates under reduced
-// motion.
+// motion. In the new look (new app style spec, phase 3, `coach-booking`; #2164) a busy slot is marked by a word and a
+// pattern as well as its colour: each block starts with its kind's word where its text does not already name it, and
+// carries diagonal stripes drawn in its own text colour (`currentColor`, no colour literal); a block too short for its
+// text keeps the full text in its tooltip (DD-VS10; the list below carries it for assistive technology). The axis sits
+// on a card, the legend uses the 13 px tab size.
 import * as React from 'react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useStyleRefresh } from '@vereino/ui'
 import {
   axisBounds,
   axisHours,
@@ -64,6 +69,16 @@ const KIND_BORDERS: Record<CalendarEntryKind, string> = {
   maintenance: 'border-dotted border-2',
 }
 
+/** The kinds whose entry text does not start with a kind word ("Wynajem: …", "Zamknięte: …" already do). */
+const WORDLESS_KINDS: ReadonlySet<CalendarEntryKind> = new Set<CalendarEntryKind>(['session', 'booking', 'maintenance'])
+
+/**
+ * The new look's busy pattern (#2164): diagonal stripes in the block's own text colour, so a busy slot differs from a
+ * free hour by more than colour. Only `currentColor` and `transparent`: no colour literal, the tokens keep the colour.
+ */
+export const BUSY_PATTERN =
+  'repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, currentColor 16%, transparent) 6px 9px)'
+
 const HOUR_COLUMN = 48
 const MIN_LANE = 96
 /** The zone band's width at the left edge of the lanes. */
@@ -74,15 +89,15 @@ export function AxisLegend() {
   const headingId = React.useId()
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1" data-testid="facilities-axis-legend">
-      <h3 id={headingId} className="text-sm font-medium">
+      <h3 id={headingId} className="refresh:font-heading refresh:font-bold text-sm font-medium">
         {t('facilities.axis.legend.title')}
       </h3>
-      <ul className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      <ul className="text-muted-foreground refresh:text-tab refresh:gap-y-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {ZONES.map((zone) => (
           <li key={zone} className="flex items-center gap-1.5" data-legend={zone}>
             <span
               aria-hidden="true"
-              className={`inline-block size-3 shrink-0 rounded-sm border-2 ${SWATCHES[ZONE_TAGS[zone]]}`}
+              className={`refresh:size-4 inline-block size-3 shrink-0 rounded-sm border-2 ${SWATCHES[ZONE_TAGS[zone]]}`}
               data-swatch={ZONE_TAGS[zone]}
             />
             {t(`facilities.zones.zone.${zone}`)}
@@ -92,7 +107,7 @@ export function AxisLegend() {
           <li key={kind} className="flex items-center gap-1.5" data-legend={kind}>
             <span
               aria-hidden="true"
-              className={`inline-block size-3 shrink-0 rounded-sm border-2 ${SWATCHES[KIND_TAGS[kind]]} ${KIND_BORDERS[kind]}`}
+              className={`refresh:size-4 inline-block size-3 shrink-0 rounded-sm border-2 ${SWATCHES[KIND_TAGS[kind]]} ${KIND_BORDERS[kind]}`}
               data-swatch={KIND_TAGS[kind]}
             />
             {t(`facilities.axis.legend.${kind}`)}
@@ -167,6 +182,7 @@ export function DayAxis({
   legend = true,
 }: DayAxisProps) {
   const t = useT()
+  const refresh = useStyleRefresh()
   const spanOf = React.useCallback(
     (entry: CalendarEntry) => ({
       entry,
@@ -206,7 +222,7 @@ export function DayAxis({
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a horizontally scrolling region must be keyboard-focusable (WCAG 2.1.1, axe `scrollable-region-focusable` with four parallel entries at 375 px)
         tabIndex={0}
         aria-label={t('facilities.axis.label', { from: timeOf(bounds.from), to: timeOf(bounds.to) })}
-        className="focus-visible:focus-indicator max-w-full overflow-x-auto rounded-md border"
+        className="focus-visible:focus-indicator refresh:rounded-card refresh:bg-card max-w-full overflow-x-auto rounded-md border"
         data-testid="facilities-axis-scroll"
       >
         <div
@@ -254,35 +270,47 @@ export function DayAxis({
                 />
               )
             })}
-            {laned.map(({ item, lane, lanes: groupLanes }) => (
-              // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut of an aria-hidden block; the keyboard reaches the same action in "Wpisy dnia"
-              <div
-                key={`${item.entry.kind}:${item.entry.id}`}
-                className={`absolute overflow-hidden rounded-md border p-1 text-xs leading-tight break-words ${onEntry ? 'pointer-events-auto cursor-pointer' : ''} ${TONES[KIND_TAGS[item.entry.kind]]} ${KIND_BORDERS[item.entry.kind]}`}
-                style={{
-                  top: axisOffset(item.from, bounds) + 1,
-                  height: Math.max(axisLength(item) - 2, 14),
-                  left: `calc(${String(BAND)}px + (100% - ${String(BAND)}px) * ${String(lane)} / ${String(groupLanes)})`,
-                  width: `calc((100% - ${String(BAND)}px) / ${String(groupLanes)} - 4px)`,
-                }}
-                data-testid={`facilities-axis-entry-${item.entry.id}`}
-                data-kind={item.entry.kind}
-                data-lane={lane}
-                data-lanes={groupLanes}
-                // Last: the design-system check reads an opening tag up to its first `>`, which an arrow would end.
-                onClick={
-                  onEntry
-                    ? () => {
-                        onEntry(item.entry)
-                      }
-                    : undefined
-                }
-              >
-                <strong className="tabular-nums">{entryRange(item.entry, timeZone)}</strong>{' '}
-                {dayEntryText(t, item.entry, redacted)}
-                {item.entry.needsReschedule ? ` · ${t('facilities.places.entry.needsReschedule')}` : null}
-              </div>
-            ))}
+            {laned.map(({ item, lane, lanes: groupLanes }) => {
+              const kindWord = t(`facilities.places.kind.${item.entry.kind}`)
+              const text = `${entryRange(item.entry, timeZone)} ${dayEntryText(t, item.entry, redacted)}${item.entry.needsReschedule ? ` · ${t('facilities.places.entry.needsReschedule')}` : ''}`
+              return (
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a pointer shortcut of an aria-hidden block; the keyboard reaches the same action in "Wpisy dnia"
+                <div
+                  key={`${item.entry.kind}:${item.entry.id}`}
+                  title={refresh ? (WORDLESS_KINDS.has(item.entry.kind) ? `${kindWord}: ${text}` : text) : undefined}
+                  className={`refresh:text-tab absolute overflow-hidden rounded-md border p-1 text-xs leading-tight break-words ${onEntry ? 'pointer-events-auto cursor-pointer' : ''} ${TONES[KIND_TAGS[item.entry.kind]]} ${KIND_BORDERS[item.entry.kind]}`}
+                  style={{
+                    top: axisOffset(item.from, bounds) + 1,
+                    height: Math.max(axisLength(item) - 2, 14),
+                    left: `calc(${String(BAND)}px + (100% - ${String(BAND)}px) * ${String(lane)} / ${String(groupLanes)})`,
+                    width: `calc((100% - ${String(BAND)}px) / ${String(groupLanes)} - 4px)`,
+                    ...(refresh ? { backgroundImage: BUSY_PATTERN } : {}),
+                  }}
+                  data-busy-pattern={refresh ? 'true' : undefined}
+                  data-testid={`facilities-axis-entry-${item.entry.id}`}
+                  data-kind={item.entry.kind}
+                  data-lane={lane}
+                  data-lanes={groupLanes}
+                  // Last: the design-system check reads an opening tag up to its first `>`, which an arrow would end.
+                  onClick={
+                    onEntry
+                      ? () => {
+                          onEntry(item.entry)
+                        }
+                      : undefined
+                  }
+                >
+                  {refresh && WORDLESS_KINDS.has(item.entry.kind) ? (
+                    <span className="block font-bold" data-entry-word="">
+                      {kindWord}
+                    </span>
+                  ) : null}
+                  <strong className="tabular-nums">{entryRange(item.entry, timeZone)}</strong>{' '}
+                  {dayEntryText(t, item.entry, redacted)}
+                  {item.entry.needsReschedule ? ` · ${t('facilities.places.entry.needsReschedule')}` : null}
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>

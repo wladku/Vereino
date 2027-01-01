@@ -4,7 +4,7 @@
 // day as a link to that day, with the legend once above them; a free hour and an entry block act as on Day. Below
 // `lg` a week, and a month at every width, is a list of the days that have entries — each day's heading links to the
 // day, and its entries are the "Wpisy dnia" rows with their actions. The axes scroll sideways inside their own
-// focusable region, never the page.
+// focusable region, never the page. New look (new app style spec, phase 3; #2164): the empty text stands on a card.
 import type * as React from 'react'
 import { useLocale, useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatDayHeading } from '@vereino/ui'
@@ -146,7 +146,10 @@ export function RangeEntryList({
   const shown = days.filter((day) => day.entries.length > 0)
   if (shown.length === 0) {
     return (
-      <p className="text-muted-foreground text-sm" data-testid="facilities-range-empty">
+      <p
+        className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 text-sm"
+        data-testid="facilities-range-empty"
+      >
         {t(filtered ? 'facilities.calendar.dayEntries.emptyFiltered' : 'facilities.calendar.range.noEntries')}
       </p>
     )

@@ -12,7 +12,9 @@
 // day redacted and cannot book. Calendar range switch spec REQ-W05 (#784, A-W01): the shared Day / Week / Month
 // switch with the view in the address (`?range=&date=`; without `range` a phone opens on Day, a wider screen on Week);
 // Week is a list of days on a phone and seven axes side by side from `lg`; Month is a list of days. A day's heading
-// opens its Day; an entry opens its details sheet on every range.
+// opens its Day; an entry opens its details sheet on every range. New look (new app style spec, phase 3,
+// `coach-booking`; #2164): the title in the display face; the axis, the day's list and their states restyle themselves
+// (`day-axis/*`).
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -258,7 +260,10 @@ function PlaceDay({ profile, placeId }: { profile: PlacesProfile; placeId: strin
         {t('facilities.places.back')}
       </Link>
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-2xl font-semibold break-words" data-testid="club-place-title">
+        <h1
+          className="refresh:font-heading refresh:font-extrabold text-2xl font-semibold break-words"
+          data-testid="club-place-title"
+        >
           {place?.name ?? t('facilities.places.title')}
         </h1>
         {place?.parentName ? <p className="text-muted-foreground text-sm break-words">{place.parentName}</p> : null}

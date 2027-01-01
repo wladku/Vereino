@@ -5,7 +5,9 @@
 // descendants) in the club's time zone, linking to the place's day. One read: `GET /api/facilities/calendar` without
 // `placeId` for today. A place maintainer without `facilities.view` (#128) sees the places assigned to them; a user who
 // may read neither sees a permission-denied state. A user who may plan maintenance (`maintenance.canPlan`) gets the link
-// "Maintenance" to their task list (`/club/places/maintenance`; REQ-R15, #283).
+// "Maintenance" to their task list (`/club/places/maintenance`; REQ-R15, #283). In the new look (new app style spec,
+// phase 3, `coach-booking`; #2164) each place is an option-like card (14 px radius, 2 px border, the name in the
+// display face, the whole card reacts to hover) with the same two links; the empty state stands on a card.
 import * as React from 'react'
 import Link from 'next/link'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -57,9 +59,12 @@ function PlaceCard({ place, calendar, today }: { place: CalendarPlace; calendar:
     family.has(entry.placeId),
   ).length
   return (
-    <li className="flex flex-col gap-3 rounded-md border p-4" data-testid={`club-places-card-${place.id}`}>
+    <li
+      className="refresh:rounded-card refresh:border-2 refresh:bg-card refresh:hover:border-primary flex flex-col gap-3 rounded-md border p-4"
+      data-testid={`club-places-card-${place.id}`}
+    >
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold break-words">
+        <h2 className="refresh:font-heading refresh:font-extrabold text-lg font-semibold break-words">
           <Link
             className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
             href={placeHref(place.id)}
@@ -73,7 +78,11 @@ function PlaceCard({ place, calendar, today }: { place: CalendarPlace; calendar:
         </p>
       </div>
       <div>
-        <Button asChild variant="outline" className="min-h-11">
+        <Button
+          asChild
+          variant="outline"
+          className="refresh:h-auto refresh:w-full refresh:max-w-full refresh:whitespace-normal min-h-11"
+        >
           <Link href={placeHref(place.id)} data-testid={`club-places-open-${place.id}`}>
             {t('facilities.places.list.open', { place: place.name })}
           </Link>
@@ -120,7 +129,10 @@ function PlacesList({ profile }: { profile: PlacesProfile }) {
     )
   } else if (!query.data.places.some(isBookablePlace)) {
     body = (
-      <div className="flex flex-col items-start gap-2" data-testid="club-places-empty">
+      <div
+        className="refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 flex flex-col items-start gap-2"
+        data-testid="club-places-empty"
+      >
         <p className="text-muted-foreground">{t('facilities.places.list.empty')}</p>
         {placesFeatures.managePlaces ? (
           <Button asChild variant="outline" className="min-h-11">
@@ -148,7 +160,9 @@ function PlacesList({ profile }: { profile: PlacesProfile }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t('facilities.places.title')}</h1>
+        <h1 className="refresh:font-heading refresh:font-extrabold text-2xl font-semibold">
+          {t('facilities.places.title')}
+        </h1>
         {features.logWrite || canPlan ? (
           <div className="flex flex-wrap gap-2">
             {features.logWrite ? (
