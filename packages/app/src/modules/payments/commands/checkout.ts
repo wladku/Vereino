@@ -108,7 +108,8 @@ const createCheckoutCommand: CommandHandler<Record<string, unknown>, CheckoutCre
       total: checkout.amount + checkout.feeAmount,
     }
     const providerKey = checkoutProviderKey()
-    // The club's offered methods (REQ-C14, #302): card by default; BLIK and Przelewy24 when the administrator chose them.
+    // The club's offered methods (REQ-C14, #302): card and BLIK by default (#2187); Przelewy24 when the administrator
+    // chose it.
     const settings = await storedPaymentsSettings(ctx.container, payer.scope)
     const em = ctx.container.resolve<EntityManager>('em').fork()
     let created: Awaited<ReturnType<ReturnType<typeof gatewayService>['createPaymentSession']>>

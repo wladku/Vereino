@@ -147,7 +147,7 @@
   "payments.settings.errors.load": "Nie udało się wczytać ustawień płatności.",
   "payments.settings.errors.save": "Nie udało się zapisać ustawień płatności.",
   "payments.settings.groups.online": "Płatność online",
-  "payments.settings.online.methodsHelp": "Metody, którymi płatnicy mogą zapłacić online. Wybierz co najmniej jedną.",
+  "payments.settings.online.methodsHelp": "Metody, którymi płatnicy mogą zapłacić online. Wybierz co najmniej jedną. Dopóki nie zapiszesz wyboru, płatnicy widzą kartę i BLIK; Przelewy24 dopiero po zaznaczeniu.",
   "payments.settings.online.method.card": "Karta",
   "payments.settings.online.method.blik": "BLIK",
   "payments.settings.online.method.p24": "Przelewy24",
@@ -1430,5 +1430,5 @@
   "payments.startChecklist.steps.fees.title": "Opłaty",
   "payments.startChecklist.steps.fees.hint": "Tylko jeśli klub pobiera opłaty przez Vereino: dodaj opłatę każdej grupy.",
   "payments.startChecklist.steps.online_payment.title": "Płatności online",
-  "payments.startChecklist.steps.online_payment.hint": "Tylko jeśli klub przyjmuje płatności kartą lub BLIK-iem: wpisz klucze Stripe klubu."
+  "payments.startChecklist.steps.online_payment.hint": "Tylko jeśli klub przyjmuje płatności online (kartą i BLIK-iem, chyba że to zmienisz): wpisz klucze Stripe klubu."
 }
