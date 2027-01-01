@@ -7,7 +7,9 @@
 // refusal with the day's hours at the start field (409 `event_place_closed`, REQ-R19, #288); the success message adds
 // how many held requests the booking superseded (`ui.slotModal.supersededN`). Required fields (#1331): the group, the
 // name, the purpose and the section carry `*` and `aria-required`; a save with a missing or wrong field reports the
-// problems (the dialog's first) to the dialog, marks the body's own fields and focuses the first one.
+// problems (the dialog's first) to the dialog, marks the body's own fields and focuses the first one. New app style
+// (coach-booking mockup, phase 3; #2164): the event type and the teams are option cards whose chosen card has a
+// `--primary` border (DD-VS06); the group stays a select, so its control and test id are unchanged. `refresh:` only.
 import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Checkbox } from '@open-mercato/ui/primitives/checkbox'
@@ -242,7 +244,7 @@ export function GroupBody({
               <label
                 key={entry}
                 htmlFor={`${id}-type-${entry}`}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
+                className="refresh:rounded-card refresh:border-2 refresh:bg-card refresh:has-aria-checked:border-primary flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
               >
                 <Radio id={`${id}-type-${entry}`} value={entry} />
                 <span className="text-sm font-medium">{t(`facilities.places.book.type.${entry}`)}</span>
@@ -285,7 +287,7 @@ export function GroupBody({
                 <label
                   key={team.value}
                   htmlFor={checkboxId}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
+                  className="refresh:rounded-card refresh:border-2 refresh:bg-card refresh:has-aria-checked:border-primary flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2"
                 >
                   <Checkbox
                     id={checkboxId}

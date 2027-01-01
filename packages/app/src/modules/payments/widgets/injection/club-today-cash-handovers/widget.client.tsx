@@ -8,6 +8,8 @@
 // how many have waited more than `HANDOVER_REMINDER_DAYS` (the reminder's threshold); with none the row is unchanged.
 // The load error keeps its status off `status`, so the query cache's global 403 handler
 // shows no "Access denied" toast for a row that simply stays hidden (#483).
+// New app style (spec phase 3, coach parts of Today; #2164): the title in the display face, like the other rows of
+// the Shortcuts card; `refresh:` classes only.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -62,7 +64,9 @@ export default function ClubTodayCashHandoversWidget() {
   return (
     <li className={ROW_CLASS}>
       <Link href="/club/cash-handovers" className={LINK_CLASS} data-testid="club-tile-cash-handovers">
-        <span className="font-semibold">{t('payments.cashHandovers.title')}</span>
+        <span className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-semibold">
+          {t('payments.cashHandovers.title')}
+        </span>
         <span className="text-muted-foreground max-w-prose text-sm" data-testid="club-tile-cash-handovers-state">
           {!summary
             ? t('payments.cashHandovers.help')

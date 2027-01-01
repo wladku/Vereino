@@ -2,7 +2,8 @@
 // "Wpisy dnia" under the day axis (facilities parity spec B-23, REQ-R01; #276): every entry of the day as text — the
 // axis's blocks are never the only carrier of information — with its time, kind, what it is and the action the page
 // gives it. Also the entry text both the list and the axis blocks show (the mockup's labels: "Wynajem: {renter}",
-// "Zgłoszenie: {renter} (czeka na akceptację)", "Zamknięte: {note}").
+// "Zgłoszenie: {renter} (czeka na akceptację)", "Zamknięte: {note}"). In the new look (new app style spec, phase 3;
+// #2164) the list is one card of rows and the headings use the display face.
 import * as React from 'react'
 import { Tag } from '@open-mercato/ui/primitives/tag'
 import { StatusTag } from '@vereino/ui'
@@ -70,20 +71,23 @@ export function DayEntries({
       data-date={date}
     >
       {title ? (
-        <h3 id={headingId} className="text-base font-semibold">
+        <h3 id={headingId} className="refresh:font-heading refresh:font-extrabold text-base font-semibold">
           {title}
         </h3>
       ) : (
-        <h2 id={headingId} className="text-lg font-semibold">
+        <h2 id={headingId} className="refresh:font-heading refresh:font-extrabold text-lg font-semibold">
           {t('facilities.calendar.dayEntries')}
         </h2>
       )}
       {entries.length === 0 ? (
-        <p className="text-muted-foreground text-sm" data-testid="facilities-day-entries-empty">
+        <p
+          className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 text-sm"
+          data-testid="facilities-day-entries-empty"
+        >
           {t(filtered ? 'facilities.calendar.dayEntries.emptyFiltered' : 'facilities.calendar.dayEntries.empty')}
         </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-md border">
+        <ul className="refresh:rounded-card refresh:bg-card refresh:overflow-hidden flex flex-col divide-y rounded-md border">
           {entries.map((entry) => {
             const status = (entry.kind === 'rental' || entry.kind === 'request') && entry.status && !redacted
             const text = (

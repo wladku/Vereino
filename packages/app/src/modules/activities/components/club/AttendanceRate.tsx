@@ -55,7 +55,9 @@ export function Rate({ block, t, testId }: { block: Block; t: Translate; testId:
   }
   return (
     <span className="flex flex-wrap items-baseline gap-x-2" data-testid={testId}>
-      <span className="font-semibold tabular-nums">{percent(block.ratePct)}</span>
+      <span className="refresh:font-heading refresh:text-2xl refresh:font-extrabold font-semibold tabular-nums">
+        {percent(block.ratePct)}
+      </span>
       {block.excused > 0 && block.excusedPct !== null ? (
         <span className="text-muted-foreground text-sm tabular-nums">
           {t('activities.attendanceStats.excusedShare', { value: percent(block.excusedPct) })}

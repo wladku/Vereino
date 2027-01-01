@@ -8,6 +8,9 @@
 // The platform feature check runs first, so a caller without `payments.groups.view` (a guardian, an attendant) makes no
 // read the route refuses; the load error keeps its status off `status`, so the query cache's global 403 handler shows
 // no "Access denied" toast for a tile that simply stays hidden (#483).
+// New app style (spec phase 3, `coach-today` "My groups' payments"; #2164): the row shows the figures it already has —
+// people to pay, overdue, cash with you — as three large numbers under the title in the display face; the sentence
+// stays for screen readers (the figures are `aria-hidden`), so the testids and the text read are unchanged.
 import * as React from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
@@ -21,7 +24,7 @@ import type { GroupChargesView } from '../../../components/club/coach/coach-clie
 /** A row of Today's "Shortcuts" list (E20-S14 #493): a line under it, the link at least 44 px tall. */
 const ROW_CLASS = 'border-b last:border-b-0'
 const LINK_CLASS =
-  'hover:bg-accent focus-visible:focus-indicator flex min-h-11 flex-col gap-1 rounded-md px-2 py-3 outline-none'
+  'hover:bg-accent focus-visible:focus-indicator refresh:relative refresh:gap-2 flex min-h-11 flex-col gap-1 rounded-md px-2 py-3 outline-none'
 
 const GROUPS_VIEW_FEATURE = 'payments.groups.view'
 
@@ -68,8 +71,31 @@ export default function ClubCoachPaymentsWidget() {
         className={LINK_CLASS}
         data-testid="club-tile-coach-payments"
       >
-        <span className="font-semibold">{t('payments.coach.title')}</span>
-        <span className="text-muted-foreground max-w-prose text-sm" data-testid="club-tile-coach-payments-state">
+        <span className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-semibold">
+          {t('payments.coach.title')}
+        </span>
+        {view && people !== null && overdue !== null ? (
+          <span
+            className="refresh:grid hidden grid-cols-3 gap-2"
+            aria-hidden="true"
+            data-testid="club-tile-coach-payments-figures"
+          >
+            {[
+              { key: 'people', value: String(people), label: t('payments.coach.tile.people') },
+              { key: 'overdue', value: String(overdue), label: t('payments.coach.tile.overdue') },
+              { key: 'cash', value: formatZloty(view.cash.total), label: t('payments.coach.cash.title') },
+            ].map((figure) => (
+              <span key={figure.key} className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-heading text-2xl leading-tight font-extrabold break-words">{figure.value}</span>
+                <span className="text-muted-foreground text-sm break-words">{figure.label}</span>
+              </span>
+            ))}
+          </span>
+        ) : null}
+        <span
+          className={`text-muted-foreground max-w-prose text-sm${view && people !== null && overdue !== null ? 'refresh:sr-only' : ''}`}
+          data-testid="club-tile-coach-payments-state"
+        >
           {view && people !== null && overdue !== null
             ? t('payments.coach.tile.state', {
                 people,
