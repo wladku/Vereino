@@ -61,3 +61,14 @@ must change the branch protection was wrong.
 **Applies to**: `packages/app/.ai/qa/shard-durations.json`, `packages/app/scripts/vereino-shard-plan.mjs`,
 `.github/workflows/ci.yml` (`integration-shard`), the CI stabilization step of `om-auto-fix-pr`, every agent clearing
 a `merge-train-failed` label. Related: lesson `shard-timeout-on-a-slow-runner-marks-a-batch-of-one-culprit`.
+
+**Recurrence (#2194, 2027-01-01)**: ten days after #1868 the suite held 788 files and 386 min of tests (about 3.5 min
+more a day), so twelve shards planned 32 min each; the GitHub-hosted shards of green `main` runs took 48-55 min per job
+(47 min of Playwright time), and batch-of-one runs of PRs #2185 and #2191 hit the 50 min cap with every test green.
+Over the 96 shard reports of eight green full `main` runs (2026-12-31 to 2027-01-01) the Playwright time of a shard ran
+0.87-1.03 times its planned time on the server (shards 1-5, `CI_SELF_HOSTED_SHARDS=5`) and 0.82-1.39 times on
+GitHub-hosted runners. Use the hosted maximum, not 1.3: a merge-train batch runs every shard on GitHub. The table was
+refreshed from those runs and the full suite moved to sixteen shards (24.1 min planned, about 34 min at 1.39 times).
+Refreshing from that many reports needs `node --max-old-space-size=12288` (4.2 GB of `results.json`, the default heap
+runs out). Rule of thumb now: planned load per shard at or below 40 / 1.4, about 28 min; past that, refresh the table
+and raise `MAX_SHARDS`.
