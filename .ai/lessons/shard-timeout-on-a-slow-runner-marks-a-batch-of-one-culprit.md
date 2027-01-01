@@ -21,6 +21,11 @@ and `integration (shard 3/12)` stopped at the Playwright global timeout, not the
 0 unexpected. The 66 tests it shared with the PR's own green run took 40.0 min against 20.9 min (every test about 2x),
 and that runner compiled in 97s against 44s on the PR's runs.
 
+Third occurrence, PR #2191 (2027-01-01, docs only): batch-of-one run 53149934514, `integration (shard 4/12)` stopped
+at `Timed out waiting 3000s for the test suite to run` with `77 passed (50.0m)`, `3 did not run`. This time every
+shard of the batch ran 39-57 min, and the latest green `main` push run 53140693699 already took 48-50 min on shards
+7, 9, 10 and 12: the suite itself is close to the cap, so the margin a slow runner needs is gone.
+
 **Problem**: `checksState` in `scripts/merge-train-plan.mjs` counts `cancelled` and `timed_out` as failed, and
 `judgeBatch` marks a red batch of one as culprit at once, with no rerun. A shard close to its timeout therefore turns
 a slow hosted runner into a failure verdict on an innocent PR, and the train skips it until someone pushes a new commit.
