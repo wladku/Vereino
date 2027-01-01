@@ -7,6 +7,10 @@
 // One form for every screen (payments parity DD-C03, #292): `payerPersonId` opens it with that payer chosen (B-22) and
 // the focus on the amount, `chargeIds` ticks only those charges (a B-32 order row), and `origin` names the screen in
 // the audit context. `receiverName` names who receives the cash under the form, before saving (M-15; REQ-C12, #300).
+// In the new look on the phone page (new app style spec, phase 3, `coach-cash`; #2164) the payers are option cards,
+// the chosen payer a card with the `--primary` border, the charges tick rows on one card, the amounts in the display
+// face, and the saved cash a white card with the success band (`DecisionCard` with an outcome, no actions): there is no
+// undo (LQ-12). Only `origin="phone"` carries the `refresh:` classes, so the panel dialog keeps its look until phase 4.
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -27,7 +31,31 @@ import {
   type CashPayer,
   type CashRecorded,
 } from './cash-client'
-import { clubToday, MemberSwitchField, StatusTag, useClubTimeZone, useClubToday } from '@vereino/ui'
+import {
+  clubToday,
+  DecisionCard,
+  MemberSwitchField,
+  StatusTag,
+  useClubTimeZone,
+  useClubToday,
+  useStyleRefresh,
+} from '@vereino/ui'
+
+/** The new look's classes of the phone page; the panel dialog (every other origin) gets none. */
+const PHONE_CLASS = {
+  payerOption:
+    'refresh:rounded-card refresh:border-2 refresh:border-border refresh:bg-card refresh:p-4 refresh:gap-1 refresh:min-h-14',
+  payerSelected:
+    'refresh:rounded-card refresh:border-2 refresh:border-primary refresh:bg-card refresh:p-4 refresh:items-center',
+  amount: 'refresh:font-heading refresh:text-lg refresh:font-extrabold',
+  charges: 'refresh:gap-0 refresh:overflow-hidden refresh:rounded-card refresh:border refresh:bg-card',
+  charge: 'refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 refresh:p-4',
+  confirm: 'refresh:h-auto refresh:min-h-14 refresh:w-full refresh:text-lg refresh:whitespace-normal',
+} as const
+
+function phoneClass(phone: boolean, key: keyof typeof PHONE_CLASS): string {
+  return phone ? ` ${PHONE_CLASS[key]}` : ''
+}
 
 function wardsLabel(payer: CashPayer): string {
   return payer.wards.map((ward) => personName(ward)).join(', ')
@@ -62,6 +90,10 @@ export function CashAcceptForm({
   const timeZone = useClubTimeZone()
   const today = useClubToday()
   const queryClient = useQueryClient()
+  const phone = origin === 'phone'
+  const refreshed = useStyleRefresh()
+  // The last saved cash, shown as the confirmation card on the phone page in the new look until the next payer.
+  const [saved, setSaved] = React.useState<string | null>(null)
   const ids = {
     search: React.useId(),
     amount: React.useId(),
@@ -147,20 +179,20 @@ export function CashAcceptForm({
     setPending(true)
     setProblem(null)
     setInvalid(null)
+    setSaved(null)
     try {
       const recorded = await recordCash(
         { payerPersonId: payer.payerPersonId, chargeIds: selected, amount: grosz, paidOn, notify, origin },
         t('payments.cash.error'),
       )
-      flash(
-        t('payments.cash.done', {
-          amount: formatMoney(recorded.amount, locale),
-          payer: personName(payer),
-          receipt: recorded.receiptNumber,
-        }),
-        'success',
-      )
+      const done = t('payments.cash.done', {
+        amount: formatMoney(recorded.amount, locale),
+        payer: personName(payer),
+        receipt: recorded.receiptNumber,
+      })
+      flash(done, 'success')
       reset()
+      setSaved(done)
       await queryClient.invalidateQueries({ queryKey: [CASH_QUERY_KEY] })
       await onDone?.(recorded)
     } catch (error: unknown) {
@@ -183,6 +215,14 @@ export function CashAcceptForm({
     const list = payers.data?.items ?? []
     return (
       <div className="flex flex-col gap-3" data-testid="cash-payer-step">
+        {phone && refreshed && saved ? (
+          <DecisionCard
+            id={`${ids.search}-saved`}
+            title={saved}
+            outcome={{ kind: 'success', label: t('payments.cash.doneBand') }}
+            data-testid="cash-saved"
+          />
+        ) : null}
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.search}>{t('payments.cash.payer')}</Label>
           <Input
@@ -210,14 +250,15 @@ export function CashAcceptForm({
             {t('payments.cash.payersEmpty')}
           </p>
         ) : (
-          <ul className="flex flex-col gap-2" aria-label={t('payments.cash.payer')}>
+          <ul className="flex flex-col gap-2" aria-label={t('payments.cash.payer')} data-testid="cash-payer-options">
             {list.map((item) => (
               <li key={item.payerPersonId}>
                 <button
                   type="button"
                   data-testid="cash-payer-option"
-                  className="hover:bg-muted focus-visible:focus-indicator flex min-h-11 w-full flex-col items-start gap-0.5 rounded-md border p-3 text-left"
+                  className={`hover:bg-muted focus-visible:focus-indicator flex min-h-11 w-full flex-col items-start gap-0.5 rounded-md border p-3 text-left${phoneClass(phone, 'payerOption')}`}
                   onClick={() => {
+                    setSaved(null)
                     setChosen(item)
                     setToggled([])
                     setProblem(null)
@@ -225,7 +266,9 @@ export function CashAcceptForm({
                 >
                   <span className="flex w-full flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium">{personName(item)}</span>
-                    <span className="text-sm font-semibold">{formatMoney(item.totalDue, locale)}</span>
+                    <span className={`text-sm font-semibold${phoneClass(phone, 'amount')}`}>
+                      {formatMoney(item.totalDue, locale)}
+                    </span>
                   </span>
                   {item.wards.length > 0 ? (
                     <span className="text-muted-foreground text-sm">
@@ -258,8 +301,11 @@ export function CashAcceptForm({
         void submit()
       }}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-col">
+      <div
+        className={`flex flex-wrap items-start justify-between gap-2${phoneClass(phone, 'payerSelected')}`}
+        data-testid="cash-payer-card"
+      >
+        <div className="refresh:min-w-0 refresh:flex-1 flex flex-col">
           <span className="text-muted-foreground text-sm">{t('payments.cash.payer')}</span>
           <span className="font-medium" data-testid="cash-payer-selected">
             {personName(payer)}
@@ -283,7 +329,9 @@ export function CashAcceptForm({
       </div>
 
       <fieldset className="flex flex-col gap-2" aria-describedby={invalid === 'charges' ? ids.problem : undefined}>
-        <legend className="mb-2 text-sm font-medium">{t('payments.cash.charges')}</legend>
+        <legend className={`mb-2 text-sm font-medium${phone ? 'refresh:text-base refresh:font-bold' : ''}`}>
+          {t('payments.cash.charges')}
+        </legend>
         {charges.isLoading ? (
           <p className="text-muted-foreground text-sm" role="status">
             {t('payments.cash.loading')}
@@ -295,45 +343,49 @@ export function CashAcceptForm({
         ) : items.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t('payments.cash.chargesEmpty')}</p>
         ) : (
-          items.map((item) => {
-            const id = `${ids.charges}-${item.id}`
-            return (
-              <div
-                key={item.id}
-                className="flex min-h-11 items-start gap-3 rounded-md border p-3"
-                data-testid="cash-charge"
-              >
-                <Checkbox
-                  id={id}
-                  className="mt-0.5"
-                  checked={selected.includes(item.id)}
-                  disabled={pending}
-                  onCheckedChange={() => {
-                    setToggled((current) =>
-                      current.includes(item.id)
-                        ? current.filter((chargeId) => chargeId !== item.id)
-                        : [...current, item.id],
-                    )
-                    setTypedAmount(null)
-                  }}
-                />
-                <Label htmlFor={id} className="flex flex-1 flex-col gap-1 font-normal">
-                  <span className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{item.description}</span>
-                    <span className="font-semibold">{formatMoney(item.remaining, locale)}</span>
-                  </span>
-                  <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-                    {item.person ? <span>{personName(item.person)}</span> : null}
-                    <span>{t('payments.ledger.dueOn', { date: formatDueDate(item.dueDate, locale) })}</span>
-                    {item.remaining < item.amountDue ? (
-                      <span>{t('payments.cash.ofAmount', { amount: formatMoney(item.amountDue, locale) })}</span>
-                    ) : null}
-                    {item.overdue ? <StatusTag status="error">{t('payments.charges.overdue')}</StatusTag> : null}
-                  </span>
-                </Label>
-              </div>
-            )
-          })
+          <div className={`flex flex-col gap-2${phoneClass(phone, 'charges')}`}>
+            {items.map((item) => {
+              const id = `${ids.charges}-${item.id}`
+              return (
+                <div
+                  key={item.id}
+                  className={`flex min-h-11 items-start gap-3 rounded-md border p-3${phoneClass(phone, 'charge')}`}
+                  data-testid="cash-charge"
+                >
+                  <Checkbox
+                    id={id}
+                    className="mt-0.5"
+                    checked={selected.includes(item.id)}
+                    disabled={pending}
+                    onCheckedChange={() => {
+                      setToggled((current) =>
+                        current.includes(item.id)
+                          ? current.filter((chargeId) => chargeId !== item.id)
+                          : [...current, item.id],
+                      )
+                      setTypedAmount(null)
+                    }}
+                  />
+                  <Label htmlFor={id} className="flex flex-1 flex-col gap-1 font-normal">
+                    <span className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-medium">{item.description}</span>
+                      <span className={`font-semibold${phoneClass(phone, 'amount')}`}>
+                        {formatMoney(item.remaining, locale)}
+                      </span>
+                    </span>
+                    <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
+                      {item.person ? <span>{personName(item.person)}</span> : null}
+                      <span>{t('payments.ledger.dueOn', { date: formatDueDate(item.dueDate, locale) })}</span>
+                      {item.remaining < item.amountDue ? (
+                        <span>{t('payments.cash.ofAmount', { amount: formatMoney(item.amountDue, locale) })}</span>
+                      ) : null}
+                      {item.overdue ? <StatusTag status="error">{t('payments.charges.overdue')}</StatusTag> : null}
+                    </span>
+                  </Label>
+                </div>
+              )
+            })}
+          </div>
         )}
       </fieldset>
 
@@ -406,7 +458,12 @@ export function CashAcceptForm({
             {t('payments.common.back')}
           </Button>
         ) : null}
-        <Button type="submit" className="min-h-11" data-testid="cash-confirm" disabled={pending || items.length === 0}>
+        <Button
+          type="submit"
+          className={`min-h-11${phoneClass(phone, 'confirm')}`}
+          data-testid="cash-confirm"
+          disabled={pending || items.length === 0}
+        >
           {pending ? t('payments.cash.pending') : t('payments.cash.confirm', { amount: amount || '0' })}
         </Button>
       </div>

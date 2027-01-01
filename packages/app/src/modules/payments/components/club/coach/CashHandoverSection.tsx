@@ -5,6 +5,8 @@
 // rejection with its reason, a confirmation, or cash the club settled without the coach. Payments of a pending
 // handover are still the coach's but cannot be sent again. A caller the route refuses (no `payments.groups.collect`)
 // and a caller with nothing held and no handover see nothing.
+// New app style (spec phase 3, M-18; #2164), `refresh:` classes only: the section and a pending handover on white
+// cards, the payments as tick rows, the amounts and the selected total in the display face.
 import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -84,7 +86,7 @@ function SendForm({
             return (
               <li
                 key={payment.paymentId}
-                className="flex min-h-11 items-start gap-3"
+                className="refresh:border-b refresh:py-2 refresh:last:border-b-0 flex min-h-11 items-start gap-3"
                 data-testid="coach-handover-payment"
               >
                 <Checkbox
@@ -110,7 +112,9 @@ function SendForm({
                       <span className="text-muted-foreground block">{payment.description}</span>
                     ) : null}
                   </span>
-                  <span className="tabular-nums">{formatZloty(payment.amount)}</span>
+                  <span className="refresh:font-heading refresh:font-extrabold tabular-nums">
+                    {formatZloty(payment.amount)}
+                  </span>
                 </label>
               </li>
             )
@@ -118,7 +122,10 @@ function SendForm({
         </ul>
         <p className="flex justify-between border-t pt-2 text-sm font-medium">
           <span>{t('payments.coach.handover.selectedTotal')}</span>
-          <span className="tabular-nums" data-testid="coach-handover-total">
+          <span
+            className="refresh:font-heading refresh:text-lg refresh:font-extrabold tabular-nums"
+            data-testid="coach-handover-total"
+          >
             {formatZloty(total)}
           </span>
         </p>
@@ -155,7 +162,10 @@ function PendingHandover({ handover, t, onDone }: { handover: MyHandover; t: Tra
     }
   }
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3" data-testid="coach-handover-pending">
+    <li
+      className="refresh:rounded-card refresh:bg-card refresh:p-4 flex flex-col gap-2 rounded-md border p-3"
+      data-testid="coach-handover-pending"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium" data-testid="coach-handover-number">
           {handover.number}
@@ -237,12 +247,15 @@ export function CashHandoverSection() {
   if (view.held.length === 0 && view.handovers.length === 0) return null
   return (
     <section
-      className="flex flex-col gap-3 rounded-md border p-4"
+      className="refresh:rounded-card refresh:bg-card refresh:p-5 flex flex-col gap-3 rounded-md border p-4"
       aria-labelledby="coach-handover-heading"
       data-testid="coach-handover"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="coach-handover-heading" className="font-medium">
+        <h2
+          id="coach-handover-heading"
+          className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-medium"
+        >
           {t('payments.coach.handover.title')}
         </h2>
         {free.length > 0 && !open ? (

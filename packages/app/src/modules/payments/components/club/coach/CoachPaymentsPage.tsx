@@ -11,6 +11,10 @@
 // D-042 (#791): "Hand over cash" under "Cash with you" sends a pending handover the treasurer confirms.
 // #1800: after "Accept cash" the child's card is highlighted, kept in view and announced in a live region; a partly
 // paid charge says "paid X of Y · Z left".
+// New app style (spec phase 3, `coach-cash` / M-18; #2164), in `refresh:` classes only, so the old look is unchanged:
+// the title in the display face, "Cash with you", the group card, each child and each campaign on a white card, the
+// group and filter chips as pills (selected = `--primary`), the amounts in the display face, the cash form's charges
+// as tick rows on one card and a full-width confirm button. No undo after the cash (LQ-12).
 import * as React from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -69,6 +73,13 @@ const BADGES: Record<CoachBadge, { status: 'error' | 'success' | 'warning' | 'ne
   open: { status: 'neutral', key: 'payments.charges.status.open' },
 }
 
+/** The new look's white card (`refresh:` only). */
+const CARD_CLASS = 'refresh:rounded-card refresh:bg-card refresh:p-5'
+/** An amount in the display face (`refresh:` only). */
+const AMOUNT_CLASS = 'refresh:font-heading refresh:text-lg refresh:font-extrabold'
+/** A chip of the group and filter rows: a pill in the new look. */
+const CHIP_CLASS = 'refresh:rounded-full refresh:px-4'
+
 /** A charge line's badge, unless its child card already shows the same one (#1466). */
 function statusBadge(charge: CoachCharge, childBadge: CoachBadge | null, t: Translate) {
   const badge = coachChargeBadge(charge)
@@ -86,12 +97,12 @@ function CashWithYou({ cash, t }: { cash: GroupChargesView['cash']; t: Translate
   const listId = React.useId()
   return (
     <section
-      className="flex flex-col gap-2 rounded-md border p-4"
+      className={`flex flex-col gap-2 rounded-md border p-4 ${CARD_CLASS}`}
       data-testid="coach-cash"
       aria-label={t('payments.coach.cash.title')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium">
+        <p className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-medium">
           {t('payments.coach.cash.summary', {
             amount: formatZloty(cash.total),
             count: cash.paymentCount,
@@ -118,7 +129,7 @@ function CashWithYou({ cash, t }: { cash: GroupChargesView['cash']; t: Translate
           {cash.items.map((item) => (
             <li
               key={item.receiptNumber}
-              className="flex flex-wrap justify-between gap-2"
+              className="refresh:border-b refresh:py-2 refresh:last:border-b-0 flex flex-wrap justify-between gap-2"
               data-testid="coach-cash-receipt"
             >
               <span>
@@ -203,19 +214,25 @@ function CashForm({
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-md border p-3"
+      className="refresh:rounded-card refresh:bg-card refresh:p-4 flex flex-col gap-3 rounded-md border p-3"
       data-testid="coach-cash-form"
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}
     >
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">{t('payments.cash.charges')}</legend>
+      <fieldset className="refresh:gap-0 flex flex-col gap-2">
+        <legend className="refresh:text-base refresh:font-bold mb-1 text-sm font-medium">
+          {t('payments.cash.charges')}
+        </legend>
         {collectible.map((charge) => {
           const id = `${ids.charges}-${charge.id}`
           return (
-            <div key={charge.id} className="flex min-h-11 items-start gap-3" data-testid="coach-cash-charge">
+            <div
+              key={charge.id}
+              className="refresh:border-b refresh:py-3 refresh:last-of-type:border-b-0 flex min-h-11 items-start gap-3"
+              data-testid="coach-cash-charge"
+            >
               <Checkbox
                 id={id}
                 className="mt-0.5"
@@ -230,7 +247,7 @@ function CashForm({
               />
               <Label htmlFor={id} className="flex flex-1 flex-wrap justify-between gap-2 font-normal">
                 <span>{charge.description}</span>
-                <span className="font-semibold">{formatZloty(charge.remaining)}</span>
+                <span className={`font-semibold ${AMOUNT_CLASS}`}>{formatZloty(charge.remaining)}</span>
               </Label>
             </div>
           )
@@ -286,7 +303,12 @@ function CashForm({
         <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={onCancel}>
           {t('payments.common.back')}
         </Button>
-        <Button type="submit" className="min-h-11" data-testid="coach-cash-confirm" disabled={pending}>
+        <Button
+          type="submit"
+          className="refresh:h-auto refresh:min-h-14 refresh:w-full refresh:text-lg refresh:whitespace-normal min-h-11"
+          data-testid="coach-cash-confirm"
+          disabled={pending}
+        >
           {pending ? t('payments.cash.pending') : t('payments.cash.confirm', { amount: amount || '0' })}
         </Button>
       </div>
@@ -338,7 +360,9 @@ function ChargeRow({
     >
       <span className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="font-medium">{charge.description}</span>
-        <span className="font-semibold">{formatZloty(charge.remaining > 0 ? charge.remaining : charge.amountDue)}</span>
+        <span className={`font-semibold ${AMOUNT_CLASS}`}>
+          {formatZloty(charge.remaining > 0 ? charge.remaining : charge.amountDue)}
+        </span>
       </span>
       <span className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
         <span>{t('payments.ledger.dueOn', { date: formatDueDate(charge.dueDate, locale) })}</span>
@@ -487,7 +511,7 @@ function ChildCard({
   return (
     <li
       ref={cardRef}
-      className={`flex scroll-mt-28 scroll-mb-24 flex-col gap-3 rounded-md border p-4 motion-safe:transition-colors ${
+      className={`flex scroll-mt-28 scroll-mb-24 flex-col gap-3 rounded-md border p-4 motion-safe:transition-colors ${CARD_CLASS} ${
         highlighted ? 'border-primary bg-primary/5 ring-primary ring-2' : ''
       }`}
       data-testid="coach-child"
@@ -495,12 +519,16 @@ function ChildCard({
       data-highlighted={highlighted ? 'true' : undefined}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 ref={headingRef} tabIndex={-1} className="font-semibold focus:outline-none">
+        <h3
+          ref={headingRef}
+          tabIndex={-1}
+          className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-semibold focus:outline-none"
+        >
           {personName(child)}
         </h3>
         <span className="flex items-center gap-2">
           {child.due > 0 ? (
-            <span className="font-semibold">{formatZloty(child.due)}</span>
+            <span className={`font-semibold ${AMOUNT_CLASS}`}>{formatZloty(child.due)}</span>
           ) : (
             <StatusTag status="success">{t('payments.coach.paid')}</StatusTag>
           )}
@@ -614,7 +642,7 @@ function CampaignCard({
   }
   const collecting = campaign.status === 'open'
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-4" data-testid="coach-campaign">
+    <li className={`flex flex-col gap-2 rounded-md border p-4 ${CARD_CLASS}`} data-testid="coach-campaign">
       <div className="flex flex-col">
         <span className="font-medium">{campaign.name}</span>
         <span className="text-muted-foreground text-sm" data-testid="coach-campaign-state">
@@ -767,7 +795,10 @@ function CoachPayments() {
       <CashWithYou cash={view.cash} t={t} />
       <CashHandoverSection />
       {view.groups.length === 0 || !selected ? (
-        <p className="text-muted-foreground" data-testid="coach-no-groups">
+        <p
+          className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-5"
+          data-testid="coach-no-groups"
+        >
           {t('payments.coach.noGroups')}
         </p>
       ) : (
@@ -783,7 +814,7 @@ function CoachPayments() {
                 key={group.id}
                 type="button"
                 variant={group.id === selected ? 'default' : 'outline'}
-                className="min-h-11 shrink-0"
+                className={`min-h-11 shrink-0 ${CHIP_CLASS}`}
                 aria-pressed={group.id === selected}
                 data-testid="coach-group-chip"
                 data-own={group.own}
@@ -804,7 +835,7 @@ function CoachPayments() {
                 key={String(value)}
                 type="button"
                 variant={due === value ? 'default' : 'outline'}
-                className="min-h-11"
+                className={`min-h-11 ${CHIP_CLASS}`}
                 aria-pressed={due === value}
                 data-testid={value ? 'coach-filter-due' : 'coach-filter-all'}
                 onClick={() => {
@@ -817,12 +848,17 @@ function CoachPayments() {
           </div>
           {view.group ? (
             <section
-              className="bg-muted/40 flex flex-wrap gap-x-6 gap-y-1 rounded-md p-4"
+              className="bg-muted/40 refresh:rounded-card refresh:border refresh:bg-card refresh:p-5 flex flex-wrap gap-x-6 gap-y-1 rounded-md p-4"
               data-testid="coach-group-card"
             >
               <span>
                 {t('payments.coach.groupTotal')}{' '}
-                <strong data-testid="coach-group-total">{formatZloty(view.group.totalDue)}</strong>
+                <strong
+                  className="refresh:font-heading refresh:text-2xl refresh:font-extrabold"
+                  data-testid="coach-group-total"
+                >
+                  {formatZloty(view.group.totalDue)}
+                </strong>
               </span>
               <span>{t('payments.coach.groupOverdue', { count: view.group.peopleOverdue })}</span>
               <span className="text-muted-foreground w-full text-sm" data-testid="coach-group-mode">
@@ -831,7 +867,10 @@ function CoachPayments() {
             </section>
           ) : null}
           {view.children.length === 0 ? (
-            <p className="text-muted-foreground" data-testid="coach-all-paid">
+            <p
+              className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-5"
+              data-testid="coach-all-paid"
+            >
               {t('payments.coach.allPaid')}
             </p>
           ) : (
@@ -851,7 +890,10 @@ function CoachPayments() {
           )}
           {view.campaigns.length > 0 ? (
             <section className="flex flex-col gap-2" aria-labelledby="coach-campaigns-heading">
-              <h2 id="coach-campaigns-heading" className="text-lg font-semibold">
+              <h2
+                id="coach-campaigns-heading"
+                className="refresh:font-heading refresh:text-xl refresh:font-extrabold text-lg font-semibold"
+              >
                 {t('payments.coach.campaigns.title')}
               </h2>
               <ul className="flex flex-col gap-2">
@@ -874,7 +916,9 @@ export function CoachPaymentsPage() {
       {() => (
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold">{t('payments.coach.title')}</h1>
+            <h1 className="refresh:font-heading refresh:text-3xl refresh:font-extrabold text-xl font-semibold">
+              {t('payments.coach.title')}
+            </h1>
             <p className="text-muted-foreground text-sm">{t('payments.coach.help')}</p>
           </div>
           {/* `useSearchParams` needs a Suspense boundary in a production build. */}
