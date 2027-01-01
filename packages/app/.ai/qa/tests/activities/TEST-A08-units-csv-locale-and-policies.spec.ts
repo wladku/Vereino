@@ -88,7 +88,8 @@ test('TEST-A08 the units CSV in the user locale (pl: Polish headers and `;`, en:
     })
     const session = (await sessionsOf(request, club, activityId)).at(0)
     if (!session) throw new Error('[test] the training has no session')
-    const version = await startNow(request, club, session.id)
+    // sameDay: right after midnight on the 1st a start 30 minutes ago falls in the previous month's report (#2184).
+    const version = await startNow(request, club, session.id, { sameDay: true })
     const closed = await saveAttendanceList(
       request,
       family.coach.token,

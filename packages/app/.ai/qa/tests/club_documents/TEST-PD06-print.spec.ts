@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createClub } from '../_fixtures/club'
+import { calendarDate, createClub } from '../_fixtures/club'
 import { signInBrowser, switchBrowserUser } from '../_fixtures/club-structure'
 import { signedInStaff } from '../_fixtures/groups'
 import {
@@ -49,7 +49,9 @@ test('TEST-PD06 the printable confirmation and the printable document version', 
     // API grants.
     const asGuardian = await confirmationPrint(request, docs.g1.token, confirmationId)
     expect(asGuardian.status, JSON.stringify(asGuardian.body)).toBe(200)
-    const birthYear = new Date().getFullYear() - 10
+    // The child was born on the club-zone date (`birthDateTurning`), so the year comes from that date too: the
+    // runner's own clock (UTC) is still in the old year during the first hour of 1 January in Warsaw (#2184).
+    const birthYear = Number(calendarDate().slice(0, 4)) - 10
     expect(asGuardian.body).toMatchObject({ subject: { name: 'Jan Kowalski' }, byRole: 'guardian', channel: 'app' })
     expect([birthYear, birthYear - 1]).toContain((asGuardian.body?.subject as { birthYear: number }).birthYear)
     expect(JSON.stringify(asGuardian.body)).not.toContain('birthDate')

@@ -117,7 +117,8 @@ test('TEST-CS05 closing records who closed the session; a coordinator corrects a
     const bartek = await signedInStaff(request, club, { firstName: 'Bartek', lastName: 'Zastępca', role: 'coach' })
     const piotr = await signedInStaff(request, club, { firstName: 'Piotr', lastName: 'Pomocny', role: 'coach' })
     // Today's sessions, so the session's month is the club's current one whatever the day (a correction is limited to
-    // the current and the previous month).
+    // the current and the previous month). Each is started with `sameDay`, so right after midnight on the 1st it does
+    // not start 30 minutes ago in the previous month and drop out of this month's units report (#2184).
     const today = calendarDate()
 
     // --- J-CS03 part 1: Bartek substitutes for Marek and closes the session ---
@@ -139,7 +140,7 @@ test('TEST-CS05 closing records who closed the session; a coordinator corrects a
     const open = await detail(request, admin, substituted.id)
     expect(open.closedBy).toBeNull()
     expect(open.mayCorrectCoach).toBe(false)
-    const startedSubstituted = await startNow(request, club, substituted.id)
+    const startedSubstituted = await startNow(request, club, substituted.id, { sameDay: true })
     const before = Date.now()
     const closed = await saveAttendanceList(
       request,
@@ -197,7 +198,7 @@ test('TEST-CS05 closing records who closed the session; a coordinator corrects a
       date: today,
       coachPersonId: marek.personId,
     })
-    const startedWrong = await startNow(request, club, wrong.id)
+    const startedWrong = await startNow(request, club, wrong.id, { sameDay: true })
     const closedByMarek = await saveAttendanceList(
       request,
       marek.token,
