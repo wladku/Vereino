@@ -15,8 +15,9 @@ import type { AwilixContainer } from 'awilix'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import type { CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
-import { findActingRole, hasKind, type Scope } from '@vereino/core'
+import { findActingRole, hasKind, type CalendarDate, type Scope } from '@vereino/core'
 import {
+  audienceProvider,
   contactResolver,
   foundationErrors,
   scopeContract,
@@ -26,7 +27,7 @@ import {
   type DispatchService,
   type PagedDeliveries,
 } from '@/modules/foundation'
-import { Thread, ThreadMessage } from '../data/entities'
+import { Thread, ThreadMessage, ThreadParticipant, ThreadRead } from '../data/entities'
 import {
   messageStamps,
   moduleScopeThreadHeaders,
@@ -40,7 +41,15 @@ import {
 } from '../data/queries'
 import { mayDeleteMessage, mayMarkCase } from '../lib/case-rules'
 import {
+  addressedPersonIds,
+  byName,
+  newestAddressedMessageAt,
+  readStatusSummary,
+  wardsByGuardian,
+} from '../lib/read-status'
+import {
   THREAD_READ_KINDS,
+  audienceKindOf,
   excerpt,
   grantIds,
   householdOf,
@@ -614,6 +623,129 @@ export async function threadDeliveries(
     { page: query.page, pageSize: query.pageSize, problemsOnly: query.problemsOnly },
     { ...viewer.scope, scope: viewer.grants },
   )
+}
+
+export type ThreadReadStatusItem = {
+  personId: string
+  name: string | null
+  /** The children of the thread's audience this person is the guardian of, by name; nothing else about them. */
+  wards: Array<{ name: string | null }>
+}
+
+export type ThreadReadStatus = {
+  /** The newest message for everyone the count is measured against; null when the thread has none left. */
+  since: string | null
+  addressedCount: number
+  openedCount: number
+  items: ThreadReadStatusItem[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/**
+ * The audience members of a built-in thread scope today (the persons its provider returns), so a guardian in the list
+ * is named with the child of this audience; none for a module scope, a thread without a scope id or a missing provider.
+ */
+async function audienceMemberIds(viewer: Viewer, header: ThreadHeader, today: CalendarDate): Promise<string[]> {
+  if (!isBuiltInThreadScope(header.scopeType)) return []
+  const kind = audienceKindOf(header.scopeType)
+  if (kind !== 'club' && !header.scopeId) return []
+  const provider = audienceProvider(viewer.container, kind)
+  if (!provider) return []
+  const members = await provider.members(
+    { kind, ids: kind === 'club' ? [] : [header.scopeId as string] },
+    { container: viewer.container, ...viewer.scope, scope: viewer.grants, today },
+  )
+  return [...new Set(members.map((member) => member.personId))]
+}
+
+/**
+ * Who has opened a thread since its newest message for everyone (#2188, DD-M13): "opened by n of m" over the addressed
+ * people (the participants who are not the thread's staff) and one page of those who have not, each once with the
+ * children of the audience they are the guardian of. For the thread's author, the section's coordinator and the club
+ * administrator (the delivery-status rule); anyone else who may open the thread gets 403 `scope_denied`. Only an
+ * in-app open moves a read marker: an e-mail read is not tracked and counts as not opened.
+ */
+export async function threadReadStatus(
+  viewer: Viewer,
+  threadId: string,
+  query: { page?: number; pageSize?: number },
+): Promise<ThreadReadStatus | null> {
+  const em = emOf(viewer)
+  const found = await visibleHeader(em, viewer, threadId)
+  if (!found) return null
+  const { header, staffRole } = found
+  if (!staffRole && !(viewer.personId && viewer.personId === header.authorPersonId)) {
+    return foundationErrors.throw(scopeDenialCode(viewer.grants))
+  }
+  const window = pageWindow(query.page, query.pageSize)
+  const [messages, participants, reads] = await Promise.all([
+    em.find(
+      ThreadMessage,
+      { ...viewer.scope, threadId },
+      { fields: ['id', 'kind', 'supersedesMessageId', 'audience', 'createdAt'], orderBy: { createdAt: 'asc' } },
+    ),
+    em.find(ThreadParticipant, { ...viewer.scope, threadId }, { fields: ['personId', 'reasons'] }),
+    em.find(ThreadRead, { ...viewer.scope, threadId, deletedAt: null }, { fields: ['personId', 'lastReadAt'] }),
+  ])
+  const sinceAt = newestAddressedMessageAt(
+    latestMessages(
+      messages.map((row): MessageRow => ({
+        id: row.id,
+        kind: row.kind,
+        supersedesMessageId: row.supersedesMessageId ?? null,
+        authorPersonId: null,
+        actingRole: '',
+        audience: row.audience,
+        body: null,
+        createdAt: row.createdAt,
+      })),
+    ),
+  )
+  const summary = readStatusSummary(
+    addressedPersonIds(participants),
+    new Map(reads.map((row) => [row.personId, row.lastReadAt])),
+    sinceAt,
+  )
+  const names = await findPersons(viewer.container, viewer.scope, summary.notOpenedIds)
+  const sorted = byName(summary.notOpenedIds.map((personId) => ({ personId, name: personName(names.get(personId)) })))
+  const page = sorted.slice(window.offset, window.offset + window.pageSize)
+  let wardsOf = new Map<string, string[]>()
+  let wardNames: Awaited<ReturnType<typeof findPersons>> = new Map()
+  if (page.length > 0) {
+    const club = await contactResolver(viewer.container).club({
+      container: viewer.container,
+      ...viewer.scope,
+      scope: viewer.grants,
+    })
+    const memberIds = await audienceMemberIds(viewer, header, club.today)
+    if (memberIds.length > 0) {
+      const guardians = await activeGuardians(viewer.container, viewer.scope, memberIds, club.today)
+      wardsOf = wardsByGuardian(
+        guardians,
+        page.map((row) => row.personId),
+      )
+      wardNames = await findPersons(viewer.container, viewer.scope, [...new Set([...wardsOf.values()].flat())])
+    }
+  }
+  const items: ThreadReadStatusItem[] = page.map((row) => ({
+    personId: row.personId,
+    name: row.name,
+    wards: byName(
+      (wardsOf.get(row.personId) ?? []).map((wardId) => ({
+        personId: wardId,
+        name: personName(wardNames.get(wardId)),
+      })),
+    ).map(({ name }) => ({ name })),
+  }))
+  return {
+    since: sinceAt?.toISOString() ?? null,
+    addressedCount: summary.addressedCount,
+    openedCount: summary.openedCount,
+    ...pagedEnvelope(items, sorted.length, window),
+  }
 }
 
 /**

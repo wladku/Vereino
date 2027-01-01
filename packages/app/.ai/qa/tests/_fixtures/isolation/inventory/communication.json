@@ -173,6 +173,9 @@
         }
       ]
     },
+    "/api/communication/threads/[id]/read-status": {
+      "GET": [{ "probe": "foreign-id", "params": { "id": "$B:groupThread" } }]
+    },
     "/api/communication/threads/[id]/messages/[messageId]": {
       "PATCH": [
         {

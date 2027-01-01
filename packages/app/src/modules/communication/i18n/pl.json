@@ -317,5 +317,16 @@
   "communication.notifications.empty": "Nie masz jeszcze powiadomień.",
   "communication.notifications.loading": "Wczytywanie powiadomień…",
   "communication.notifications.errors.load": "Nie udało się wczytać powiadomień.",
-  "communication.notifications.errors.markRead": "Nie udało się oznaczyć powiadomienia jako przeczytanego. Spróbuj ponownie."
+  "communication.notifications.errors.markRead": "Nie udało się oznaczyć powiadomienia jako przeczytanego. Spróbuj ponownie.",
+  "communication.readStatus.count": "Otworzyło {opened} z {addressed}",
+  "communication.readStatus.emailNote": "Liczymy otwarcia w aplikacji od najnowszej wiadomości. Odczytów e-maili nie śledzimy, więc osoba, która przeczytała tylko e-mail, liczy się jako ta, która nie otworzyła.",
+  "communication.readStatus.error": "Nie udało się wczytać, kto otworzył ten wątek.",
+  "communication.readStatus.guardianOf": "Opiekun: {names}",
+  "communication.readStatus.hide": "Ukryj, kto nie otworzył",
+  "communication.readStatus.loading": "Wczytywanie, kto otworzył ten wątek…",
+  "communication.readStatus.next": "Dalej",
+  "communication.readStatus.page": "Strona {page} z {pages}",
+  "communication.readStatus.previous": "Wstecz",
+  "communication.readStatus.show": "Pokaż, kto nie otworzył ({count})",
+  "communication.readStatus.unnamed": "(bez nazwiska)"
 }
