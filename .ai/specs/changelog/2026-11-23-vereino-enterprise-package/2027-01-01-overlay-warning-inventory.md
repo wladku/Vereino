@@ -1,0 +1,1 @@
+| 2027-01-01 | The overlay step also drops the entries of a shadowed public module from the warning-use inventory `packages/app/.ds-warning-inventory.json` (#2162), as it already does for the glossary stays-list (#1750); without it `ds:check` fails in every overlay build with a stale `pilot_register` entry |

@@ -22,7 +22,8 @@
 //      (CI, the image build, a preview); a build without Enterprise keeps the public module. The public files that
 //      only describe that module go with it, or the public checks would still expect it: its id in
 //      `packages/app/vereino-modules.json`, its QA tests `packages/app/.ai/qa/tests/<id>/`, its isolation inventory and
-//      seed, and its keys in the glossary stays-list (#1750);
+//      seed, its keys in the glossary stays-list (#1750), and its files in the warning-use inventory of `ds:check`
+//      (#2162);
 //   4b. copies the integration specs the package ships for each of its modules
 //      (`packages/enterprise/.ai/qa/tests/<id>/` to `packages/app/.ai/qa/tests/<id>/`, #2121): the integration discovery
 //      scans only the app, so the package's specs would otherwise never run. A stale app folder of that id is replaced,
@@ -56,6 +57,7 @@ export const VEREINO_MODULES_FILE = 'packages/app/vereino-modules.json'
 export const QA_TESTS_DIR = 'packages/app/.ai/qa/tests'
 export const ISOLATION_DIR = `${QA_TESTS_DIR}/_fixtures/isolation`
 export const GLOSSARY_STAYS_FILE = 'packages/app/scripts/check-glossary.vocabulary-stays.json'
+export const WARNING_INVENTORY_FILE = 'packages/app/.ds-warning-inventory.json'
 export const ENTERPRISE_QA_TESTS_DIR = `${ENTERPRISE_DIR}/.ai/qa/tests`
 
 const USAGE = 'Usage: enterprise-overlay.mjs [--root <repo-root>] [--ci] [--no-install]'
@@ -195,7 +197,8 @@ function editJson(file, change) {
 
 /**
  * Removes the public files that only describe the public module `id` (step 4a): its entry in the Vereino module list,
- * its QA test folder, its isolation inventory and seed, and its glossary stays-list entries. Missing files are fine.
+ * its QA test folder, its isolation inventory and seed, its glossary stays-list entries and its warning-use inventory
+ * entries. Missing files are fine.
  */
 export function dropModuleCompanions(rootDir, id) {
   const file = (relativePath) => path.join(rootDir, relativePath)
@@ -207,6 +210,10 @@ export function dropModuleCompanions(rootDir, id) {
   fs.rmSync(file(`${ISOLATION_DIR}/seed-${id}.ts`), { force: true })
   editJson(file(GLOSSARY_STAYS_FILE), (stays) => {
     if (Array.isArray(stays.entries)) stays.entries = stays.entries.filter((entry) => !String(entry?.key).startsWith(`${id}.`))
+  })
+  editJson(file(WARNING_INVENTORY_FILE), (inventory) => {
+    if (!Array.isArray(inventory.entries)) return
+    inventory.entries = inventory.entries.filter((entry) => !String(entry?.file).startsWith(`src/modules/${id}/`))
   })
 }
 

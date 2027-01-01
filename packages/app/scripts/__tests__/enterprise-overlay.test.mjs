@@ -22,6 +22,7 @@ import {
   ISOLATION_DIR,
   QA_TESTS_DIR,
   VEREINO_MODULES_FILE,
+  WARNING_INVENTORY_FILE,
   linkPackagesNodeModules,
   lockfileProblems,
   main,
@@ -291,6 +292,22 @@ test('dropModuleCompanions removes the public files that only describe the modul
       entries: [{ key: 'pilot_register.tiers.empty' }, { key: 'people.coach' }, { key: 'pilot_registerX.y' }, null],
     }),
   )
+  const keptWarnings = [
+    { file: 'src/modules/people/components/pilot_register/a.ts', count: 1, signal: 's' },
+    { file: 'src/modules/pilot_registerX/a.ts', count: 1, signal: 's' },
+    { file: '../ui/src/status/a.tsx', count: 1, signal: 's' },
+    null,
+  ]
+  write(
+    WARNING_INVENTORY_FILE,
+    JSON.stringify({
+      _comment: 'c',
+      entries: [
+        { file: 'src/modules/pilot_register/components/pilot-client.ts', count: 1, signal: 's' },
+        ...keptWarnings,
+      ],
+    }),
+  )
   dropModuleCompanions(root, 'pilot_register')
   assert.deepEqual(json(VEREINO_MODULES_FILE), { $comment: 'c', modules: ['people', 'web_push'] })
   assert.ok(fs.readFileSync(path.join(root, VEREINO_MODULES_FILE), 'utf8').endsWith('}\n'))
@@ -300,6 +317,7 @@ test('dropModuleCompanions removes the public files that only describe the modul
   assert.equal(fs.existsSync(path.join(root, `${ISOLATION_DIR}/inventory/people.json`)), true)
   assert.equal(fs.existsSync(path.join(root, `${ISOLATION_DIR}/seed-pilot_register.ts`)), false)
   assert.deepEqual(json(GLOSSARY_STAYS_FILE).entries, [{ key: 'people.coach' }, { key: 'pilot_registerX.y' }, null])
+  assert.deepEqual(json(WARNING_INVENTORY_FILE), { _comment: 'c', entries: keptWarnings })
 })
 
 test('dropModuleCompanions tolerates missing files and unexpected shapes', () => {
@@ -311,9 +329,11 @@ test('dropModuleCompanions tolerates missing files and unexpected shapes', () =>
   }
   write(VEREINO_MODULES_FILE, { other: 1 })
   write(GLOSSARY_STAYS_FILE, { other: 2 })
+  write(WARNING_INVENTORY_FILE, { other: 3 })
   dropModuleCompanions(root, 'pilot_register')
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, VEREINO_MODULES_FILE), 'utf8')), { other: 1 })
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, GLOSSARY_STAYS_FILE), 'utf8')), { other: 2 })
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, WARNING_INVENTORY_FILE), 'utf8')), { other: 3 })
 })
 
 test('dropShadowedAppModules also removes the companions of a dropped module', () => {
