@@ -28,7 +28,9 @@
   - run 1 failed with `Expected: 200 Received: 401`, because the settings write used the admin token that `signInBrowser` had ended (lesson `sign-in-browser-ends-the-api-token`). The test now takes a fresh token.
   - run 2 failed because the card locator `filter({ has })` was rooted at the dashboard, so it matched nothing.
   - run 3: 1 passed.
-- Existing specs (switch at `all`): see the PR description for the TEST-N04 and ISSUE-1375 results.
+- `yarn verify`, first run: failed at `lint` with 6 errors in TEST-VS07. The axe "ready" callbacks used `void (await …)`, which `no-meaningless-void-operator` and `no-confusing-void-expression` reject. They are now block functions. `yarn verify --from lint`: all 23 remaining steps passed. `generate`, `typecheck`, `entity-tables:check`, `typecheck:packages` and `typecheck:qa` had passed in the first run.
+- TEST-VS07 after the lint fix: 1 passed.
+- Existing specs with the switch at `all`, one id per run: `TEST-N04` 2 passed, `ISSUE-1375` 1 passed, `ISSUE-481` (visible focus, including panel pages) 1 passed. No existing assertion changed.
 
 ## Open problems / next steps
 

@@ -55,7 +55,7 @@ async function expectNotClipped(elements: Locator, label: string): Promise<void>
     nodes
       .filter((node) => node instanceof HTMLElement && node.offsetParent !== null)
       .filter((node) => (node as HTMLElement).scrollWidth > (node as HTMLElement).clientWidth + 1)
-      .map((node) => (node.textContent ?? '').trim()),
+      .map((node) => node.textContent.trim()),
   )
   expect(clipped, label).toEqual([])
 }
@@ -175,14 +175,23 @@ test('TEST-VS07 the new look in the panel: greeting in the club colour, widget c
     // axe above the platform baseline: the dashboard, the list and the form, both themes.
     const violations: Record<string, unknown> = {}
     for (const [path, ready] of [
-      ['/backend', async () => void (await expect(page.getByTestId('sections-without-coordinator')).toBeVisible())],
+      [
+        '/backend',
+        async () => {
+          await expect(page.getByTestId('sections-without-coordinator')).toBeVisible()
+        },
+      ],
       [
         '/backend/club/sections',
-        async () => void (await expect(page.getByRole('table').first().getByText(LONG_SECTION)).toBeVisible()),
+        async () => {
+          await expect(page.getByRole('table').first().getByText(LONG_SECTION)).toBeVisible()
+        },
       ],
       [
         `/backend/club/sections/${sectionId}/edit`,
-        async () => void (await expect(page.locator('[data-crud-field-id="name"] input').first()).toBeVisible()),
+        async () => {
+          await expect(page.locator('[data-crud-field-id="name"] input').first()).toBeVisible()
+        },
       ],
     ] as const) {
       await page.goto(path)
