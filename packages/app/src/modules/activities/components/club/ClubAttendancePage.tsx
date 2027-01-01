@@ -22,10 +22,15 @@
 // "Trial participants" card); the context names the session only, and the widget reads and saves its own data.
 // #2101: before the start of a `confirm` session, "Remind who has not answered" e-mails the families without an answer
 // their personal declaration link, once per session; the list then says when the reminder was sent.
+// New app style (coach-attendance mockup, J-VS02; #2164): the header is a card with a counter of the marked persons;
+// the rows are one card of lines; the three marks are 46 px high, a chosen mark carries its icon and status colour —
+// present success with a tick, absent error with a cross, late neutral with `Timer` (never yellow, DD-VS05); the sticky
+// save bar stays on `--member-nav-height`. No bulk "mark everyone present" is added (LQ-04): the existing quick fill
+// stays as it was. Only `refresh:` classes and elements hidden outside `html.vr`, so the old look is unchanged.
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { X } from 'lucide-react'
+import { Check, Timer, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
@@ -90,6 +95,25 @@ import {
 /** The spot below the attendance list (DD-J12): blocks of other modules about this session. */
 export const ATTENDANCE_EXTRA_SPOT = 'vereino:club:occurrence:attendance:extra'
 
+/**
+ * A chosen mark in the new look (DD-VS05, J-VS02): its status colour and icon, so the state never rests on colour
+ * alone; late is neutral with `Timer`, never yellow.
+ */
+const ACTUAL_LOOK: Record<ActualValue, { className: string; Icon: typeof Check }> = {
+  present: {
+    className: 'refresh:aria-checked:bg-status-success-bg refresh:aria-checked:text-status-success-text',
+    Icon: Check,
+  },
+  late: {
+    className: 'refresh:aria-checked:bg-status-neutral-bg refresh:aria-checked:text-status-neutral-text',
+    Icon: Timer,
+  },
+  absent: {
+    className: 'refresh:aria-checked:bg-status-error-bg refresh:aria-checked:text-status-error-text',
+    Icon: X,
+  },
+}
+
 /** The badge tone of what the declarations say about a person. */
 const EXPECTATION_VARIANT: Record<Expectation, 'neutral' | 'success' | 'declined'> = {
   expected: 'neutral',
@@ -132,7 +156,10 @@ function AttendanceRowItem({
   const name = rowName(row, t('activities.common.empty'))
   const groupId = `attendance-${row.personId}`
   return (
-    <li className="bg-card flex flex-col gap-1 rounded-lg border px-3 py-2" data-testid="club-attendance-row">
+    <li
+      className="bg-card refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 flex flex-col gap-1 rounded-lg border px-3 py-2"
+      data-testid="club-attendance-row"
+    >
       {/* #1464: the name and the tags on one line on a phone; the tags wrap to one small line when they do not fit. */}
       <div className="flex flex-wrap items-center gap-x-2">
         <span className="mr-auto font-semibold" id={`${groupId}-name`}>
@@ -167,23 +194,29 @@ function AttendanceRowItem({
         <div className="flex items-center gap-1">
           <SegmentedControl
             aria-labelledby={`${groupId}-name`}
-            className="flex h-auto min-w-0 flex-1 border-0 p-0"
+            className="refresh:gap-1 refresh:bg-transparent flex h-auto min-w-0 flex-1 border-0 p-0"
             value={selected ?? ''}
             disabled={busy}
             onValueChange={(value: string) => {
               onSelect(row.personId, value as ActualValue)
             }}
           >
-            {ACTUAL_VALUES.map((value) => (
-              <SegmentedControlItem
-                key={value}
-                value={value}
-                data-actual={value}
-                className="h-auto min-h-11 min-w-0 flex-1 basis-0 px-1 text-sm"
-              >
-                {t(`activities.club.attendance.actual.${value}`)}
-              </SegmentedControlItem>
-            ))}
+            {ACTUAL_VALUES.map((value) => {
+              const look = ACTUAL_LOOK[value]
+              return (
+                <SegmentedControlItem
+                  key={value}
+                  value={value}
+                  data-actual={value}
+                  className={`refresh:min-h-11.5 refresh:gap-1 refresh:border refresh:border-input refresh:rounded-md refresh:aria-checked:border-transparent h-auto min-h-11 min-w-0 flex-1 basis-0 px-1 text-sm ${look.className}`}
+                >
+                  {selected === value ? (
+                    <look.Icon aria-hidden="true" className="refresh:inline hidden size-4 shrink-0" />
+                  ) : null}
+                  {t(`activities.club.attendance.actual.${value}`)}
+                </SegmentedControlItem>
+              )
+            })}
           </SegmentedControl>
           {selected ? (
             <Button
@@ -358,6 +391,8 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
   const current = (row: AttendanceRow): ActualValue | null =>
     selections.has(row.personId) ? (selections.get(row.personId) ?? null) : row.actual
   const changed = sheetEntries(list.rows, current, false)
+  // The header's counter in the new look: the persons with a mark, chosen on this page or saved.
+  const markedCount = list.rows.length - unmarkedPersonIds(list.rows, current).length
   const toFill = editable ? quickFill(list.declarationKind, list.rows, current) : []
   const fillsExpected = list.declarationKind === 'absence_only'
   // M-O2: the medical statuses of the listed people; the filter shows only once a status came back.
@@ -489,7 +524,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
   return (
     <>
       <BackLink />
-      <div className="flex flex-col gap-2">
+      <div className="refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 flex flex-col gap-2">
         <h1 className="text-2xl font-semibold" data-testid="club-attendance-title">
           {sessionTitle(occurrence.activityName ?? t('activities.club.session.untitled'), occurrence.groupName)}
         </h1>
@@ -506,6 +541,18 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           {formatTimeRange(new Date(occurrence.startAt), new Date(occurrence.endAt), locale, list.timeZone)}
           {occurrence.placeName ? ` · ${occurrence.placeName}` : ''}
         </p>
+        {list.rows.length > 0 ? (
+          <p
+            className="refresh:flex hidden items-baseline gap-2"
+            data-testid="club-attendance-counter"
+            data-marked={String(markedCount)}
+          >
+            <span className="font-heading text-3xl leading-none font-extrabold tabular-nums">
+              {markedCount}/{list.rows.length}
+            </span>
+            <span className="text-muted-foreground text-sm">{t('activities.club.attendance.counter')}</span>
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <StatusTag status="neutral">{t(`activities.club.kind.${list.declarationKind}`)}</StatusTag>
           {occurrence.status !== 'planned' ? (
@@ -536,7 +583,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           />
         </div>
       </div>
-      <p className="text-base font-semibold" data-testid="club-attendance-summary">
+      <p className="refresh:font-heading text-base font-semibold" data-testid="club-attendance-summary">
         {summaryLine(t, list.summary)}
       </p>
       {list.summary.excused ? (
@@ -614,7 +661,10 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           {t('activities.club.attendance.list')}
         </h2>
         {list.rows.length === 0 ? (
-          <div className="flex flex-col gap-2" data-testid="club-attendance-empty">
+          <div
+            className="refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 flex flex-col gap-2"
+            data-testid="club-attendance-empty"
+          >
             <p className="text-muted-foreground text-sm">{t('activities.club.attendance.empty')}</p>
             {seesRosterLink(list.actingRole) ? (
               <Link
@@ -689,7 +739,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
                 {t('activities.club.medical.filterEmpty')}
               </p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="refresh:gap-0 refresh:overflow-hidden refresh:rounded-card refresh:border refresh:bg-card flex flex-col gap-2">
                 {shownRows.map((row) => (
                   <AttendanceRowItem
                     key={row.personId}
@@ -733,13 +783,13 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
         // two equal buttons on one row (#1464).
         <div
           ref={actionsRef}
-          className="bg-background sticky bottom-(--member-nav-height) z-30 -mx-4 grid grid-cols-2 gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:flex sm:border-0 sm:p-0"
+          className="bg-background refresh:bg-card refresh:sm:bg-transparent sticky bottom-(--member-nav-height) z-30 -mx-4 grid grid-cols-2 gap-2 border-t px-4 py-3 sm:static sm:mx-0 sm:flex sm:border-0 sm:p-0"
           data-testid="club-attendance-actions"
         >
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="refresh:font-heading refresh:font-bold min-h-11"
             disabled={busy || changed.length === 0}
             onClick={() => void save(false)}
             data-testid="club-attendance-save"
@@ -748,7 +798,7 @@ function AttendanceSheet({ id, list, selfPersonId }: { id: string; list: Attenda
           </Button>
           <Button
             type="button"
-            className="min-h-11"
+            className="refresh:font-heading refresh:font-bold min-h-11"
             disabled={busy}
             onClick={() => void close()}
             aria-keyshortcuts="Control+Enter Meta+Enter"

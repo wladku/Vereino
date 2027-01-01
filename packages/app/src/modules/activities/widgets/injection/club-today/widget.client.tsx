@@ -76,6 +76,7 @@ import {
   errorText,
   newEventHref,
   sessionHref,
+  summaryLine,
   useMemberCalendar,
   useSectionCount,
   type CalendarEntry,
@@ -336,44 +337,76 @@ function CoachSessions({
   else {
     body = (
       <ul className="flex flex-col">
-        {entries.map((entry) => (
-          <li key={entry.occurrence.id} className={ROW_CLASS} data-testid="club-today-coach-session">
-            <Link href={sessionHref(entry.occurrence.id, 'coach')} className={LINK_CLASS}>
-              <SessionWhen entry={entry} today={today} timeZone={timeZone} />
-              <span className="text-sm">{sessionTitle(entry.occurrence.activityName, entry.occurrence.groupName)}</span>
-              {entry.occurrence.placeName ? (
-                <span className="text-muted-foreground text-xs">{entry.occurrence.placeName}</span>
-              ) : null}
-            </Link>
-            <SessionCardFacts
-              occurrence={entry.occurrence}
-              sectionIds={entries.map((item) => item.occurrence.sectionId)}
-            />
-            <div className="flex flex-wrap items-center gap-2 px-2">
-              {entry.occurrence.status === 'cancelled' ? (
-                <StatusTag status="canceled">{t('activities.occurrences.status.cancelled')}</StatusTag>
-              ) : null}
-              {needsCoach(entry.occurrence) ? (
-                <span data-testid="club-today-needs-coach">
-                  <StatusTag status="neutral">{t('activities.club.session.needsCoach')}</StatusTag>
+        {entries.map((entry, index) => {
+          // New app style (coach-today mockup, #2164): the first session is the hero in the club colour with the
+          // declared counts the read already carries; the rest follow under "Later". Only `refresh:` classes and
+          // elements hidden outside `html.vr`, so the old look keeps the plain rows.
+          const hero = index === 0
+          return (
+            <li key={entry.occurrence.id} className={ROW_CLASS} data-testid="club-today-coach-session">
+              {index === 1 ? (
+                <span
+                  className="text-muted-foreground refresh:block hidden px-2 text-sm font-semibold"
+                  data-testid="club-today-coach-later"
+                >
+                  {t('activities.club.today.later')}
                 </span>
               ) : null}
-              {entry.occurrence.status !== 'cancelled' ? (
-                <Button asChild size="sm" variant="outline" className="min-h-11">
-                  <Link href={attendanceHref(entry.occurrence.id)} data-testid="club-today-attendance-list">
-                    {t('activities.club.session.attendanceList')}
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
-          </li>
-        ))}
+              <Link href={sessionHref(entry.occurrence.id, 'coach')} className={hero ? HERO_LINK_CLASS : LINK_CLASS}>
+                <SessionWhen entry={entry} today={today} timeZone={timeZone} hero={hero} />
+                <span
+                  className={
+                    hero
+                      ? 'refresh:font-heading refresh:text-2xl refresh:leading-tight refresh:font-extrabold text-sm'
+                      : 'refresh:font-semibold text-sm'
+                  }
+                >
+                  {sessionTitle(entry.occurrence.activityName, entry.occurrence.groupName)}
+                </span>
+                {entry.occurrence.placeName ? (
+                  <span className={`${mutedClass(hero)} text-xs`}>{entry.occurrence.placeName}</span>
+                ) : null}
+                {hero && entry.summary && entry.occurrence.status !== 'cancelled' ? (
+                  <span
+                    className="refresh:block refresh:text-club-accent-foreground hidden pt-1 text-base font-bold"
+                    data-testid="club-today-coach-counts"
+                  >
+                    {summaryLine(t, entry.summary)}
+                  </span>
+                ) : null}
+              </Link>
+              <SessionCardFacts
+                occurrence={entry.occurrence}
+                sectionIds={entries.map((item) => item.occurrence.sectionId)}
+              />
+              <div className="flex flex-wrap items-center gap-2 px-2">
+                {entry.occurrence.status === 'cancelled' ? (
+                  <StatusTag status="canceled">{t('activities.occurrences.status.cancelled')}</StatusTag>
+                ) : null}
+                {needsCoach(entry.occurrence) ? (
+                  <span data-testid="club-today-needs-coach">
+                    <StatusTag status="neutral">{t('activities.club.session.needsCoach')}</StatusTag>
+                  </span>
+                ) : null}
+                {entry.occurrence.status !== 'cancelled' ? (
+                  <Button asChild size="sm" variant="outline" className="min-h-11">
+                    <Link href={attendanceHref(entry.occurrence.id)} data-testid="club-today-attendance-list">
+                      {t('activities.club.session.attendanceList')}
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
+            </li>
+          )
+        })}
       </ul>
     )
   }
   return (
     <div className="flex flex-col gap-2" data-testid="club-tile-coach">
-      <h3 className="text-sm font-semibold">{t('activities.club.today.coachSessions')}</h3>
+      <h3 className="refresh:text-base refresh:font-heading refresh:font-extrabold text-sm font-semibold">
+        {t('activities.club.today.coachSessions')}
+      </h3>
       {body}
       {offersNewEvent ? (
         <Button asChild size="sm" variant="outline" className="min-h-11 self-start">

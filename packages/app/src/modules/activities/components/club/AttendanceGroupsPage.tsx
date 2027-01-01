@@ -59,7 +59,9 @@ function GroupRow({ row, t }: { row: GroupListView['items'][number]; t: Translat
         className="hover:bg-accent focus-visible:focus-indicator flex min-h-11 flex-col gap-1 rounded-md px-2 py-3 outline-none"
       >
         <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-          <span className="font-semibold">{row.groupName}</span>
+          <span className="refresh:font-heading refresh:text-lg refresh:font-extrabold font-semibold">
+            {row.groupName}
+          </span>
           <span className="text-muted-foreground text-xs">{row.sectionName}</span>
         </span>
         <span className="grid grid-cols-2 gap-2 text-sm">
@@ -99,7 +101,10 @@ function AttendanceGroups() {
     body = <MemberSkeleton shape="rows" count={4} label={t('activities.attendanceStats.loading')} />
   } else if (answer === undefined) {
     body = (
-      <div role="alert" className="flex flex-col items-start gap-2">
+      <div
+        role="alert"
+        className="refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 flex flex-col items-start gap-2"
+      >
         <p className="text-destructive text-sm">{t('activities.attendanceStats.errors.load')}</p>
         <Button type="button" variant="outline" className="min-h-11" onClick={() => void query.refetch()}>
           {t('activities.club.actions.retry')}
@@ -108,25 +113,38 @@ function AttendanceGroups() {
     )
   } else if (answer.status === 'forbidden') {
     body = (
-      <p className="text-muted-foreground text-sm" data-testid="attendance-groups-no-access">
+      <p
+        className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 text-sm"
+        data-testid="attendance-groups-no-access"
+      >
         {t('activities.attendanceStats.noAccess')}
       </p>
     )
   } else if (answer.status === 'not_found') {
     body = (
-      <p className="text-muted-foreground text-sm" data-testid="attendance-groups-not-found">
+      <p
+        className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 text-sm"
+        data-testid="attendance-groups-not-found"
+      >
         {t('activities.attendanceStats.notFound')}
       </p>
     )
   } else if (answer.status === 'too_many') {
     body = (
-      <p className="text-muted-foreground text-sm" role="status" data-testid="attendance-groups-too-many">
+      <p
+        className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 text-sm"
+        role="status"
+        data-testid="attendance-groups-too-many"
+      >
         {t('activities.attendanceStats.list.tooMany')}
       </p>
     )
   } else if (answer.view.total === 0) {
     body = (
-      <p className="text-muted-foreground text-sm" data-testid="attendance-groups-empty">
+      <p
+        className="text-muted-foreground refresh:rounded-card refresh:border refresh:bg-card refresh:p-4 text-sm"
+        data-testid="attendance-groups-empty"
+      >
         {t('activities.attendanceStats.list.empty')}
       </p>
     )
@@ -137,7 +155,10 @@ function AttendanceGroups() {
         <p className="sr-only" aria-live="polite">
           {t('activities.attendanceStats.list.count', { count: view.total })}
         </p>
-        <ul className="bg-card flex flex-col rounded-lg border px-2" data-testid="attendance-groups-list">
+        <ul
+          className="bg-card refresh:rounded-card flex flex-col rounded-lg border px-2"
+          data-testid="attendance-groups-list"
+        >
           {view.items.map((row) => (
             <GroupRow key={row.groupId} row={row} t={t} />
           ))}

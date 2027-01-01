@@ -3,7 +3,7 @@
 // `/club/occurrences/[id]/attendance`; #34) and of the coach's group page (`/club/groups/[id]`, #1801): the phone and
 // e-mail of the guardians who consented, read only when the coach asks — each read is recorded — with the children each
 // guardian is responsible for. A guardian who withdrew the consent is gone from the next read. An empty list says how a
-// guardian switches the sharing on.
+// guardian switches the sharing on. New app style (phase 3, #2164): the contacts are rows on one card (`refresh:` only).
 import * as React from 'react'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { Button } from '@open-mercato/ui/primitives/button'
@@ -14,7 +14,10 @@ import { fullName, useGuardianContacts, type GuardianContact, type GuardianConta
 function ContactItem({ contact }: { contact: GuardianContact }) {
   const t = useVocabularyT(useT())
   return (
-    <li className="bg-card flex flex-col gap-1 rounded-lg border p-4" data-testid="club-contact">
+    <li
+      className="bg-card refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 flex flex-col gap-1 rounded-lg border p-4"
+      data-testid="club-contact"
+    >
       <span className="font-semibold">{fullName(contact)}</span>
       {contact.wards.length > 0 ? (
         <span className="text-muted-foreground text-sm">
@@ -103,7 +106,10 @@ export function GuardianContacts({ source }: { source: GuardianContactsSource })
     )
   } else {
     body = (
-      <ul className="flex flex-col gap-3" data-testid="club-contacts-list">
+      <ul
+        className="refresh:gap-0 refresh:overflow-hidden refresh:rounded-card refresh:border refresh:bg-card flex flex-col gap-3"
+        data-testid="club-contacts-list"
+      >
         {query.data.items.map((contact) => (
           <ContactItem key={contact.personId} contact={contact} />
         ))}

@@ -68,15 +68,17 @@ export function AttendanceStatsTodayPart() {
   if (!overview || overview.groups === 0) return null
   return (
     <div className="flex flex-col gap-2" data-testid="club-today-attendance-stats">
-      <h3 className="text-sm font-semibold">{t('activities.attendanceStats.today.title')}</h3>
+      <h3 className="refresh:font-heading refresh:text-base refresh:font-extrabold text-sm font-semibold">
+        {t('activities.attendanceStats.today.title')}
+      </h3>
       <dl className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-0.5">
+        <div className="refresh:rounded-card refresh:border refresh:p-3 flex flex-col gap-0.5">
           <dt className="text-muted-foreground text-xs">{t('activities.attendanceStats.periods.thisMonth')}</dt>
           <dd>
             <Rate block={overview.thisMonth} t={t} testId="club-today-attendance-stats-month" />
           </dd>
         </div>
-        <div className="flex flex-col gap-0.5">
+        <div className="refresh:rounded-card refresh:border refresh:p-3 flex flex-col gap-0.5">
           <dt className="text-muted-foreground text-xs">{t('activities.attendanceStats.periods.season')}</dt>
           <dd>
             <Rate block={overview.season} t={t} testId="club-today-attendance-stats-season" />
