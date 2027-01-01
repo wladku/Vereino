@@ -1079,6 +1079,23 @@ html.vr :is(.vereino-login-body, .vereino-reset-body) a:focus-visible {
   display: none;
 }
 
+/* New app style phase 4 (DD-VS09, DD-VS10; #2165), only under `html.vr`: the platform widget card
+   (`ui/backend/dashboard/DashboardScreen.tsx`, the `.group` children of the widget grid: `rounded-lg border bg-background`)
+   becomes a white card with the 14 px card radius on the #F2F4F7 page, and its title is set in the display face and may
+   wrap over several lines instead of overlapping (`leading-none`). Tokens only, no markup change; TEST-VS07 reads the
+   computed radius and background — check these selectors when an upgrade changes that markup. */
+html.vr .vereino-dashboard .grid > .group {
+  border-radius: var(--om-radius-card);
+  background-color: var(--card);
+}
+
+html.vr .vereino-dashboard .grid > .group > :first-child .font-medium {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .schedule-calendar .rbc-calendar {
   height: 40rem;
   font-family: var(--font-sans);
