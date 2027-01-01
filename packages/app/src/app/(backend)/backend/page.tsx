@@ -13,6 +13,31 @@ import { resolvePageMiddlewareRedirect } from '@open-mercato/shared/lib/middlewa
 import { backendMiddlewareEntries } from '@/.mercato/generated/backend-middleware.generated'
 import { BackendGreeting } from '@/components/BackendGreeting'
 import { bootstrap } from '@/bootstrap'
+import { clubAccent, type ClubAccent } from '@vereino/core'
+
+type ClubAccentSettings = {
+  get(scope: { tenantId: string; organizationId: string }): Promise<{ publicSettings: { accentColor: string | null } }>
+}
+
+/**
+ * The club colour of the greeting strip (new app style phase 4, DD-VS09; #2165): the colour of the club the session
+ * is scoped to, read through the optional `clubCoreSettings` service like the layout's logo. Null (the primary pair)
+ * without a scope, without the service or on a failed read: the colour is decoration, never a reason to fail the page.
+ */
+async function readClubAccent(
+  container: Awaited<ReturnType<typeof createRequestContainer>>,
+  tenantId: string | null | undefined,
+  organizationId: string | null | undefined,
+): Promise<ClubAccent | null> {
+  if (!tenantId || !organizationId || !container.hasRegistration('clubCoreSettings')) return null
+  try {
+    const settings = container.resolve<ClubAccentSettings>('clubCoreSettings')
+    const snapshot = await settings.get({ tenantId, organizationId })
+    return clubAccent(snapshot.publicSettings.accentColor)
+  } catch {
+    return null
+  }
+}
 
 export default async function BackendIndex() {
   bootstrap() // idempotent; the first request after a start may land here (#1314)
@@ -68,10 +93,12 @@ async function renderBackendIndex() {
     )
   }
 
+  const accent = await readClubAccent(dashboardContainer, auth.tenantId, auth.orgId)
+
   return (
     <div className="p-6 space-y-6">
       {/* B-01 (navigation spec REQ-N04, #260): the greeting above the platform dashboard. */}
-      <BackendGreeting />
+      <BackendGreeting accent={accent} />
       {/* One heading above the tiles (#484): the greeting is the page heading; `.vereino-dashboard` (globals.css)
           hides the platform `DashboardScreen` title block and keeps its Customize button on the right. */}
       <div data-testid="backend-dashboard" className="vereino-dashboard">
