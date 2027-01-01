@@ -36,6 +36,7 @@ import {
   type Translate,
 } from './client-helpers'
 import { MessageList, ReplyBox } from './ThreadMessages'
+import { ThreadReadStatus } from './ThreadReadStatus'
 
 type ThreadLoad = { status: 'ok'; thread: ThreadDetail } | { status: 'forbidden' } | { status: 'not_found' }
 
@@ -564,6 +565,7 @@ export function ThreadRecord({ id }: { id: string }) {
       </header>
       {thread.isCase ? <CaseBanner thread={thread} /> : null}
       {thread.staff ? <ShareTextPanel thread={thread} /> : null}
+      {thread.canSeeDeliveries ? <ThreadReadStatus threadId={thread.id} refreshKey={thread.lastMessageAt} /> : null}
       <section className="flex flex-col gap-3" aria-labelledby="thread-messages-title">
         <h2
           id="thread-messages-title"

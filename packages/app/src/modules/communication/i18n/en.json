@@ -317,5 +317,16 @@
   "communication.notifications.empty": "No notifications yet.",
   "communication.notifications.loading": "Loading notifications…",
   "communication.notifications.errors.load": "The notifications could not be loaded.",
-  "communication.notifications.errors.markRead": "The notification could not be marked as read. Try again."
+  "communication.notifications.errors.markRead": "The notification could not be marked as read. Try again.",
+  "communication.readStatus.count": "Opened by {opened} of {addressed}",
+  "communication.readStatus.emailNote": "Counts opens in the app since the newest message. E-mail reads are not tracked, so someone who read it only in the e-mail counts as not opened.",
+  "communication.readStatus.error": "Could not load who opened this thread.",
+  "communication.readStatus.guardianOf": "Guardian of {names}",
+  "communication.readStatus.hide": "Hide who has not opened it",
+  "communication.readStatus.loading": "Loading who opened this thread…",
+  "communication.readStatus.next": "Next",
+  "communication.readStatus.page": "Page {page} of {pages}",
+  "communication.readStatus.previous": "Previous",
+  "communication.readStatus.show": "Show who has not opened it ({count})",
+  "communication.readStatus.unnamed": "(no name)"
 }

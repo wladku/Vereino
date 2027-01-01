@@ -22,6 +22,7 @@ import { MemberNotFound, MemberSkeleton, StatusTag } from '@vereino/ui'
 import { emailDeliverySummary } from '../../lib/member-inbox'
 import { CLUB_MESSAGES_HREF, scopeLabel, type ThreadMessageItem, type Translate } from '../client-helpers'
 import { MessageList, ReplyBox } from '../ThreadMessages'
+import { ThreadReadStatus } from '../ThreadReadStatus'
 import {
   CaseBanner,
   ShareTextPanel,
@@ -192,6 +193,7 @@ function Thread({ id }: { id: string }) {
       ) : null}
       {thread.isCase ? <CaseBanner thread={thread} /> : null}
       {thread.staff ? <ShareTextPanel thread={thread} /> : null}
+      {thread.canSeeDeliveries ? <ThreadReadStatus threadId={thread.id} refreshKey={thread.lastMessageAt} /> : null}
       <MessageList messages={thread.messages} renderFooter={footer} isCase={thread.isCase} onEdit={editMessage} />
       <ReplyBox
         pending={pending}

@@ -173,6 +173,12 @@ export const deliveriesQuerySchema = z.object({
   messageId: z.uuid().optional(),
 })
 
+/** `GET /api/communication/threads/{id}/read-status` (#2188): one page of the people who have not opened the thread. */
+export const readStatusQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+})
+
 export const targetsQuerySchema = z.object({
   kind: z.enum(['section', 'group', 'activity', 'occurrence']).optional(),
   q: z.string().trim().max(100).optional(),
