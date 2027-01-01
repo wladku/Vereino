@@ -36,14 +36,14 @@ function findElements(node, predicate, found = []) {
 test('renders the empty state when there are no days', () => {
   assert.equal(
     render({ days: [] }),
-    '<p class="text-muted-foreground text-sm" data-testid="calendar-empty">No classes in this period</p>',
+    '<p class="text-muted-foreground refresh:bg-card refresh:rounded-card refresh:border refresh:p-6 refresh:text-center text-sm" data-testid="calendar-empty">No classes in this period</p>',
   )
 })
 
 test('renders the empty action under the empty message when one is given', () => {
   assert.equal(
     render({ days: [], emptyAction: h('button', { type: 'button' }, 'Next week') }),
-    '<div class="flex flex-col items-start gap-3"><p class="text-muted-foreground text-sm" data-testid="calendar-empty">No classes in this period</p><button type="button">Next week</button></div>',
+    '<div class="refresh:bg-card refresh:rounded-card refresh:border refresh:p-6 flex flex-col items-start gap-3"><p class="text-muted-foreground text-sm" data-testid="calendar-empty">No classes in this period</p><button type="button">Next week</button></div>',
   )
 })
 
@@ -51,21 +51,32 @@ test('renders one section per day with the heading, the time range in the club z
   const html = render({ days: days(item()) })
   assert.match(
     html,
-    /^<div class="flex flex-col gap-6"><section class="flex flex-col gap-2" data-testid="calendar-day" data-date="2026-11-03">/,
+    /^<div class="refresh:gap-9 flex flex-col gap-6"><section class="flex flex-col gap-2" data-testid="calendar-day" data-date="2026-11-03">/,
   )
-  assert.match(html, new RegExp(`<h2 class="text-sm font-semibold">${formatDayHeading('2026-11-03', 'en-GB')}</h2>`))
   assert.match(
     html,
-    /<li class="bg-card flex flex-col gap-2 rounded-lg border p-4" data-testid="calendar-item" data-item-id="occ-1">/,
+    new RegExp(
+      `<h2 class="refresh:text-lg refresh:font-extrabold text-sm font-semibold">${formatDayHeading('2026-11-03', 'en-GB')}</h2>`,
+    ),
   )
-  assert.match(html, /<time dateTime="2026-11-03T16:00:00.000Z">17:00–18:30<\/time>/)
+  assert.match(
+    html,
+    /<li class="bg-card refresh:rounded-card flex flex-col gap-2 rounded-lg border p-4" data-testid="calendar-item" data-item-id="occ-1">/,
+  )
+  assert.match(
+    html,
+    /<time dateTime="2026-11-03T16:00:00.000Z" class="refresh:font-heading refresh:font-extrabold">17:00–18:30<\/time>/,
+  )
   assert.match(html, /<p class="font-semibold">Training<\/p>/)
   // A planned item shows no status badge and none of the optional lines.
   assert.doesNotMatch(html, /Done|Cancelled|line-through|data-action-id/)
 })
 
 test('appends the extra class to the list wrapper', () => {
-  assert.match(render({ days: days(item()), className: 'mt-4' }), /^<div class="flex flex-col gap-6 mt-4">/)
+  assert.match(
+    render({ days: days(item()), className: 'mt-4' }),
+    /^<div class="refresh:gap-9 flex flex-col gap-6 mt-4">/,
+  )
 })
 
 test('renders subtitle, group, place with its address and the badges as muted lines and StatusBadges', () => {
@@ -96,7 +107,10 @@ test('renders subtitle, group, place with its address and the badges as muted li
 
 test('a done item is muted with a "Done" badge; a cancelled one is struck through with a "Cancelled" badge', () => {
   const done = render({ days: days(item({ status: 'done' })) })
-  assert.match(done, /<time dateTime="2026-11-03T16:00:00.000Z" class="text-muted-foreground">/)
+  assert.match(
+    done,
+    /<time dateTime="2026-11-03T16:00:00.000Z" class="text-muted-foreground refresh:font-heading refresh:font-extrabold">/,
+  )
   assert.match(
     done,
     /<div data-slot="badge" data-variant="success"[^>]*data-status-tag="success">.*?lucide-circle-check.*?<\/span>Done<\/div>/,
@@ -182,7 +196,7 @@ test('the legend lists each section present once, with the colour its cards carr
   const colors = sectionMarkerColors([academy.id, pool.id])
   assert.match(
     html,
-    /^<div class="flex flex-col gap-6"><ul aria-label="Sections" class="flex flex-wrap gap-x-4 gap-y-2" data-testid="calendar-legend">/,
+    /^<div class="refresh:gap-9 flex flex-col gap-6"><ul aria-label="Sections" class="flex flex-wrap gap-x-4 gap-y-2" data-testid="calendar-legend">/,
   )
   const legend = [
     ...html.matchAll(
@@ -238,7 +252,7 @@ test('renders the gathering time before the time range, with its label (club spe
   const html = render({ days: days(item({ gatheringAt })), labels: { ...labels, gathering: 'Gathering' } })
   assert.match(
     html,
-    /<time dateTime="2026-11-03T15:15:00.000Z" class="font-semibold" data-testid="calendar-item-gathering">Gathering 16:15<\/time><time dateTime="2026-11-03T16:00:00.000Z">17:00–18:30<\/time>/,
+    /<time dateTime="2026-11-03T15:15:00.000Z" class="font-semibold" data-testid="calendar-item-gathering">Gathering 16:15<\/time><time dateTime="2026-11-03T16:00:00.000Z" class="refresh:font-heading refresh:font-extrabold">17:00–18:30<\/time>/,
   )
   // Without a label the time stands alone; a done item mutes it like the range.
   assert.match(
@@ -320,4 +334,19 @@ test('renders the extra content of a card under its badges, and nothing when it 
   })
   assert.match(html, /Badge<\/div><\/div><span data-testid="extra">Extra<\/span><\/li>/)
   assert.equal(html.match(/data-testid="extra"/g).length, 1)
+})
+
+test('renders the persons an item concerns as markers in the new look only, the subtitle in the old look only', () => {
+  const marker = (personsFor) =>
+    render({
+      days: days(item({ subtitle: 'Jaś, Ola' })),
+      renderItemPersons: personsFor,
+    })
+  const html = marker(() => h('span', null, 'J Jaś'))
+  assert.match(html, /<p class="text-muted-foreground refresh:hidden text-sm">Jaś, Ola<\/p>/)
+  assert.match(html, /<div class="refresh:flex hidden" data-testid="calendar-item-persons"><span>J Jaś<\/span><\/div>/)
+  // A module that returns null for an item keeps the plain subtitle in both looks.
+  const none = marker(() => null)
+  assert.match(none, /<p class="text-muted-foreground text-sm">Jaś, Ola<\/p>/)
+  assert.doesNotMatch(none, /calendar-item-persons/)
 })

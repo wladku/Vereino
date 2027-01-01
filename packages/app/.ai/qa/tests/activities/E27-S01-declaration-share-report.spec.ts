@@ -46,6 +46,13 @@ type Seed = {
   actual?: 'present' | 'absent' | 'late' | null
 }
 
+/**
+ * A start 3 hours ago, clamped to today's club-zone midnight: right after midnight on the 1st, 3 hours ago is the
+ * previous month (and year), and the month report would leave the session out (#2184).
+ */
+const PAST_START_TODAY = `greatest(now() - interval '3 hours',
+  date_trunc('day', now() at time zone 'Europe/Warsaw') at time zone 'Europe/Warsaw')`
+
 async function report(request: APIRequestContext, token: string, query = '') {
   return call<Report>(request, 'GET', `/api/activities/reports/declaration-share${query ? `?${query}` : ''}`, token)
 }
@@ -81,7 +88,8 @@ async function seedSession(club: Club, occurrenceId: string, status: string, row
   const { tenantId, organizationId } = club.tenant
   await withClient(async (client) => {
     await client.query(
-      `update activities_occurrences set start_at = now() - interval '3 hours', end_at = now() - interval '2 hours',
+      `update activities_occurrences set start_at = ${PAST_START_TODAY},
+            end_at = ${PAST_START_TODAY} + interval '1 hour',
           status = $2 where id = $1`,
       [occurrenceId, status],
     )

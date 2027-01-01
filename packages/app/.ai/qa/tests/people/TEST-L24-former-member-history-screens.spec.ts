@@ -149,7 +149,8 @@ test('TEST-L24 after anonymisation the attendance list, units report, message th
     })
     const session = (await sessionsOf(request, club, activityId)).at(0)
     if (!session) throw new Error('[test] the training has no session')
-    const version = await startNow(request, club, session.id)
+    // sameDay: right after midnight on the 1st a start 30 minutes ago falls in the previous month's report (#2184).
+    const version = await startNow(request, club, session.id, { sameDay: true })
     const marked = await saveAttendanceList(
       request,
       coach.token,

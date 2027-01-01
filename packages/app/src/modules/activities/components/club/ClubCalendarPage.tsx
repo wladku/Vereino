@@ -70,6 +70,7 @@ import {
 import { formatDeadline } from '../../lib/confirm-by'
 import { coachesAGroup, staffWithoutGroup } from '../../lib/member-session'
 import { NoGroupNotice } from './NoGroupNotice'
+import { WardMarkers } from './WardMarker'
 import {
   CLUB_CALENDAR_PATH,
   SECTION_VIEWS,
@@ -438,6 +439,15 @@ function Calendar({
     .filter(({ as }) => as === 'coach' || as === 'coordinator')
     .map(({ entry }) => entry.occurrence.id)
   const days = groupCalendarItemsByDay(items, timeZone)
+  // New app style (REQ-VS04, AC-VS04; #2163): a guardian's entry carries each ward's marker beside the name.
+  const wardIds = profile.wards.map((ward) => ward.personId)
+  const guardianPersons = new Map(
+    merged.filter(({ as }) => as === 'guardian').map(({ entry }) => [entry.occurrence.id, entry.persons] as const),
+  )
+  const renderItemPersons = (item: { id: string }) => {
+    const persons = guardianPersons.get(item.id)
+    return persons && persons.length > 0 ? <WardMarkers wardIds={wardIds} persons={persons} /> : null
+  }
 
   const onAction = async (itemId: string, id: string) => {
     const action = parseActionId(id)
@@ -498,6 +508,7 @@ function Calendar({
         onAction={(itemId, actionId) => void onAction(itemId, actionId)}
         busyItemId={busyItemId}
         renderItemExtra={staffRowExtra(profile, staffIds)}
+        renderItemPersons={renderItemPersons}
         emptyAction={
           view === 'day' && !linkRange ? (
             <Button asChild variant="outline" className="min-h-11">
@@ -518,7 +529,9 @@ function Calendar({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t('activities.club.calendar.title')}</h1>
+        <h1 className="refresh:text-3xl refresh:font-extrabold text-2xl font-semibold">
+          {t('activities.club.calendar.title')}
+        </h1>
         <CalendarFeedLink />
         {/* E20-S10 (#489): the coach's form creates an event for an own group only, so only a coach is offered it. */}
         {selection.role === 'staff' && coachesAGroup(profile.contexts) ? (

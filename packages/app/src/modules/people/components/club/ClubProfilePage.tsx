@@ -29,6 +29,9 @@
 // Help (#2051, gap analysis round 3 P29): above the password, the guide of `docs/help/` for the reader's role and
 // language (`clubHelpGuideHref`) and the index of all guides, both opening in a new tab; a participant gets the guide
 // for training yourself (#2134, gap analysis round 5 P59).
+// New app style spec, phase 2 (`guardian-profile`; #2163): in the new look each ward's name carries the child's marker
+// (REQ-VS04, the colour from the profile's ward order) and the theme choices are option cards (`refresh:` classes and
+// elements hidden outside `html.vr` only).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -48,10 +51,11 @@ import { Label } from '@open-mercato/ui/primitives/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import { resolveLocaleLabel } from '@open-mercato/shared/lib/i18n/locale-label'
 import { useLocale, useSupportedLocales, useT } from '@open-mercato/shared/lib/i18n/context'
-import { calendarDateInZone, clubHelpGuideHref, clubHelpIndexHref } from '@vereino/core'
+import { calendarDateInZone, clubHelpGuideHref, clubHelpIndexHref, personMarkerIndex } from '@vereino/core'
 import {
   MedicalStatusTag,
   MemberSwitchField,
+  PersonMarker,
   StatusTag,
   type MedicalStatusLabels,
   useClubVocabularyT,
@@ -450,11 +454,14 @@ function WardMedicalChip({ personId, medical }: { personId: string; medical: Non
 
 function WardEntry({
   ward,
+  wardIds,
   guardianPersonId,
   timeZone,
   texts,
 }: {
   ward: MemberWard
+  /** The profile's ward order, which picks the marker's colour. */
+  wardIds: readonly string[]
   guardianPersonId: string
   timeZone: string
   texts?: ConsentTexts
@@ -463,12 +470,17 @@ function WardEntry({
   return (
     <li className="flex flex-col gap-3 border-t pt-4 first:border-t-0 first:pt-0" data-testid="club-profile-ward">
       <div className="flex flex-col gap-1">
-        <Link
-          href={`/club/wards/${ward.personId}`}
-          className="text-primary inline-flex min-h-11 items-center font-semibold underline"
-        >
-          {fullName(ward)}
-        </Link>
+        <span className="flex items-center gap-3">
+          <span className="refresh:inline-flex hidden">
+            <PersonMarker name={fullName(ward)} index={personMarkerIndex(wardIds, ward.personId)} showName={false} />
+          </span>
+          <Link
+            href={`/club/wards/${ward.personId}`}
+            className="text-primary refresh:text-lg inline-flex min-h-11 items-center font-semibold underline"
+          >
+            {fullName(ward)}
+          </Link>
+        </span>
         <span className="flex flex-wrap items-center gap-2">
           {ward.age !== null ? (
             <span className="text-muted-foreground text-sm">
@@ -518,6 +530,7 @@ function WardsSection({ profile }: { profile: MemberProfile }) {
           <WardEntry
             key={ward.personId}
             ward={ward}
+            wardIds={profile.wards.map((entry) => entry.personId)}
             guardianPersonId={profile.person.id}
             timeZone={profile.club.timezone}
             texts={profile.consentTexts}

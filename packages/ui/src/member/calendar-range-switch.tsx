@@ -58,7 +58,10 @@ export type CalendarRangeSwitchProps = {
   className?: string
 }
 
-const TAB = 'min-h-11 rounded-none border-0 px-3 first:rounded-l-md last:rounded-r-md sm:min-h-9'
+// New app style (M-03, #2163): the views as a segmented control — a grey track, the chosen view in ink (DD-VS06), every
+// segment 44 px high on any screen. `refresh:` classes only.
+const TAB =
+  'refresh:rounded-lg refresh:sm:min-h-11 refresh:font-bold min-h-11 rounded-none border-0 px-3 first:rounded-l-md last:rounded-r-md sm:min-h-9'
 const ARROW = 'min-h-11 sm:min-h-9'
 
 export function CalendarRangeSwitch({
@@ -112,7 +115,7 @@ export function CalendarRangeSwitch({
       <div
         role="group"
         aria-label={labels.group}
-        className="border-input bg-background inline-flex max-w-full flex-wrap divide-x rounded-md border"
+        className="border-input bg-background refresh:gap-1 refresh:divide-x-0 refresh:rounded-xl refresh:border-0 refresh:bg-border refresh:p-1 inline-flex max-w-full flex-wrap divide-x rounded-md border"
       >
         {views.map((view) => {
           const current = view.id === range

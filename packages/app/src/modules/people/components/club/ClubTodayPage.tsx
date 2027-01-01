@@ -8,7 +8,10 @@
 // spot `vereino:club:today:more` (the kit order of a campaign, the coach's group payments) and the profile; then, for a
 // guardian, the wards as rows with their consents. Other modules add their Today content on the spot
 // `vereino:club:today:module` (#1700, D-067 PC-4): with `{ profile }` for a member, and with `{ profile: null }` for a
-// user linked to no person who may open a module's `/club` entry, who sees only the page title and that spot.
+// user linked to no person who may open a module's `/club` entry, who sees only the page title and that spot. New app
+// style (spec M-02, J-VS01, phase 2; #2163), in `refresh:` classes only: the club line and the greeting sit in the club
+// colour at the top of the content (joining the club header; the next session is the hero of the `activities`
+// calendar tile below), the lists are cards with rows, and each ward carries its child marker.
 import * as React from 'react'
 import Link from 'next/link'
 import { InjectionSpot } from '@open-mercato/ui/backend/injection/InjectionSpot'
@@ -23,14 +26,29 @@ import {
   type MemberProfile,
   type MemberWard,
 } from './member-client'
-import { StatusTag } from '@vereino/ui'
+import { personMarkerIndex } from '@vereino/core'
+import { PersonMarker, StatusTag } from '@vereino/ui'
 
 /** One row of the lists under the tiles: a full-width link separated by a line, at least 44 px tall. */
 const ROW_LINK_CLASS =
   'hover:bg-accent focus-visible:focus-indicator flex min-h-11 flex-col gap-1 rounded-md px-2 py-3 outline-none'
 const ROW_CLASS = 'border-b last:border-b-0'
+/** A list under the tiles: a card of rows in the new look. */
+const LIST_CLASS = 'refresh:bg-card refresh:rounded-card refresh:border refresh:px-2 flex flex-col'
+const SECTION_HEADING_CLASS = 'refresh:text-xl refresh:font-extrabold text-lg font-semibold'
 
-function WardRow({ ward, guardianPersonId, locale }: { ward: MemberWard; guardianPersonId: string; locale: string }) {
+function WardRow({
+  ward,
+  wardIds,
+  guardianPersonId,
+  locale,
+}: {
+  ward: MemberWard
+  /** The wards in profile order: the child marker's colour (REQ-VS04). */
+  wardIds: readonly string[]
+  guardianPersonId: string
+  locale: string
+}) {
   const t = useT()
   // A grant of `image` recorded by the club does not count (BR-I04, #1005).
   const granted = WARD_CONSENT_KINDS.filter((kind) => {
@@ -41,7 +59,17 @@ function WardRow({ ward, guardianPersonId, locale }: { ward: MemberWard; guardia
   return (
     <li className={ROW_CLASS}>
       <Link href={`/club/wards/${ward.personId}`} className={ROW_LINK_CLASS} data-testid="club-ward">
-        <span className="font-semibold">{fullName(ward)}</span>
+        <span className="refresh:flex refresh:items-center refresh:gap-2 font-semibold">
+          <span className="refresh:inline-flex hidden" data-testid="ward-marker" data-person-id={ward.personId}>
+            <PersonMarker
+              name={ward.firstName}
+              index={personMarkerIndex(wardIds, ward.personId)}
+              showName={false}
+              size="sm"
+            />
+          </span>
+          <span>{fullName(ward)}</span>
+        </span>
         {birthDate ? (
           <span className="text-muted-foreground text-sm">{t('people.club.wards.birthDate', { date: birthDate })}</span>
         ) : null}
@@ -77,7 +105,7 @@ function ClubHeader({ profile }: { profile: MemberProfile }) {
           data-testid="club-today-logo"
         />
       ) : null}
-      <p className="text-muted-foreground" data-testid="club-today-club-name">
+      <p className="text-muted-foreground refresh:text-club-accent-foreground" data-testid="club-today-club-name">
         {name}
       </p>
     </div>
@@ -89,18 +117,24 @@ function Today({ profile }: { profile: MemberProfile }) {
   const locale = useLocale()
   return (
     <>
-      <ClubHeader profile={profile} />
-      <h1 className="text-2xl font-semibold">{t('people.club.today.title', { name: profile.person.firstName })}</h1>
+      {/* The new look's greeting band in the club colour (text in the computed foreground, DD-VS04); `contents` keeps
+          the old layout, where both are items of the page's column. */}
+      <div className="refresh:flex refresh:flex-col refresh:gap-2 refresh:rounded-card refresh:bg-club-accent refresh:p-5 refresh:text-club-accent-foreground contents">
+        <ClubHeader profile={profile} />
+        <h1 className="refresh:text-3xl refresh:font-extrabold text-2xl font-semibold">
+          {t('people.club.today.title', { name: profile.person.firstName })}
+        </h1>
+      </div>
       {/* At most three tiles (R01.5): each widget of the spot renders its tiles straight into this grid. */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="club-today-tiles">
         <InjectionSpot spotId="vereino:club:today:sections" context={{ profile }} />
       </div>
       <InjectionSpot spotId="vereino:club:today:module" context={{ profile }} />
       <section aria-labelledby="club-today-shortcuts" className="flex flex-col gap-1">
-        <h2 id="club-today-shortcuts" className="text-lg font-semibold">
+        <h2 id="club-today-shortcuts" className={SECTION_HEADING_CLASS}>
           {t('people.club.today.shortcuts')}
         </h2>
-        <ul className="flex flex-col" data-testid="club-today-shortcuts">
+        <ul className={LIST_CLASS} data-testid="club-today-shortcuts">
           {profile.paymentsVisible ? (
             <li className={ROW_CLASS}>
               <Link href="/club/payments" className={ROW_LINK_CLASS} data-testid="club-tile-payments">
@@ -124,12 +158,18 @@ function Today({ profile }: { profile: MemberProfile }) {
       </section>
       {profile.wards.length > 0 ? (
         <section aria-labelledby="club-wards" className="flex flex-col gap-1" data-testid="club-wards">
-          <h2 id="club-wards" className="text-lg font-semibold">
+          <h2 id="club-wards" className={SECTION_HEADING_CLASS}>
             {t('people.club.wards.title')}
           </h2>
-          <ul className="flex flex-col">
+          <ul className={LIST_CLASS}>
             {profile.wards.map((ward) => (
-              <WardRow key={ward.personId} ward={ward} guardianPersonId={profile.person.id} locale={locale} />
+              <WardRow
+                key={ward.personId}
+                ward={ward}
+                wardIds={profile.wards.map((item) => item.personId)}
+                guardianPersonId={profile.person.id}
+                locale={locale}
+              />
             ))}
           </ul>
         </section>

@@ -25,10 +25,10 @@ export default function ClubTodayAbsencesWidget() {
   return (
     <section
       aria-labelledby="club-today-absences-title"
-      className="bg-card flex flex-col gap-3 rounded-lg border p-4"
+      className="bg-card refresh:rounded-card flex flex-col gap-3 rounded-lg border p-4"
       data-testid="club-today-absences"
     >
-      <h2 id="club-today-absences-title" className="text-lg font-semibold">
+      <h2 id="club-today-absences-title" className="refresh:text-xl refresh:font-extrabold text-lg font-semibold">
         {t('activities.absenceNotices.today.title')}
       </h2>
       <ul className="flex flex-col">

@@ -38,9 +38,11 @@ import {
   MemberNotFound,
   MemberSkeleton,
   memberStaffScopes,
+  DecisionCard,
   Notice,
   StatusTag,
   sectionVocabulary,
+  useStyleRefresh,
   useVocabulary,
   useVocabularyT,
   VocabularyScope,
@@ -50,6 +52,7 @@ import { sessionPageView, sessionPerspectives, type SessionReadState } from '../
 import { coachBadge } from '../../lib/occurrence-list'
 import { formatDeadline } from '../../lib/confirm-by'
 import { closesEarly } from '../../lib/attendance-sheet'
+import { declarationDecision } from '../../lib/declaration-decision'
 import { placeMapHref } from '../../lib/venue'
 import { ActivitiesClubFrame } from './ActivitiesClubFrame'
 import { clubFirstScore } from '../../lib/score'
@@ -57,6 +60,7 @@ import { CoachSessionBlock } from './CoachSessionBlock'
 import { resultText, useCompetitionResults } from './results-client'
 import { CoveredByNotice, LongerAbsenceLink } from './SessionAbsenceNotice'
 import { SessionCardFacts } from './SessionCardFacts'
+import { WardMarkerCircle } from './WardMarker'
 import {
   ATTENDANCE_LIST_QUERY_KEY,
   CALENDAR_QUERY_KEY,
@@ -105,6 +109,7 @@ function PersonDeclaration({
   entry,
   person,
   as,
+  wardIds,
   busy,
   onDeclare,
   onDecide,
@@ -112,46 +117,71 @@ function PersonDeclaration({
   entry: CalendarEntry
   person: CalendarPerson
   as: Perspective
+  /** The guardian's wards in profile order: the child markers' colours (REQ-VS04). */
+  wardIds: readonly string[]
   busy: boolean
   onDeclare: (person: CalendarPerson, declared: DeclaredValue) => void
   onDecide: (person: CalendarPerson, approve: boolean) => void
 }) {
   const t = useVocabularyT(useT())
+  const refresh = useStyleRefresh()
   const state = declarationState(entry.declarationKind, person.declaration)
   const pending = person.declaration?.declarationStatus === 'pending_guardian'
   // #1909: nobody is "Expected" at a session that will not take place; each person carries a neutral "Cancelled".
   const cancelled = entry.occurrence.status === 'cancelled'
-  return (
-    <li className="bg-card flex flex-col gap-3 rounded-lg border p-4" data-testid="club-session-person">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-semibold">{fullName(person)}</span>
-          {/* Match call-up (#1927, REQ-SQ02): the own child's status once a squad was sent; none while cancelled. */}
-          {!cancelled && typeof person.calledUp === 'boolean' ? (
-            <span data-testid="club-session-call-up-status" data-called-up={person.calledUp ? 'true' : 'false'}>
-              <StatusTag status={person.calledUp ? 'success' : 'neutral'}>
-                {t(person.calledUp ? 'activities.club.squad.calledUp' : 'activities.club.squad.notCalledUp')}
-              </StatusTag>
-            </span>
-          ) : null}
+  const guardianDecides = as === 'guardian' && pending && entry.declarationsOpen
+  const canDeclare = entry.declarationsOpen && person.canDeclare
+  // New app style (AC-VS03, #2163): a decision that waits for this viewer is the yellow card, an answered one the white
+  // card with its status band; the same buttons sit inside. With the switch off the card stays as it was.
+  const decision = refresh
+    ? declarationDecision({
+        kind: entry.declarationKind,
+        sessionStatus: entry.occurrence.status,
+        declaration: person.declaration,
+        canAnswer: canDeclare,
+        guardianDecides,
+      })
+    : null
+  const name = (
+    <span className="refresh:flex refresh:min-w-0 refresh:items-center refresh:gap-2">
+      {as === 'guardian' ? (
+        <WardMarkerCircle wardIds={wardIds} personId={person.personId} name={person.firstName} size="md" />
+      ) : null}
+      <span className="font-semibold">{fullName(person)}</span>
+    </span>
+  )
+  const tags = (
+    <>
+      {/* Match call-up (#1927, REQ-SQ02): the own child's status once a squad was sent; none while cancelled. */}
+      {!cancelled && typeof person.calledUp === 'boolean' ? (
+        <span data-testid="club-session-call-up-status" data-called-up={person.calledUp ? 'true' : 'false'}>
+          <StatusTag status={person.calledUp ? 'success' : 'neutral'}>
+            {t(person.calledUp ? 'activities.club.squad.calledUp' : 'activities.club.squad.notCalledUp')}
+          </StatusTag>
         </span>
-        <span data-testid="club-session-declaration" data-cancelled={cancelled ? 'true' : undefined}>
-          {cancelled ? (
-            <StatusTag status="neutral">{t('activities.occurrences.status.cancelled')}</StatusTag>
-          ) : (
-            <StatusTag status={badgeVariant(state.tone)}>
-              {declarationLabel(t, entry.declarationKind, person.declaration)}
-            </StatusTag>
-          )}
-        </span>
-      </div>
+      ) : null}
+    </>
+  )
+  const declarationTag = (
+    <span data-testid="club-session-declaration" data-cancelled={cancelled ? 'true' : undefined}>
+      {cancelled ? (
+        <StatusTag status="neutral">{t('activities.occurrences.status.cancelled')}</StatusTag>
+      ) : (
+        <StatusTag status={badgeVariant(state.tone)}>
+          {declarationLabel(t, entry.declarationKind, person.declaration)}
+        </StatusTag>
+      )}
+    </span>
+  )
+  const body = (
+    <>
       {person.guardianOnly ? (
         <p className="text-muted-foreground text-sm">{t('activities.club.session.guardianOnly')}</p>
       ) : null}
       {as === 'self' && person.needsGuardianConfirmation && person.canDeclare ? (
         <p className="text-muted-foreground text-sm">{t('activities.club.session.needsGuardian')}</p>
       ) : null}
-      {as === 'guardian' && pending && entry.declarationsOpen ? (
+      {guardianDecides ? (
         <div className="flex flex-col gap-2" data-testid="club-session-decision">
           <p className="text-sm">
             {t('activities.club.session.pendingDecision', {
@@ -159,10 +189,10 @@ function PersonDeclaration({
               answer: t(`activities.club.declared.${person.declaration?.declared ?? 'unknown'}`),
             })}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="xs:refresh:grid xs:refresh:grid-cols-2 flex flex-wrap gap-2">
             <Button
               type="button"
-              className="min-h-11"
+              className="refresh:h-auto refresh:min-h-12 refresh:max-w-full refresh:whitespace-normal min-h-11"
               disabled={busy}
               onClick={() => {
                 onDecide(person, true)
@@ -174,7 +204,7 @@ function PersonDeclaration({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11"
+              className="refresh:h-auto refresh:min-h-12 refresh:max-w-full refresh:whitespace-normal min-h-11"
               disabled={busy}
               onClick={() => {
                 onDecide(person, false)
@@ -189,8 +219,8 @@ function PersonDeclaration({
       {person.declaration?.absenceNoticeId ? (
         <CoveredByNotice noticeId={person.declaration.absenceNoticeId} occurrenceId={entry.occurrence.id} />
       ) : null}
-      {entry.declarationsOpen && person.canDeclare ? (
-        <div className="flex flex-wrap gap-2">
+      {canDeclare ? (
+        <div className="xs:refresh:grid xs:refresh:grid-cols-2 flex flex-wrap gap-2">
           {declarationChoices(entry.declarationKind, person.declaration).map((choice) => {
             const current =
               person.declaration?.declarationStatus === 'final' && person.declaration.declared === choice.declared
@@ -199,7 +229,7 @@ function PersonDeclaration({
                 key={choice.declared}
                 type="button"
                 variant={choice.tone === 'primary' ? 'default' : 'outline'}
-                className="min-h-11"
+                className="refresh:h-auto refresh:min-h-12 refresh:max-w-full refresh:whitespace-normal min-h-11"
                 disabled={busy || current}
                 aria-pressed={current}
                 data-declared={choice.declared}
@@ -214,9 +244,47 @@ function PersonDeclaration({
           })}
         </div>
       ) : null}
-      {entry.declarationsOpen && person.canDeclare && !person.declaration?.absenceNoticeId ? (
+      {canDeclare && !person.declaration?.absenceNoticeId ? (
         <LongerAbsenceLink person={person} occurrenceId={entry.occurrence.id} />
       ) : null}
+    </>
+  )
+  if (decision) {
+    return (
+      <li data-testid="club-session-person" data-decision={decision.state}>
+        <DecisionCard
+          id={`club-session-person-${person.personId}`}
+          title={name}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              {tags}
+              {declarationTag}
+            </span>
+          }
+          outcome={
+            decision.state === 'decided'
+              ? { kind: decision.kind, label: declarationLabel(t, entry.declarationKind, person.declaration) }
+              : null
+          }
+        >
+          <div className="col-span-full flex flex-col gap-3">{body}</div>
+        </DecisionCard>
+      </li>
+    )
+  }
+  return (
+    <li
+      className="bg-card refresh:rounded-card flex flex-col gap-3 rounded-lg border p-4"
+      data-testid="club-session-person"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          {name}
+          {tags}
+        </span>
+        {declarationTag}
+      </div>
+      {body}
     </li>
   )
 }
@@ -468,7 +536,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
     <VocabularyScope vocabulary={vocabulary}>
       {back}
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold" data-testid="club-session-title">
+        <h1 className="refresh:text-3xl refresh:font-extrabold text-2xl font-semibold" data-testid="club-session-title">
           {occurrence.activityName ?? t('activities.club.session.untitled')}
         </h1>
         {/* REQ-A13 (M-04): the type, the section's dot, the map of an away venue and the substitute. */}
@@ -528,12 +596,18 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
           }}
         />
       ) : null}
-      <section className="bg-card rounded-lg border p-4" aria-label={t('activities.club.session.details')}>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+      {/* New app style (M-04, #2163): the details as rows of one card, a line between them. */}
+      <section
+        className="bg-card refresh:rounded-card refresh:py-1 rounded-lg border p-4"
+        aria-label={t('activities.club.session.details')}
+      >
+        <dl className="refresh:sm:grid-cols-1 refresh:gap-0 refresh:divide-y grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
           {rows.map(([label, value]) => (
-            <div key={label} className="flex min-w-0 flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">{label}</dt>
-              <dd className="text-sm break-words">{value || t('activities.common.empty')}</dd>
+            <div key={label} className="refresh:py-3 flex min-w-0 flex-col gap-1">
+              <dt className="text-muted-foreground refresh:text-sm text-xs">{label}</dt>
+              <dd className="refresh:text-base refresh:font-semibold text-sm break-words">
+                {value || t('activities.common.empty')}
+              </dd>
             </div>
           ))}
         </dl>
@@ -581,7 +655,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
       ) : null}
       {memberEntry ? (
         <section aria-labelledby="club-session-declarations" className="flex flex-col gap-3">
-          <h2 id="club-session-declarations" className="text-lg font-semibold">
+          <h2 id="club-session-declarations" className="refresh:text-xl refresh:font-extrabold text-lg font-semibold">
             {t('activities.club.session.declarations')}
           </h2>
           {occurrence.deadlinePassed && entry.declarationsOpen ? (
@@ -598,6 +672,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
                 entry={entry}
                 person={person}
                 as={as}
+                wardIds={profile.wards.map((ward) => ward.personId)}
                 busy={busy}
                 onDeclare={(target, declared) =>
                   void run(
@@ -636,7 +711,7 @@ function Session({ profile, id }: { profile: ClubProfile; id: string }) {
       </p>
       {entry.calledUpChildren ? (
         <section aria-labelledby="club-session-called-up" className="flex flex-col gap-2">
-          <h2 id="club-session-called-up" className="text-lg font-semibold">
+          <h2 id="club-session-called-up" className="refresh:text-xl refresh:font-extrabold text-lg font-semibold">
             {t('activities.club.session.calledUp')}
           </h2>
           {entry.calledUpChildren.length > 0 ? (

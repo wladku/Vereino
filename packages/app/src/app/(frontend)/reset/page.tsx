@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import ResetPage from '@open-mercato/core/modules/auth/frontend/reset'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
+import { parseStyleRefresh, styleRefreshCovers } from '@vereino/core'
+import { AuthPageHeader } from '@/modules/club_core/components/SignInClubHeader'
 import { ResetTenantHint } from '@/modules/foundation/components/ResetTenantHint'
 import { TENANT_HINT_PARAM, clubResetRedirect, tenantHintValue } from '@/modules/foundation/lib/password-reset'
 import { requestClub } from '@/modules/club_core/services/request-club'
@@ -24,10 +26,28 @@ export default async function ResetRoutePage({ searchParams }: ResetRouteProps) 
     if (moved) redirect(moved)
   }
   const tenantId = tenantHintValue((await searchParams)[TENANT_HINT_PARAM])
+  // The new app style (spec phase 2, `password-reset` mockup; #2163): a header with a back arrow above the platform
+  // card, which `html.vr .vereino-reset-body` restyles. With the switch off the page is exactly as before.
+  if (!styleRefreshCovers(parseStyleRefresh(process.env.VEREINO_STYLE_REFRESH).mode, 'member')) {
+    return (
+      <>
+        <ResetTenantHint tenantId={tenantId} />
+        <ResetPage />
+      </>
+    )
+  }
+  const { translate } = await resolveTranslations()
   return (
-    <>
+    <div className="flex min-h-svh flex-col">
       <ResetTenantHint tenantId={tenantId} />
-      <ResetPage />
-    </>
+      <AuthPageHeader
+        title={translate('auth.resetPassword', 'Reset password')}
+        backLabel={translate('auth.reset.backToLogin', 'Back to login')}
+        brand={translate('auth.login.brandName', 'Vereino')}
+      />
+      <div className="vereino-reset-body flex flex-1 flex-col" data-reset-step="request">
+        <ResetPage />
+      </div>
+    </div>
   )
 }

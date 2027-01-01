@@ -175,17 +175,19 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
       coachPersonId: family.instructor.personId,
       time: '20:00',
     })
-    const versions = new Map<string, string>()
-    for (const session of [own, handed, match, pool])
-      versions.set(session.id, await startNow(request, club, session.id))
-    const version = (session: OccurrenceItem): string => versions.get(session.id) ?? ''
+    // Each session is started with `sameDay` and closed before the next one starts: a done session no longer takes its
+    // coach or place, so every start gets the first window, cut to today's club-zone date. Started all at once, the
+    // three sessions of Marek fell back to windows 3 and 6 hours earlier, which in the first hours of the 1st are the
+    // previous month, and this month's report left them out (#2184).
+    await close(request, marek.token, own.id, await startNow(request, club, own.id, { sameDay: true }))
     // The coordinator gives the second training to Bartek; the unit is credited to him when he closes it (R04).
+    const handedVersion = await startNow(request, club, handed.id, { sameDay: true })
     const assigned = await call<{ updatedAt?: string }>(
       request,
       'POST',
       `/api/activities/occurrences/${handed.id}/coach`,
       family.academyCoordinator.token,
-      { data: { coachPersonId: bartek.personId }, headers: lock(version(handed)) },
+      { data: { coachPersonId: bartek.personId }, headers: lock(handedVersion) },
     )
     expect(assigned.status, JSON.stringify(assigned.body)).toBe(200)
     const reread = await call<{ updatedAt?: string }>(
@@ -194,10 +196,9 @@ test('E06-S14 coach contracts, the monthly coach units report with amounts and C
       `/api/activities/occurrences/${handed.id}`,
       club.adminToken,
     )
-    await close(request, marek.token, own.id, version(own))
     await close(request, bartek.token, handed.id, String(reread.body?.updatedAt))
-    await close(request, marek.token, match.id, version(match))
-    await close(request, family.instructor.token, pool.id, version(pool))
+    await close(request, marek.token, match.id, await startNow(request, club, match.id, { sameDay: true }))
+    await close(request, family.instructor.token, pool.id, await startNow(request, club, pool.id, { sameDay: true }))
 
     // --- Contracts: Marek's coach contract; an overlapping second one → 409; a coach contract with an institution → 422 ---
     const contract = {

@@ -94,6 +94,33 @@ test('More is a disclosure with Profile and Sign out posting to the auth logout 
   )
 })
 
+test("More starts with the guardian's children and their markers, as text, in the new look only (#2163)", () => {
+  const html = render({
+    people: {
+      label: 'Your children',
+      wards: [
+        { personId: 'w-1', firstName: 'Jan', lastName: 'Nowak' },
+        { personId: 'w-2', firstName: 'Ola', lastName: 'Nowak' },
+      ],
+    },
+  })
+  // Hidden outside `html.vr`, before the first entry, with the heading naming the list.
+  assert.match(
+    html,
+    /<div class="refresh:flex hidden flex-col gap-1 border-b pb-1" data-testid="club-more-people"><p id="([^"]+)"[^>]*>Your children<\/p><ul aria-labelledby="\1"/,
+  )
+  assert.match(html, /data-testid="club-more-people">.*<\/div><a href="\/club\/profile"/)
+  // One marker per child, in the profile's ward order, each with the name; no extra link.
+  assert.match(html, /data-person-marker="1">J<\/span><span class="min-w-0 break-words">Jan Nowak<\/span>/)
+  assert.match(html, /data-person-marker="2">O<\/span><span class="min-w-0 break-words">Ola Nowak<\/span>/)
+  assert.equal(html.match(/<a /g)?.length, render({}).match(/<a /g)?.length)
+})
+
+test('More shows no children list without wards', () => {
+  assert.doesNotMatch(render({ people: { label: 'Your children', wards: [] } }), /club-more-people/)
+  assert.doesNotMatch(render({ people: null }), /club-more-people/)
+})
+
 test('marks More and Profile current on the profile and offers the admin panel to staff', () => {
   const html = render({
     nav: memberNav({ pathname: '/club/profile', contexts: ['self', 'coordinator'], labels, features: [] }),

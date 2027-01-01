@@ -31,14 +31,14 @@ function render(props: Partial<CalendarListProps> & Pick<CalendarListProps, 'day
 describe('CalendarList', () => {
   it('renders the empty state when there are no days', () => {
     expect(render({ days: [] })).toBe(
-      '<p class="text-muted-foreground text-sm" data-testid="calendar-empty">No classes in this period</p>',
+      '<p class="text-muted-foreground refresh:bg-card refresh:rounded-card refresh:border refresh:p-6 refresh:text-center text-sm" data-testid="calendar-empty">No classes in this period</p>',
     )
   })
 
   it('renders the day heading, the time range in the club zone and the title', () => {
     const html = render({ days: days(item()) })
-    expect(html).toContain(`<h2 class="text-sm font-semibold">${formatDayHeading('2026-11-03', 'pl')}</h2>`)
-    expect(html).toContain('<time dateTime="2026-11-03T16:00:00.000Z">17:00–18:30</time>')
+    expect(html).toContain(`<h2 class="refresh:text-lg refresh:font-extrabold text-sm font-semibold">${formatDayHeading('2026-11-03', 'pl')}</h2>`)
+    expect(html).toContain('<time dateTime="2026-11-03T16:00:00.000Z" class="refresh:font-heading refresh:font-extrabold">17:00–18:30</time>')
     expect(html).toContain('<p class="font-semibold">Training</p>')
     expect(html).not.toContain('Done')
   })

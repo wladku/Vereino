@@ -6,7 +6,8 @@
 // gateway error keeps it in progress); "Payment interrupted — the charges are still open". Received lists each
 // charge with its status badge and a block "Back to Today"; interrupted offers "Back to payments" as the primary block
 // button (mockup M-09, D-031; #1547). Received also says that the payment provider sends the receipt: Vereino sends no
-// e-mail after an online payment (owner decision on #1541; #1571).
+// e-mail after an online payment (owner decision on #1541; #1571). In the new look (`guardian-payments`, #2163) the
+// charges of a received payment are rows on one card (`refresh:` classes only).
 import * as React from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -130,17 +131,17 @@ function Result({ checkoutId }: { checkoutId: string }) {
           </div>
         </Alert>
         {charges.length > 0 ? (
-          <ul className="flex flex-col gap-2">
+          <ul className="refresh:gap-0 refresh:overflow-hidden refresh:rounded-card refresh:border refresh:bg-card flex flex-col gap-2">
             {charges.map((charge) => (
               <li
                 key={charge.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                className="refresh:rounded-none refresh:border-0 refresh:border-b refresh:last:border-b-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
                 data-testid="club-payment-return-charge"
                 data-charge-status={charge.status}
               >
                 <span className="break-words">{charge.description}</span>
                 <span className="flex items-center gap-2">
-                  <span>{formatZloty(charge.amountDue)}</span>
+                  <span className="refresh:font-heading refresh:font-extrabold">{formatZloty(charge.amountDue)}</span>
                   <ChargeStatusBadge status={charge.status} t={t} payerView />
                 </span>
               </li>

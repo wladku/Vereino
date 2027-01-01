@@ -9,7 +9,8 @@
 // Q-A26; #274), behind `communication.cases.manage` and the thread's own flags: "Mark as case" (confirmed, it cannot be
 // undone) and "Delete" under each message they may delete while the thread is not a case — the message then reads
 // "deleted". A refused delete (409 `case_immutable` when the thread became a case meanwhile) is shown in the page as
-// text until the next action.
+// text until the next action. In the new look (new app style spec, phase 2; #2163) the thread stays its own page (LQ-15):
+// the subject reads as the page's display heading and the scope line sits under it (`refresh:` classes only).
 import * as React from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
@@ -153,7 +154,7 @@ function Thread({ id }: { id: string }) {
         <h1
           ref={subjectRef}
           tabIndex={-1}
-          className="text-2xl font-semibold break-words outline-none"
+          className="refresh:text-3xl refresh:leading-tight text-2xl font-semibold break-words outline-none"
           data-testid="club-thread-subject"
         >
           {thread.subject}
