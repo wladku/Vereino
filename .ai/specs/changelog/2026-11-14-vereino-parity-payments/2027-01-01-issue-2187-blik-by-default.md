@@ -1,0 +1,1 @@
+| 2027-01-01 | Q-C15 default widened (#2187; owner decision of 2027-01-01): the offered methods default to the card and BLIK after the recorded sandbox run (#594); Przelewy24 stays selectable only. A saved choice is kept. Details in the club payments spec changelog of the same day. |

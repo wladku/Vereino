@@ -147,7 +147,7 @@
   "payments.settings.errors.load": "The payment settings could not be loaded.",
   "payments.settings.errors.save": "The payment settings could not be saved.",
   "payments.settings.groups.online": "Online payment",
-  "payments.settings.online.methodsHelp": "The methods payers may use to pay online. Choose at least one.",
+  "payments.settings.online.methodsHelp": "The methods payers may use to pay online. Choose at least one. Until you save a choice, payers see the card and BLIK; Przelewy24 only once you tick it.",
   "payments.settings.online.method.card": "Card",
   "payments.settings.online.method.blik": "BLIK",
   "payments.settings.online.method.p24": "Przelewy24",
@@ -1430,5 +1430,5 @@
   "payments.startChecklist.steps.fees.title": "Fees",
   "payments.startChecklist.steps.fees.hint": "Only if the club collects fees through Vereino: add the fee of each group.",
   "payments.startChecklist.steps.online_payment.title": "Online payment",
-  "payments.startChecklist.steps.online_payment.hint": "Only if the club takes card or BLIK payments: enter the club's Stripe keys."
+  "payments.startChecklist.steps.online_payment.hint": "Only if the club takes online payments (card and BLIK unless you change it): enter the club's Stripe keys."
 }

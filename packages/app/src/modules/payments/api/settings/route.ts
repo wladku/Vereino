@@ -80,7 +80,9 @@ export async function PUT(request: Request): Promise<Response> {
 const settingsResponseSchema = z.object({
   coachFeeAccess: z.enum(COACH_FEE_ACCESS).describe('"Coaches and payments": `collect` (default), `view` or `none`'),
   autoBookBankMatches: z.boolean(),
-  onlineMethods: z.array(z.enum(ONLINE_METHODS)).describe('The offered online methods (default `card`)'),
+  onlineMethods: z
+    .array(z.enum(ONLINE_METHODS))
+    .describe('The offered online methods (default `card` and `blik`; `p24` only when chosen)'),
   onlineConnection: z
     .enum(ONLINE_CONNECTIONS)
     .describe('Read-only: the Stripe connection mode; `unknown` when it cannot be read. Never carries a key'),

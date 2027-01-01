@@ -18,7 +18,8 @@ administracyjny pokazuje tylko pulpit i **Finanse**; osoby, grupy i ustawienia k
 - Na zakładce **Trenerzy i płatności**, w części **Automatyczne naliczanie i przypomnienia**: **Naliczaj opłaty
   miesiąca automatycznie** z polem **Dzień miesiąca** (1–28; 1., chyba że go zmienisz) oraz **Przypominaj płatnikom
   o zaległościach** (dzień po terminie, potem co 7 dni, najwyżej 4 razy). W nowym klubie oba są włączone. Ta sama
-  zakładka ustala, co trenerzy mogą robić ze składkami, i metody płatności online.
+  zakładka ustala, co trenerzy mogą robić ze składkami, i metody płatności online: dopóki nie zapiszesz wyboru,
+  płatnicy widzą kartę i BLIK; Przelewy24 dopiero po zaznaczeniu.
 
 ## Tydzień 2: należności
 

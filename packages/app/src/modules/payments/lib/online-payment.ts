@@ -7,8 +7,11 @@
 export const ONLINE_METHODS = ['card', 'blik', 'p24'] as const
 export type OnlineMethod = (typeof ONLINE_METHODS)[number]
 
-/** The default before the administrator chooses (Q-C15: card; BLIK and Przelewy24 after the sandbox run). */
-export const DEFAULT_ONLINE_METHODS: readonly OnlineMethod[] = ['card']
+/**
+ * The default before the administrator chooses (Q-C15): card and BLIK, whose sandbox run is recorded (#594, #2187);
+ * Przelewy24 stays opt-in until its own sandbox run is recorded.
+ */
+export const DEFAULT_ONLINE_METHODS: readonly OnlineMethod[] = ['card', 'blik']
 
 function isOnlineMethod(value: unknown): value is OnlineMethod {
   return ONLINE_METHODS.includes(value as OnlineMethod)

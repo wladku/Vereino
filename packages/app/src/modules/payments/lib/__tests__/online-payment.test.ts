@@ -11,7 +11,7 @@ import {
 describe('online payment vocabularies', () => {
   it('lists the methods and connection states', () => {
     expect(ONLINE_METHODS).toEqual(['card', 'blik', 'p24'])
-    expect(DEFAULT_ONLINE_METHODS).toEqual(['card'])
+    expect(DEFAULT_ONLINE_METHODS).toEqual(['card', 'blik'])
     expect(ONLINE_CONNECTIONS).toEqual(['connected_test', 'connected_live', 'not_connected', 'unknown'])
   })
 })
@@ -36,11 +36,16 @@ describe('offeredOnlineMethods', () => {
     expect(offeredOnlineMethods(['blik', 'paypal'])).toEqual(['blik'])
   })
 
-  it('falls back to the default when nothing known is stored', () => {
-    expect(offeredOnlineMethods(null)).toEqual(['card'])
-    expect(offeredOnlineMethods(undefined)).toEqual(['card'])
-    expect(offeredOnlineMethods([])).toEqual(['card'])
-    expect(offeredOnlineMethods(['paypal'])).toEqual(['card'])
+  it('falls back to the default (card and BLIK) when nothing known is stored', () => {
+    expect(offeredOnlineMethods(null)).toEqual(['card', 'blik'])
+    expect(offeredOnlineMethods(undefined)).toEqual(['card', 'blik'])
+    expect(offeredOnlineMethods([])).toEqual(['card', 'blik'])
+    expect(offeredOnlineMethods(['paypal'])).toEqual(['card', 'blik'])
+  })
+
+  it('keeps a saved choice of card only and never adds Przelewy24 by default (#2187)', () => {
+    expect(offeredOnlineMethods(['card'])).toEqual(['card'])
+    expect(offeredOnlineMethods(null)).not.toContain('p24')
   })
 })
 

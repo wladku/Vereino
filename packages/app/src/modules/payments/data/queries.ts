@@ -1,20 +1,22 @@
 // Raw SQL of `payments` (engineering standards S5.8: raw SQL lives in a module's data/queries.ts and takes the
 // organization explicitly).
 import type { EntityManager } from '@mikro-orm/postgresql'
+import { DEFAULT_ONLINE_METHODS } from '../lib/online-payment'
 
 /**
- * Creates the organization's payment settings row with the column defaults when it does not exist yet; a no-op
- * otherwise (`on conflict` on the unique `organization_id`). Runs inside the caller's write transaction.
+ * Creates the organization's payment settings row with the column defaults, and the offered online methods
+ * `DEFAULT_ONLINE_METHODS` (#2187; the column default is still migration C's `{card}`), when it does not exist yet; a
+ * no-op otherwise (`on conflict` on the unique `organization_id`). Runs inside the caller's write transaction.
  */
 export async function ensurePaymentsSettingsRow(
   em: EntityManager,
   scope: { tenantId: string; organizationId: string },
 ): Promise<void> {
   await em.execute(
-    `insert into payments_settings (id, tenant_id, organization_id, created_at, updated_at)
-     values (gen_random_uuid(), ?, ?, now(), now())
+    `insert into payments_settings (id, tenant_id, organization_id, online_methods, created_at, updated_at)
+     values (gen_random_uuid(), ?, ?, ?::text[], now(), now())
      on conflict (organization_id) do nothing`,
-    [scope.tenantId, scope.organizationId],
+    [scope.tenantId, scope.organizationId, `{${DEFAULT_ONLINE_METHODS.join(',')}}`],
   )
 }
 

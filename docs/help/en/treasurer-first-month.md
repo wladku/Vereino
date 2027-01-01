@@ -19,7 +19,8 @@ administrator.
 - On the **Coaches and payments** tab, under **Automatic charges and reminders**: **Generate the month’s charges
   automatically** and its **Day of the month** (1–28; the 1st unless you change it), and **Remind payers of overdue
   charges** (the day after the due date, then every 7 days, at most 4 times). Both are on for a new club. The same
-  tab sets what coaches may do with fees and the online payment methods.
+  tab sets what coaches may do with fees and the online payment methods: until you save a choice, payers see the card
+  and BLIK; Przelewy24 only once you tick it.
 
 ## Week 2: charges
 
